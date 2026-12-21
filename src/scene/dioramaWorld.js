@@ -17,6 +17,7 @@ import {
 } from '../utils/math.js';
 import { LANDMARKS, EXPLODED_LAYERS } from '../data/landmarks.js';
 import { BOOK_DEPTH, BOOK_HALF_W, H_PIVOT } from './bookAndDesk.js';
+import { rbox } from './roundedGeo.js';
 
 /** 书页内安全边界，防止任何雪堆/铁轨/树木超出纸页边缘 */
 const SAFE_MAX_X = BOOK_HALF_W - 0.34;
@@ -561,15 +562,18 @@ function buildKidneyPond(leftParent, m, foldLinesOut, emissiveWindows, localLigh
   );
   pondGroup.add(guideLine);
 
-  // 湖畔木栅栏（沿湖岸弧线排布）
+  // 湖畔木栅栏（圆润横栏与球形柱帽，沿湖岸弧线排布）
   for (let i = 0; i < 8; i++) {
     const ang = -0.3 + (i / 7) * (Math.PI * 1.15);
     const px = Math.cos(ang) * 2.08;
     const pz = Math.sin(ang) * 1.32;
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.36, 0.08), m.barkDark);
+    const post = new THREE.Mesh(rbox(0.085, 0.36, 0.085, 0.025, 2), m.barkDark);
     post.position.set(px, 0.24, pz);
     post.castShadow = true;
-    pondGroup.add(post);
+    const postCap = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 6), m.paperSnow);
+    postCap.scale.set(1.05, 0.65, 1.05);
+    postCap.position.set(px, 0.43, pz);
+    pondGroup.add(post, postCap);
 
     if (i < 7) {
       const nAng = -0.3 + ((i + 1) / 7) * (Math.PI * 1.15);
@@ -577,7 +581,7 @@ function buildKidneyPond(leftParent, m, foldLinesOut, emissiveWindows, localLigh
       const nz = Math.sin(nAng) * 1.32;
       const len = Math.hypot(nx - px, nz - pz);
       for (const ry of [0.22, 0.34]) {
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.045, 0.04), m.corrugatedBrown);
+        const rail = new THREE.Mesh(rbox(len, 0.048, 0.044, 0.016, 2), m.corrugatedBrown);
         rail.position.set((px + nx) / 2, ry, (pz + nz) / 2);
         rail.rotation.y = -Math.atan2(nz - pz, nx - px);
         pondGroup.add(rail);
@@ -610,21 +614,23 @@ function buildKidneyPond(leftParent, m, foldLinesOut, emissiveWindows, localLigh
   leftParent.add(pondGroup);
 }
 
-/** 迷你牛皮纸木长椅（双横条靠背） */
+/** 迷你圆角牛皮纸木长椅（双横条弧背 + 扶手） */
 function createMiniBench(m) {
   const g = new THREE.Group();
-  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.05, 0.24), m.corrugatedBrown);
+  const seat = new THREE.Mesh(rbox(0.68, 0.055, 0.24, 0.02, 2), m.corrugatedBrown);
   seat.position.y = 0.16;
   for (const by of [0.25, 0.34]) {
-    const slat = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.06, 0.036), m.corrugatedBrown);
+    const slat = new THREE.Mesh(rbox(0.68, 0.06, 0.04, 0.015, 2), m.corrugatedBrown);
     slat.position.set(0, by, -0.1);
     slat.rotation.x = -0.12;
     g.add(slat);
   }
-  for (const lx of [-0.26, 0.26]) {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.18, 0.2), m.barkDark);
+  for (const lx of [-0.28, 0.28]) {
+    const leg = new THREE.Mesh(rbox(0.055, 0.18, 0.22, 0.018, 2), m.barkDark);
     leg.position.set(lx, 0.09, 0);
-    g.add(leg);
+    const arm = new THREE.Mesh(rbox(0.05, 0.04, 0.22, 0.016, 2), m.barkDark);
+    arm.position.set(lx, 0.24, 0);
+    g.add(leg, arm);
   }
   g.add(seat);
   return g;
@@ -686,27 +692,27 @@ function buildCottages(leftParent, rightParent, m, foldLinesOut, emissiveWindows
     const H = 1.06;
     const D = 1.36;
 
-    // 1. 石砖纸雕地基（厚实立体底座）
-    const plinth = new THREE.Mesh(new THREE.BoxGeometry(W + 0.16, 0.16, D + 0.16), m.stoneBase);
-    plinth.position.y = 0.08;
+    // 1. 圆角石砖纸雕地基（厚实柔和底座）
+    const plinth = new THREE.Mesh(rbox(W + 0.18, 0.18, D + 0.18, 0.055, 2), m.stoneBase);
+    plinth.position.y = 0.09;
     plinth.castShadow = true;
     plinth.receiveShadow = true;
     root.add(plinth);
 
     const baseY = 0.16;
 
-    // 2. 墙体（03 号主屋做空心内壁 + 全套微缩壁炉沙发地毯内景）
+    // 2. 圆角墙体（03 号主屋做空心内壁 + 全套圆润微缩壁炉沙发地毯内景）
     if (sp.interactive) {
       const wt = 0.12;
-      const front = new THREE.Mesh(new THREE.BoxGeometry(W, H, wt), m.cottageWood);
+      const front = new THREE.Mesh(rbox(W, H, wt, 0.035, 2), m.cottageWood);
       front.position.set(0, baseY + H * 0.5, D * 0.5 - wt * 0.5);
-      const back = new THREE.Mesh(new THREE.BoxGeometry(W, H, wt), m.cottageWood);
+      const back = new THREE.Mesh(rbox(W, H, wt, 0.035, 2), m.cottageWood);
       back.position.set(0, baseY + H * 0.5, -D * 0.5 + wt * 0.5);
-      const left = new THREE.Mesh(new THREE.BoxGeometry(wt, H, D - wt * 2), m.cottageWood);
+      const left = new THREE.Mesh(rbox(wt, H, D - wt * 2, 0.035, 2), m.cottageWood);
       left.position.set(-W * 0.5 + wt * 0.5, baseY + H * 0.5, 0);
-      const right = new THREE.Mesh(new THREE.BoxGeometry(wt, H, D - wt * 2), m.cottageWood);
+      const right = new THREE.Mesh(rbox(wt, H, D - wt * 2, 0.035, 2), m.cottageWood);
       right.position.set(W * 0.5 - wt * 0.5, baseY + H * 0.5, 0);
-      const floor = new THREE.Mesh(new THREE.BoxGeometry(W - 0.1, 0.06, D - 0.1), m.kraft);
+      const floor = new THREE.Mesh(rbox(W - 0.1, 0.06, D - 0.1, 0.02, 2), m.kraft);
       floor.position.set(0, baseY + 0.03, 0);
       [front, back, left, right, floor].forEach((p) => {
         p.castShadow = true;
@@ -721,21 +727,21 @@ function buildCottages(leftParent, rightParent, m, foldLinesOut, emissiveWindows
       rugInner.position.set(0, baseY + 0.075, 0.08);
       root.add(rug, rugInner);
 
-      // 红砖纹理壁炉 + 壁炉架 + 2 只迷你圣诞袜 + 多层纸火焰
-      const hearth = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.58, 0.26), m.brick);
+      // 圆润红砖壁炉 + 弧形壁炉架 + 3 只白绒边圣诞袜 + 多层纸火焰
+      const hearth = new THREE.Mesh(rbox(0.56, 0.58, 0.28, 0.045, 2), m.brick);
       hearth.position.set(0, baseY + 0.32, -D * 0.5 + 0.24);
-      const mantel = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.07, 0.32), m.barkDark);
+      const mantel = new THREE.Mesh(rbox(0.68, 0.08, 0.34, 0.028, 2), m.barkDark);
       mantel.position.set(0, baseY + 0.62, -D * 0.5 + 0.25);
       // 3 只白绒边红圣诞袜
       for (const sx of [-0.2, 0.0, 0.2]) {
-        const sock = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.13, 0.045), m.crimson);
+        const sock = new THREE.Mesh(rbox(0.072, 0.13, 0.048, 0.02, 2), m.crimson);
         sock.position.set(sx, baseY + 0.51, -D * 0.5 + 0.39);
-        const cuff = new THREE.Mesh(new THREE.BoxGeometry(0.084, 0.036, 0.055), m.cotton);
+        const cuff = new THREE.Mesh(rbox(0.086, 0.038, 0.056, 0.014, 2), m.cotton);
         cuff.position.set(sx, baseY + 0.57, -D * 0.5 + 0.39);
         root.add(sock, cuff);
       }
       const fireBox = new THREE.Mesh(
-        new THREE.BoxGeometry(0.28, 0.24, 0.08),
+        rbox(0.28, 0.24, 0.08, 0.03, 2),
         new THREE.MeshBasicMaterial({ color: 0x3b1f14 })
       );
       fireBox.position.set(0, baseY + 0.18, -D * 0.5 + 0.35);
@@ -748,18 +754,21 @@ function buildCottages(leftParent, rightParent, m, foldLinesOut, emissiveWindows
       fireplaceLight.position.set(0, baseY + 0.55, 0.0);
       root.add(hearth, mantel, fireBox, fireplaceFlame, fireplaceLight);
 
-      // 绯红毛毡单人扶手椅 + 热可可小圆桌 + 迷你故事书（对齐 Nano Banana 设定表）
+      // 圆润绯红毛毡单人扶手椅（含暖米色小靠枕） + 热可可小圆桌 + 迷你故事书
       const chair = new THREE.Group();
-      const cSeat = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.26), m.crimson);
+      const cSeat = new THREE.Mesh(rbox(0.3, 0.16, 0.28, 0.05, 2), m.crimson);
       cSeat.position.y = 0.08;
-      const cBack = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.08), m.crimson);
+      const cBack = new THREE.Mesh(rbox(0.3, 0.28, 0.09, 0.04, 2), m.crimson);
       cBack.position.set(0, 0.24, -0.09);
-      for (const ax of [-0.14, 0.14]) {
-        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.18, 0.24), m.crimson);
+      const cushion = new THREE.Mesh(rbox(0.16, 0.12, 0.06, 0.025, 2), m.kraft);
+      cushion.position.set(0, 0.2, -0.02);
+      cushion.rotation.x = -0.25;
+      for (const ax of [-0.145, 0.145]) {
+        const arm = new THREE.Mesh(rbox(0.068, 0.19, 0.26, 0.028, 2), m.crimson);
         arm.position.set(ax, 0.15, 0);
         chair.add(arm);
       }
-      chair.add(cSeat, cBack);
+      chair.add(cSeat, cBack, cushion);
       chair.position.set(-0.46, baseY + 0.06, 0.06);
       chair.rotation.y = 0.5;
       root.add(chair);
@@ -797,65 +806,91 @@ function buildCottages(leftParent, rightParent, m, foldLinesOut, emissiveWindows
       root.add(outline);
       foldLinesOut.push(outline);
     } else {
-      const body = new THREE.Mesh(new THREE.BoxGeometry(W, H, D), m.cottageWood);
+      // 外村小屋圆角墙体
+      const body = new THREE.Mesh(rbox(W, H, D, 0.075, 3), m.cottageWood);
       body.position.y = baseY + H * 0.5;
       body.castShadow = true;
       body.receiveShadow = true;
       root.add(body);
 
       const outline = new THREE.LineSegments(
-        new THREE.EdgesGeometry(body.geometry, 24),
+        new THREE.EdgesGeometry(new THREE.BoxGeometry(W, H, D), 24),
         new THREE.LineBasicMaterial({ color: 0x9e4a3b, transparent: true, opacity: 0.58 })
       );
+      outline.position.y = baseY + H * 0.5;
       outline.visible = false;
-      body.add(outline);
+      root.add(outline);
       foldLinesOut.push(outline);
     }
 
-    // 3. 四角深棕木筋立柱、横向腰梁与山墙斜撑木筋
+    // 3. 圆角四角深棕木筋立柱、横向腰梁与山墙装饰斜撑
     for (const cx of [-W * 0.5, W * 0.5]) {
       for (const cz of [-D * 0.5, D * 0.5]) {
-        const beam = new THREE.Mesh(new THREE.BoxGeometry(0.11, H + 0.04, 0.11), m.barkDark);
+        const beam = new THREE.Mesh(rbox(0.115, H + 0.04, 0.115, 0.03, 2), m.barkDark);
         beam.position.set(cx, baseY + H * 0.5, cz);
         root.add(beam);
       }
     }
-    const midBeam = new THREE.Mesh(new THREE.BoxGeometry(W + 0.04, 0.07, 0.08), m.barkDark);
+    const midBeam = new THREE.Mesh(rbox(W + 0.06, 0.075, 0.085, 0.022, 2), m.barkDark);
     midBeam.position.set(0, baseY + H - 0.06, D * 0.5 + 0.01);
-    root.add(midBeam);
+    const lowTrim = new THREE.Mesh(rbox(W + 0.08, 0.06, D + 0.08, 0.02, 2), m.barkDark);
+    lowTrim.position.set(0, baseY + 0.03, 0);
+    root.add(midBeam, lowTrim);
+    // 两侧山墙斜向半木筋人字梁（欧式童话木屋标志性细节）
+    for (const sideX of [-1, 1]) {
+      for (const tilt of [-0.52, 0.52]) {
+        const diag = new THREE.Mesh(rbox(0.055, 0.88, 0.055, 0.016, 2), m.barkDark);
+        diag.position.set(sideX * (W * 0.5 + 0.015), baseY + H * 0.55, tilt > 0 ? 0.34 : -0.34);
+        diag.rotation.x = tilt;
+        root.add(diag);
+      }
+    }
 
-    // 4. 立体木门、门阶石、门顶圣诞花环与门廊壁灯
-    const doorStep = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.09, 0.22), m.stoneBase);
+    // 4. 圆角立体木门、圆弧门眉、黄铜小把手、石砖门阶与门顶圣诞花环
+    const doorStep = new THREE.Mesh(rbox(0.54, 0.1, 0.24, 0.03, 2), m.stoneBase);
     doorStep.position.set(0, baseY + 0.04, D * 0.5 + 0.11);
-    const door = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.58, 0.06), m.barkDark);
-    door.position.set(0, baseY + 0.3, D * 0.5 + 0.025);
-    const wreath = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.032, 6, 12), m.feltGreen);
-    wreath.position.set(0, baseY + 0.44, D * 0.5 + 0.07);
-    const wreathBow = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.03), m.crimson);
-    wreathBow.position.set(0, baseY + 0.53, D * 0.5 + 0.08);
+    const doorFrame = new THREE.Mesh(rbox(0.46, 0.64, 0.065, 0.035, 2), m.barkDark);
+    doorFrame.position.set(0, baseY + 0.33, D * 0.5 + 0.02);
+    const door = new THREE.Mesh(rbox(0.36, 0.56, 0.065, 0.03, 2), m.cottageWood);
+    door.position.set(0, baseY + 0.3, D * 0.5 + 0.038);
+    const doorKnob = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 8), m.goldFoil);
+    doorKnob.position.set(0.11, baseY + 0.28, D * 0.5 + 0.08);
+    const doorArch = new THREE.Mesh(rbox(0.52, 0.09, 0.18, 0.038, 2), m.paperSnow);
+    doorArch.position.set(0, baseY + 0.67, D * 0.5 + 0.08);
+    const wreath = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.034, 8, 14), m.feltGreen);
+    wreath.position.set(0, baseY + 0.44, D * 0.5 + 0.08);
+    const wreathBow = new THREE.Mesh(rbox(0.09, 0.055, 0.035, 0.015, 2), m.crimson);
+    wreathBow.position.set(0, baseY + 0.53, D * 0.5 + 0.09);
     // 门廊小挂灯
     const porchMat = m.lanternBulb.clone();
     emissiveWindows.push({ mat: porchMat, day: 0.25, night: 2.5 });
     const porchLamp = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 8), porchMat);
-    porchLamp.position.set(0.26, baseY + 0.56, D * 0.5 + 0.09);
-    root.add(doorStep, door, wreath, wreathBow, porchLamp);
+    porchLamp.position.set(0.28, baseY + 0.56, D * 0.5 + 0.09);
+    root.add(doorStep, doorFrame, door, doorKnob, doorArch, wreath, wreathBow, porchLamp);
 
-    // 5. 带立体窗框、十字窗棂、积雪窗台与木百叶窗板的透光暖窗
+    // 5. 带圆角立体窗框、3D 十字窗棂、圆润积雪窗台与百叶窗板的透光暖窗
     const winMat = m.windowGlow.clone();
     emissiveWindows.push({ mat: winMat, day: 0.32, night: 2.5 });
     const addDetailedWindow = (wx, wy, wz, rotY) => {
       const wg = new THREE.Group();
       wg.position.set(wx, wy, wz);
       wg.rotation.y = rotY;
-      const pane = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.34), winMat);
-      const sill = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.06, 0.1), m.paperSnow);
-      sill.position.set(0, -0.19, 0.03);
-      for (const sx of [-0.21, 0.21]) {
-        const shutter = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.36, 0.03), m.feltGreen);
-        shutter.position.set(sx, 0, 0.015);
+      const frame = new THREE.Mesh(rbox(0.42, 0.42, 0.04, 0.02, 2), m.paperSnow);
+      const pane = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.32), winMat);
+      pane.position.z = 0.022;
+      // 3D 立体十字窗棂
+      const barH = new THREE.Mesh(rbox(0.34, 0.028, 0.028, 0.01, 1), m.barkDark);
+      barH.position.z = 0.026;
+      const barV = new THREE.Mesh(rbox(0.028, 0.34, 0.028, 0.01, 1), m.barkDark);
+      barV.position.z = 0.026;
+      const sill = new THREE.Mesh(rbox(0.48, 0.075, 0.12, 0.032, 2), m.paperSnow);
+      sill.position.set(0, -0.21, 0.035);
+      for (const sx of [-0.24, 0.24]) {
+        const shutter = new THREE.Mesh(rbox(0.095, 0.36, 0.038, 0.016, 2), m.feltGreen);
+        shutter.position.set(sx, 0, 0.018);
         wg.add(shutter);
       }
-      wg.add(pane, sill);
+      wg.add(frame, pane, barH, barV, sill);
       root.add(wg);
     };
     addDetailedWindow(-0.52, baseY + 0.58, D * 0.5 + 0.025, 0);
@@ -909,16 +944,24 @@ function buildCottages(leftParent, rightParent, m, foldLinesOut, emissiveWindows
     snowRoof.position.y = 0.4;
     snowRoof.castShadow = true;
     snowRoof.receiveShadow = true;
-    // 屋脊圆弧厚雪盖帽（消除生硬三角棱线）
-    const ridgeCap = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, W + 0.46, 10), m.paperSnow);
+    // 屋脊圆弧厚雪盖帽 + 前后檐口圆润雪团垂边（彻底告别生硬直棱！）
+    const ridgeCap = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.088, W + 0.48, 12), m.paperSnow);
     ridgeCap.rotation.z = Math.PI * 0.5;
     ridgeCap.position.y = 0.82;
     roofLocal.add(snowRoof, ridgeCap);
+    for (let sx = -3; sx <= 3; sx++) {
+      for (const sideZ of [-1, 1]) {
+        const drift = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), m.paperSnow);
+        drift.scale.set(1.25, 0.65, 0.85);
+        drift.position.set(sx * 0.3, 0.0, sideZ * (D * 0.66));
+        roofLocal.add(drift);
+      }
+    }
 
-    // 正面小阁楼老虎窗（还原 Sheet [03/10]-02）
+    // 圆角正面小阁楼老虎窗（还原 Sheet [03/10]-02）
     const dormer = new THREE.Group();
     dormer.position.set(0, 0.46, D * 0.25);
-    const dBox = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.38, 0.46), m.cottageWood);
+    const dBox = new THREE.Mesh(rbox(0.46, 0.38, 0.46, 0.04, 2), m.cottageWood);
     const dWin = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.22), winMat);
     dWin.position.set(0, 0.0, 0.235);
     const dRoof = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.28, 4), m.paperSnow);
@@ -927,11 +970,11 @@ function buildCottages(leftParent, rightParent, m, foldLinesOut, emissiveWindows
     dormer.add(dBox, dWin, dRoof);
     roofLocal.add(dormer);
 
-    // 红砖烟囱 + 积雪领口
-    const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.68, 0.28), m.brick);
+    // 圆角红砖烟囱 + 圆润积雪领口
+    const chimney = new THREE.Mesh(rbox(0.28, 0.68, 0.28, 0.045, 2), m.brick);
     chimney.position.set(0.52, 0.68, -0.22);
     chimney.castShadow = true;
-    const chCap = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.09, 0.36), m.paperSnow);
+    const chCap = new THREE.Mesh(rbox(0.38, 0.11, 0.38, 0.045, 2), m.paperSnow);
     chCap.position.set(0.52, 1.03, -0.22);
     roofLocal.add(chimney, chCap);
 
@@ -990,32 +1033,43 @@ function buildMarket(rightParent, m, foldLinesOut, emissiveWindows, localLights,
     markEntity(sg, `market-stall-${stIdx}`, 'market', ['terrain'], 0.05);
     addContactAO(sg, m, 1.56, 1.0, 0.008, markIgnore);
 
-    // 带台沿装饰线的木纹前柜台
-    const counter = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.44, 0.6), m.corrugatedBrown);
+    // 带圆角台沿装饰线的木纹前柜台
+    const counter = new THREE.Mesh(rbox(1.18, 0.44, 0.6, 0.05, 2), m.corrugatedBrown);
     counter.position.y = 0.22;
     counter.castShadow = true;
     counter.receiveShadow = true;
-    const topLedge = new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.06, 0.68), m.kraft);
+    const topLedge = new THREE.Mesh(rbox(1.26, 0.07, 0.68, 0.03, 2), m.kraft);
     topLedge.position.y = 0.46;
-    sg.add(counter, topLedge);
+    // 后侧小木架（增加市集微缩商品层次感）
+    const shelf = new THREE.Mesh(rbox(1.06, 0.05, 0.16, 0.02, 2), m.barkDark);
+    shelf.position.set(0, 0.72, -0.2);
+    for (let j = -1; j <= 1; j++) {
+      const jar = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.048, 0.048, 0.12, 8),
+        j === 0 ? m.goldFoil : j < 0 ? m.crimson : m.feltGreen
+      );
+      jar.position.set(j * 0.24, 0.8, -0.2);
+      sg.add(jar);
+    }
+    sg.add(counter, topLedge, shelf);
 
-    // 4 根木立柱 + 横梁
-    const poleGeo = new THREE.BoxGeometry(0.065, 1.0, 0.065);
+    // 4 根圆角木立柱 + 横梁
+    const poleGeo = rbox(0.07, 1.0, 0.07, 0.022, 2);
     for (const [px, pz] of [[-0.53, -0.24], [0.53, -0.24], [-0.53, 0.24], [0.53, 0.24]]) {
       const pole = new THREE.Mesh(poleGeo, m.barkDark);
       pole.position.set(px, 0.5, pz);
       sg.add(pole);
     }
 
-    // 条纹斜顶遮阳篷 + 圆弧波浪垂边 (Scalloped valance) + 顶面积雪块
+    // 圆角条纹斜顶遮阳篷 + 圆润积雪块
     const awningMat = st.red ? m.awningRed : m.awningGreen;
-    const awning = new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.08, 0.88), awningMat);
+    const awning = new THREE.Mesh(rbox(1.36, 0.1, 0.9, 0.04, 2), awningMat);
     awning.position.set(0, 1.04, 0.04);
     awning.rotation.x = 0.26;
     awning.castShadow = true;
     sg.add(awning);
 
-    const snowCap = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.07, 0.42), m.paperSnow);
+    const snowCap = new THREE.Mesh(rbox(1.16, 0.09, 0.44, 0.04, 2), m.paperSnow);
     snowCap.position.set(0, 1.13, -0.06);
     snowCap.rotation.x = 0.26;
     sg.add(snowCap);
@@ -1042,10 +1096,10 @@ function buildMarket(rightParent, m, foldLinesOut, emissiveWindows, localLights,
     cocoa2.position.set(0.38, 0.54, -0.04);
     sg.add(g1, g2, cocoa1, cocoa2);
 
-    // 侧挂木质手绘小店招牌 + 柜台前缘松枝彩灯花环饰条
-    const signBoard = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.22, 0.03), m.marketSign);
+    // 侧挂圆角木质手绘小店招牌 + 柜台前缘松枝彩灯花环饰条
+    const signBoard = new THREE.Mesh(rbox(0.28, 0.24, 0.04, 0.018, 2), m.marketSign);
     signBoard.position.set(0.62, 0.78, 0.26);
-    const garlandFront = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.09, 0.08), m.feltGreen);
+    const garlandFront = new THREE.Mesh(rbox(1.16, 0.1, 0.09, 0.042, 2), m.feltGreen);
     garlandFront.position.set(0, 0.34, 0.32);
     for (const gx of [-0.36, 0, 0.36]) {
       const berry = new THREE.Mesh(new THREE.SphereGeometry(0.032, 6, 6), gx === 0 ? m.lanternBulb : m.crimson);
@@ -1202,24 +1256,29 @@ function buildCarousel(leftParent, m, foldLinesOut, tagLandmark, markEntity, mar
 
     const horse = new THREE.Group();
     const hMat = i % 2 === 0 ? m.paperSnow : m.kraft;
-    const hBody = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.36), hMat);
-    const hNeck = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.22, 0.12), hMat);
+    const hBody = new THREE.Mesh(rbox(0.15, 0.17, 0.38, 0.06, 2), hMat);
+    const hNeck = new THREE.Mesh(rbox(0.12, 0.22, 0.13, 0.045, 2), hMat);
     hNeck.position.set(0, 0.14, 0.14);
     hNeck.rotation.x = 0.35;
-    const hHead = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.11, 0.18), hMat);
+    const hHead = new THREE.Mesh(rbox(0.11, 0.12, 0.19, 0.045, 2), hMat);
     hHead.position.set(0, 0.23, 0.23);
     hHead.rotation.x = 0.2;
-    const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 0.16), i % 2 === 0 ? m.crimson : m.feltGreen);
+    const mane = new THREE.Mesh(rbox(0.05, 0.16, 0.06, 0.02, 2), m.goldFoil);
+    mane.position.set(0, 0.19, 0.09);
+    const tail = new THREE.Mesh(rbox(0.05, 0.14, 0.05, 0.02, 2), m.goldFoil);
+    tail.position.set(0, 0.02, -0.2);
+    tail.rotation.x = 0.4;
+    const saddle = new THREE.Mesh(rbox(0.17, 0.07, 0.17, 0.03, 2), i % 2 === 0 ? m.crimson : m.feltGreen);
     saddle.position.y = 0.1;
-    // 奔跑四肢
-    const legGeo = new THREE.BoxGeometry(0.04, 0.18, 0.045);
+    // 圆润奔跑四肢
+    const legGeo = rbox(0.045, 0.18, 0.048, 0.018, 2);
     for (const [lx, lz, rx] of [[-0.04, 0.12, -0.45], [0.04, 0.12, -0.25], [-0.04, -0.12, 0.45], [0.04, -0.12, 0.25]]) {
       const leg = new THREE.Mesh(legGeo, hMat);
       leg.position.set(lx, -0.12, lz);
       leg.rotation.x = rx;
       horse.add(leg);
     }
-    horse.add(hBody, hNeck, hHead, saddle);
+    horse.add(hBody, hNeck, hHead, mane, tail, saddle);
     horse.position.set(Math.cos(ang) * r, 0.46, Math.sin(ang) * r);
     horse.rotation.y = -ang;
     deck.add(horse);
@@ -1269,7 +1328,11 @@ function buildWindmill(rightParent, m, foldLinesOut, tagLandmark, markEntity, ma
   cap.castShadow = true;
   const win = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.28), m.windowGlow);
   win.position.set(0, 1.0, 0.48);
-  root.add(plinth, tower, cap, win);
+  const wDoor = new THREE.Mesh(rbox(0.28, 0.46, 0.06, 0.03, 2), m.barkDark);
+  wDoor.position.set(0, 0.42, 0.56);
+  const wKnob = new THREE.Mesh(new THREE.SphereGeometry(0.025, 6, 6), m.goldFoil);
+  wKnob.position.set(0.08, 0.4, 0.6);
+  root.add(plinth, tower, cap, win, wDoor, wKnob);
 
   const line = new THREE.LineSegments(
     new THREE.EdgesGeometry(tower.geometry, 24),
@@ -1427,12 +1490,12 @@ function buildAccordionTreePlaza(parent, leftPlazaParent, rightPlazaParent, m, g
     const safeX = Math.abs(gx) < 0.22 ? (gx >= 0 ? 0.26 : -0.26) : gx;
     const w = 0.22 + (i % 3) * 0.05;
     const h = 0.18 + ((i + 1) % 3) * 0.07;
-    const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), boxColors[i % boxColors.length]);
+    const box = new THREE.Mesh(rbox(w, h, w, 0.032, 2), boxColors[i % boxColors.length]);
     box.position.set(safeX, h * 0.5 + 0.14, gz);
     box.rotation.y = ang * 0.65;
     box.castShadow = true;
-    const rib1 = new THREE.Mesh(new THREE.BoxGeometry(w + 0.02, h + 0.02, 0.04), m.goldFoil);
-    const rib2 = new THREE.Mesh(new THREE.BoxGeometry(0.04, h + 0.02, w + 0.02), m.goldFoil);
+    const rib1 = new THREE.Mesh(rbox(w + 0.02, h + 0.02, 0.04, 0.012, 1), m.goldFoil);
+    const rib2 = new THREE.Mesh(rbox(0.04, h + 0.02, w + 0.02, 0.012, 1), m.goldFoil);
     // 顶部双耳立体蝴蝶结
     const bowL = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.014, 6, 10), m.goldFoil);
     bowL.position.set(-0.036, h * 0.5 + 0.028, 0);
@@ -1652,9 +1715,16 @@ function buildToyTrain(fxRoot, leftKinetic, rightKinetic, m, foldLinesOut, curve
   engine.scale.setScalar(1.22);
   markEntity(engine, 'train-engine', 'train', ['terrain', 'plaza', 'pond-base'], 0.04);
 
-  const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.14, 1.12), m.metalDark);
+  const chassis = new THREE.Mesh(rbox(0.48, 0.14, 1.12, 0.038, 2), m.metalDark);
   chassis.position.y = 0.2;
   chassis.castShadow = true;
+  // 两侧圆筒蒸汽汽缸
+  for (const sx of [-0.26, 0.26]) {
+    const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.26, 10), m.brass);
+    cyl.rotation.x = Math.PI * 0.5;
+    cyl.position.set(sx, 0.18, 0.36);
+    engine.add(cyl);
+  }
   engine.add(chassis);
 
   // 绯红圆筒锅炉 + 墨绿烟箱圆盖 + 3 道黄铜箍圈 + 蒸汽包（对齐 Nano Banana 设定表）
@@ -1684,11 +1754,11 @@ function buildToyTrain(fxRoot, leftKinetic, rightKinetic, m, foldLinesOut, curve
   dome.position.set(0, 0.64, 0.12);
   engine.add(dome);
 
-  // 拱形亮窗驾驶室
-  const cab = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.54, 0.42), m.crimson);
+  // 圆角拱亮窗驾驶室
+  const cab = new THREE.Mesh(rbox(0.5, 0.54, 0.42, 0.055, 2), m.crimson);
   cab.position.set(0, 0.54, -0.3);
   cab.castShadow = true;
-  const cabRoof = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.07, 0.52), m.goldFoil);
+  const cabRoof = new THREE.Mesh(rbox(0.58, 0.08, 0.52, 0.035, 2), m.goldFoil);
   cabRoof.position.set(0, 0.83, -0.3);
   for (const sx of [-0.255, 0.255]) {
     const cWin = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.2), m.windowGlow);
@@ -1758,9 +1828,9 @@ function buildToyTrain(fxRoot, leftKinetic, rightKinetic, m, foldLinesOut, curve
   const tender = new THREE.Group();
   tender.scale.setScalar(1.22);
   markEntity(tender, 'train-tender', 'train', ['terrain', 'plaza', 'pond-base'], 0.04);
-  const tBase = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.12, 0.66), m.metalDark);
+  const tBase = new THREE.Mesh(rbox(0.46, 0.12, 0.66, 0.035, 2), m.metalDark);
   tBase.position.y = 0.18;
-  const tBody = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.32, 0.62), m.crimson);
+  const tBody = new THREE.Mesh(rbox(0.48, 0.34, 0.62, 0.055, 2), m.crimson);
   tBody.position.y = 0.38;
   tBody.castShadow = true;
   for (let c = 0; c < 6; c++) {
@@ -1784,15 +1854,15 @@ function buildToyTrain(fxRoot, leftKinetic, rightKinetic, m, foldLinesOut, curve
     const c = new THREE.Group();
     c.scale.setScalar(1.22);
     markEntity(c, `train-car-${idx}`, 'train', ['terrain', 'plaza', 'pond-base'], 0.04);
-    const base = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.12, 0.96), m.metalDark);
+    const base = new THREE.Mesh(rbox(0.46, 0.12, 0.96, 0.035, 2), m.metalDark);
     base.position.y = 0.18;
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.44, 0.92), idx === 0 ? m.crimson : m.feltGreen);
+    const body = new THREE.Mesh(rbox(0.48, 0.44, 0.92, 0.058, 2), idx === 0 ? m.crimson : m.feltGreen);
     body.position.y = 0.46;
     body.castShadow = true;
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.06, 0.98), m.paperSnow);
+    const roof = new THREE.Mesh(rbox(0.54, 0.075, 0.98, 0.034, 2), m.paperSnow);
     roof.position.y = 0.7;
-    // 双层采光顶盖 + 2 枚通风帽
-    const clerestory = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.09, 0.74), m.goldFoil);
+    // 圆角双层采光顶盖 + 2 枚通风帽
+    const clerestory = new THREE.Mesh(rbox(0.28, 0.1, 0.74, 0.04, 2), m.goldFoil);
     clerestory.position.y = 0.76;
     for (const vz of [-0.22, 0.22]) {
       const vent = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.06, 8), m.brass);

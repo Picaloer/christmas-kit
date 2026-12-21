@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import { computePopUpKinematics } from '../utils/math.js';
+import { rbox } from './roundedGeo.js';
 
 /** 立体书展开尺寸常量（左/右单页宽、书深、书页厚、封面厚、合拢空腔半高） */
 export const BOOK_HALF_W = 7.6;
@@ -151,21 +152,15 @@ function createBookWing(m, side, foldLinesOut) {
   const coverD = BOOK_DEPTH + 0.6;
   const coverCenterX = sign * (coverW * 0.5 + 0.04);
 
-  // 1. 森林绿硬质精装封面底板
-  const cover = new THREE.Mesh(
-    new THREE.BoxGeometry(coverW, COVER_THICKNESS, coverD),
-    m.bookCover
-  );
+  // 1. 森林绿圆角精装硬壳封面底板
+  const cover = new THREE.Mesh(rbox(coverW, COVER_THICKNESS, coverD, 0.055, 2), m.bookCover);
   cover.position.set(coverCenterX, -PAGE_THICKNESS - COVER_THICKNESS * 0.5, 0);
   cover.castShadow = true;
   cover.receiveShadow = true;
   wing.add(cover);
 
-  // 2. 外壳烫金细边框与四角金属护角
-  const trim = new THREE.Mesh(
-    new THREE.BoxGeometry(coverW + 0.03, 0.032, coverD + 0.03),
-    m.bookSpineGold
-  );
+  // 2. 外壳烫金细边框与四角圆润金属护角
+  const trim = new THREE.Mesh(rbox(coverW + 0.03, 0.032, coverD + 0.03, 0.014, 2), m.bookSpineGold);
   trim.position.set(coverCenterX, -PAGE_THICKNESS - 0.014, 0);
   wing.add(trim);
 
@@ -201,7 +196,7 @@ function createBookWing(m, side, foldLinesOut) {
   }
 
   for (const cz of [-1, 1]) {
-    const corner = new THREE.Mesh(new THREE.BoxGeometry(0.68, COVER_THICKNESS + 0.025, 0.68), m.bookSpineGold);
+    const corner = new THREE.Mesh(rbox(0.68, COVER_THICKNESS + 0.025, 0.68, 0.04, 2), m.bookSpineGold);
     corner.position.set(
       sign * (coverW - 0.24),
       -PAGE_THICKNESS - COVER_THICKNESS * 0.5,
