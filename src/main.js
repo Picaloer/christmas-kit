@@ -18,9 +18,10 @@ import { logger } from './utils/logger.js';
 import { buildAppUI } from './ui/controller.js';
 import { icon } from './ui/icons.js';
 
-// 相机缩放距离与 UI 1.0x~10.0x 的映射范围（Sheet [06/10]）
+// 相机距离边界与 UI 1.0x~10.0x 缩放倍率映射基准（令默认全景 ≈ 1.4x，不截断爆炸视图退镜）
 const CAM_MAX_DIST = 34.0;
 const CAM_MIN_DIST = 4.6;
+const ZOOM_BASE_DIST = 24.0;
 // 正面微俯对称主视角（严格对齐封面设计总稿 V2.1）
 const DEFAULT_CAM_POS = new THREE.Vector3(0.4, 11.4, 21.8);
 const DEFAULT_TARGET = new THREE.Vector3(0, 1.35, 0.25);
@@ -137,7 +138,7 @@ function bootstrap() {
   /** 将相机距离线性换算为 1.0x~10.0x 缩放倍率 */
   function getZoomFactor() {
     const dist = camera.position.distanceTo(controls.target);
-    const t = clamp((CAM_MAX_DIST - dist) / (CAM_MAX_DIST - CAM_MIN_DIST), 0, 1);
+    const t = clamp((ZOOM_BASE_DIST - dist) / (ZOOM_BASE_DIST - CAM_MIN_DIST), 0, 1);
     return 1 + t * 9;
   }
 
@@ -145,7 +146,7 @@ function bootstrap() {
   function setZoomFactor(factor) {
     const f = clamp(factor, 1, 10);
     const t = (f - 1) / 9;
-    const dist = lerp(CAM_MAX_DIST, CAM_MIN_DIST, t);
+    const dist = lerp(ZOOM_BASE_DIST, CAM_MIN_DIST, t);
     const dir = new THREE.Vector3().subVectors(camera.position, controls.target).normalize();
     camera.position.copy(controls.target).addScaledVector(dir, dist);
     controls.update();
@@ -667,7 +668,9 @@ function bootstrap() {
       const sx = (projVec.x * 0.5 + 0.5) * w;
       const sy = (-projVec.y * 0.5 + 0.5) * h;
       const inBounds = sx > 52 && sx < w - 52 && sy > 28 && sy < h - 28;
-      btn.hidden = !(inFront && inBounds);
+      // 避让右下角竖向缩放 HUD 控件条，防止热点标签压字重叠
+      const hitsBottomRightHud = sx > w - 102 && sy > h - 188;
+      btn.hidden = !(inFront && inBounds && !hitsBottomRightHud);
       if (!btn.hidden) {
         btn.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) translate(-50%, -100%)`;
       }

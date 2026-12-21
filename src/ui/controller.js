@@ -183,7 +183,7 @@ export function buildAppUI(rootEl) {
             <div class="timeline-group">
               <div class="timeline-header">
                 <span class="timeline-title">童话昼夜轴</span>
-                <span class="timeline-readout" id="time-readout">15:00 · 午后</span>
+                <span class="timeline-readout" id="time-readout">14:12 · 午后</span>
               </div>
               <input type="range" id="slider-time" class="time-slider" min="6" max="24" step="0.1" value="14.2" aria-label="昼夜时间线" />
               <div class="time-marks">
@@ -530,6 +530,8 @@ export function buildAppUI(rootEl) {
         btn.classList.toggle('is-active', getDayPhase(h).key === phase.key);
       });
       const isNight = phase.key === 'night';
+      const shell = q('.app-shell');
+      if (shell) shell.dataset.theme = isNight ? 'night' : 'day';
       const dnBtn = q('#btn-toggle-daynight');
       dnBtn.innerHTML = `${icon(isNight ? 'sun' : 'moon')}<span class="pill-label">${isNight ? '回到午后' : '雪夜模式'}</span>`;
     },

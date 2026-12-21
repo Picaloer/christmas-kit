@@ -1,6 +1,6 @@
 /**
  * 模块职责：电影级选择性暖光辉光（UnrealBloom）+ 微缩移轴景深（Tilt-Shift DoF）+ 轻柔暗角后处理管线。
- * 管线顺序（线性 HDR -> sRGB）：RenderPass -> UnrealBloomPass -> OutputPass -> TiltShiftVignettePass。
+ * 管线顺序（线性 HDR -> sRGB）：RenderPass -> UnrealBloomPass -> TiltShiftVignettePass -> OutputPass。
  */
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -85,8 +85,8 @@ export function createPostFX(renderer, scene, camera) {
 
   composer.addPass(renderPass);
   composer.addPass(bloomPass);
-  composer.addPass(outputPass);
   composer.addPass(tiltShiftPass);
+  composer.addPass(outputPass);
 
   let enabledAmount = 0;
 
@@ -96,10 +96,11 @@ export function createPostFX(renderer, scene, camera) {
       enabledAmount = Math.max(0, Math.min(1, amount));
       tiltShiftPass.uniforms.uStrength.value = enabledAmount;
     },
-    /** 根据夜晚权重动态微调暖光辉光强度，白昼克制清晰、雪夜浓郁温暖 */
+    /** 根据夜晚权重动态微调暖光辉光与柔和暗角，白昼克制清晰、雪夜浓郁温暖 */
     setBloomForNight(nightFactor) {
       const nf = Math.max(0, Math.min(1, nightFactor));
       bloomPass.strength = 0.08 + nf * 0.26;
+      tiltShiftPass.uniforms.uVignette.value = 0.14 + nf * 0.14;
     },
     /** 响应画布尺寸变化 */
     resize(width, height, dpr) {

@@ -726,18 +726,36 @@ function buildSkaters(leftKinetic, m, tagLandmark, markEntity) {
   };
 }
 
-/** Layer 6A: 棉花纸烟与蒸汽火车烟粒 */
+/** Layer 6A: 柔化渐隐的棉花纸烟与蒸汽火车烟粒 */
 function buildPaperSmoke(parent, m, chimneyTips, trainAnchor, markIgnore) {
   const puffs = [];
-  const geo = new THREE.IcosahedronGeometry(0.16, 1);
+  const geo = new THREE.IcosahedronGeometry(0.15, 2);
 
   const makePuff = (isTrain) => {
-    const mesh = new THREE.Mesh(geo, m.cotton);
+    const puffMat = new THREE.MeshStandardMaterial({
+      color: 0xfbf8f3,
+      roughness: 0.96,
+      metalness: 0.0,
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false,
+    });
+    const mesh = new THREE.Mesh(geo, puffMat);
     markIgnore(mesh);
     mesh.visible = false;
     parent.add(mesh);
-    return { mesh, isTrain, age: 0, life: 1.6 + Math.random() * 0.7, vel: new THREE.Vector3(), active: false };
+    return {
+      mesh,
+      mat: puffMat,
+      isTrain,
+      age: 0,
+      life: 1.6 + Math.random() * 0.7,
+      vel: new THREE.Vector3(),
+      active: false,
+      driftSeed: Math.random() * Math.PI * 2,
+    };
   };
+  void m;
   for (let i = 0; i < 24; i++) puffs.push(makePuff(false));
   for (let i = 0; i < 24; i++) puffs.push(makePuff(true));
 
@@ -745,34 +763,35 @@ function buildPaperSmoke(parent, m, chimneyTips, trainAnchor, markIgnore) {
   let houseTimer = 0;
   let trainTimer = 0;
 
-  const spawnFrom = (anchor, isTrain, initScale = 0.6) => {
+  const spawnFrom = (anchor, isTrain, initScale = 0.55) => {
     const puff = puffs.find((p) => p.isTrain === isTrain && !p.active);
     if (!puff || !anchor) return;
     anchor.getWorldPosition(tmpPos);
     puff.active = true;
     puff.age = 0;
-    puff.life = isTrain ? 1.35 + Math.random() * 0.45 : 2.1 + Math.random() * 0.8;
+    puff.life = isTrain ? 1.55 + Math.random() * 0.5 : 2.4 + Math.random() * 0.85;
     puff.mesh.position.copy(tmpPos);
     puff.mesh.scale.setScalar(initScale);
+    puff.mat.opacity = isTrain ? 0.74 : 0.62;
     puff.mesh.visible = true;
-    puff.vel.set((Math.random() - 0.5) * 0.14, isTrain ? 0.88 : 0.48, (Math.random() - 0.5) * 0.14);
+    puff.vel.set((Math.random() - 0.5) * 0.16, isTrain ? 0.82 : 0.44, (Math.random() - 0.5) * 0.16);
   };
 
   return {
     burstTrainSteam() {
-      for (let i = 0; i < 6; i++) spawnFrom(trainAnchor, true, 0.85 + i * 0.08);
+      for (let i = 0; i < 6; i++) spawnFrom(trainAnchor, true, 0.78 + i * 0.08);
     },
     update(dt, enabled, trainSpeed) {
       if (enabled) {
         houseTimer += dt;
-        if (houseTimer > 0.34 && chimneyTips.length > 0) {
+        if (houseTimer > 0.42 && chimneyTips.length > 0) {
           houseTimer = 0;
-          spawnFrom(chimneyTips[Math.floor(Math.random() * chimneyTips.length)], false, 0.52);
+          spawnFrom(chimneyTips[Math.floor(Math.random() * chimneyTips.length)], false, 0.46);
         }
         trainTimer += dt * Math.max(0.4, trainSpeed);
-        if (trainTimer > 0.15) {
+        if (trainTimer > 0.19) {
           trainTimer = 0;
-          spawnFrom(trainAnchor, true, 0.6);
+          spawnFrom(trainAnchor, true, 0.5);
         }
       }
       for (const p of puffs) {
@@ -782,12 +801,18 @@ function buildPaperSmoke(parent, m, chimneyTips, trainAnchor, markIgnore) {
         if (u >= 1) {
           p.active = false;
           p.mesh.visible = false;
+          p.mat.opacity = 0;
           continue;
         }
         p.mesh.position.addScaledVector(p.vel, dt);
-        p.mesh.position.x += Math.sin(p.age * 4) * dt * 0.16;
-        const scale = (p.isTrain ? 0.55 : 0.48) + Math.sin(u * Math.PI) * 1.1;
-        p.mesh.scale.setScalar(Math.max(0.05, scale * (1 - u * 0.55)));
+        p.mesh.position.x += Math.sin(p.age * 3.2 + p.driftSeed) * dt * 0.2;
+        p.mesh.position.z += Math.cos(p.age * 2.4 + p.driftSeed) * dt * 0.1;
+        // 升起时轻柔膨胀并逐渐淡出消散，摆脱硬实心白球串质感
+        const scale = (p.isTrain ? 0.44 : 0.38) + Math.pow(u, 0.72) * (p.isTrain ? 1.35 : 1.15);
+        p.mesh.scale.setScalar(scale);
+        const fadeIn = Math.min(1, u / 0.14);
+        const fadeOut = Math.pow(Math.max(0, 1 - u), 1.45);
+        p.mat.opacity = (p.isTrain ? 0.76 : 0.62) * fadeIn * fadeOut;
       }
     },
   };
@@ -851,9 +876,10 @@ function buildSelectionAndAudioRings(parent, m, markIgnore) {
   };
 }
 
-/** Layer 6C: 柔和圆形冬日绒雪 / 剪纸彩屑（Confetti）切换式粒子系统 */
+/** Layer 6C: 双层多尺度冬日柔雪 / 剪纸彩屑（Confetti）切换式粒子系统 */
 function buildSnowAndConfetti(parent, rng, softDotMap, markIgnore) {
   const MAX_COUNT = 680;
+  const FINE_COUNT = 460;
   const positions = new Float32Array(MAX_COUNT * 3);
   const speeds = new Float32Array(MAX_COUNT);
   const driftPhases = new Float32Array(MAX_COUNT);
@@ -862,24 +888,41 @@ function buildSnowAndConfetti(parent, rng, softDotMap, markIgnore) {
     positions[i * 3] = (rng() - 0.5) * 20;
     positions[i * 3 + 1] = 0.2 + rng() * 11.5;
     positions[i * 3 + 2] = (rng() - 0.5) * 16;
-    speeds[i] = 0.75 + rng() * 1.15;
+    speeds[i] = 0.65 + rng() * 1.1;
     driftPhases[i] = rng() * Math.PI * 2;
   }
 
-  const snowGeo = new THREE.BufferGeometry();
-  snowGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  const snowMat = new THREE.PointsMaterial({
-    color: 0xffffff,
+  // 细雪层营造空气纵深感，避免特写镜头下统一大小白球带来的波点噪感
+  const snowFineGeo = new THREE.BufferGeometry();
+  snowFineGeo.setAttribute('position', new THREE.BufferAttribute(positions.subarray(0, FINE_COUNT * 3), 3));
+  const snowFineMat = new THREE.PointsMaterial({
+    color: 0xf4f8fc,
     map: softDotMap,
-    size: 0.24,
+    size: 0.12,
     transparent: true,
-    opacity: 0.92,
-    alphaTest: 0.04,
+    opacity: 0.72,
+    alphaTest: 0.03,
     depthWrite: false,
   });
-  const snowPoints = new THREE.Points(snowGeo, snowMat);
-  markIgnore(snowPoints);
-  parent.add(snowPoints);
+  const snowFinePoints = new THREE.Points(snowFineGeo, snowFineMat);
+  markIgnore(snowFinePoints);
+  parent.add(snowFinePoints);
+
+  // 轻盈前景柔雪层
+  const snowSoftGeo = new THREE.BufferGeometry();
+  snowSoftGeo.setAttribute('position', new THREE.BufferAttribute(positions.subarray(FINE_COUNT * 3), 3));
+  const snowSoftMat = new THREE.PointsMaterial({
+    color: 0xffffff,
+    map: softDotMap,
+    size: 0.2,
+    transparent: true,
+    opacity: 0.54,
+    alphaTest: 0.03,
+    depthWrite: false,
+  });
+  const snowSoftPoints = new THREE.Points(snowSoftGeo, snowSoftMat);
+  markIgnore(snowSoftPoints);
+  parent.add(snowSoftPoints);
 
   const confettiGeo = new THREE.PlaneGeometry(0.14, 0.1);
   const confettiMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
@@ -903,17 +946,21 @@ function buildSnowAndConfetti(parent, rng, softDotMap, markIgnore) {
 
   return {
     update(dt, elapsed, enabled, confettiMode, density, windSpeed) {
-      snowPoints.visible = enabled && !confettiMode;
+      const showSnow = enabled && !confettiMode;
+      snowFinePoints.visible = showSnow;
+      snowSoftPoints.visible = showSnow;
       confettiInst.visible = enabled && confettiMode;
       if (!enabled) return;
 
-      const activeSnow = Math.max(10, Math.floor(MAX_COUNT * clamp(density, 0, 1)));
-      snowGeo.setDrawRange(0, activeSnow);
+      const clampedDensity = clamp(density, 0, 1);
+      const activeTotal = confettiMode
+        ? Math.max(10, Math.floor(confettiCount * clampedDensity))
+        : Math.max(10, Math.floor(MAX_COUNT * clampedDensity));
 
-      for (let i = 0; i < activeSnow; i++) {
+      for (let i = 0; i < activeTotal; i++) {
         const ix = i * 3;
-        positions[ix + 1] -= dt * speeds[i] * 0.92;
-        positions[ix] += Math.sin(elapsed * 0.8 + driftPhases[i]) * dt * 0.35 + dt * windSpeed * 1.4;
+        positions[ix + 1] -= dt * speeds[i] * 0.88;
+        positions[ix] += Math.sin(elapsed * 0.8 + driftPhases[i]) * dt * 0.32 + dt * windSpeed * 1.35;
         if (positions[ix + 1] < 0.1) {
           positions[ix + 1] = 11.2;
           positions[ix] = (rng() - 0.5) * 20;
@@ -921,12 +968,10 @@ function buildSnowAndConfetti(parent, rng, softDotMap, markIgnore) {
         }
         if (positions[ix] > 10.5) positions[ix] = -10.5;
       }
-      snowGeo.attributes.position.needsUpdate = true;
 
       if (confettiMode) {
-        const activeC = Math.max(10, Math.floor(confettiCount * clamp(density, 0, 1)));
-        confettiInst.count = activeC;
-        for (let i = 0; i < activeC; i++) {
+        confettiInst.count = activeTotal;
+        for (let i = 0; i < activeTotal; i++) {
           const ix = i * 3;
           dummy.position.set(positions[ix], positions[ix + 1], positions[ix + 2]);
           dummy.rotation.set(elapsed * 2.1 + driftPhases[i], elapsed * 1.5 + i * 0.3, elapsed * 1.1 + driftPhases[i]);
@@ -934,6 +979,13 @@ function buildSnowAndConfetti(parent, rng, softDotMap, markIgnore) {
           confettiInst.setMatrixAt(i, dummy.matrix);
         }
         confettiInst.instanceMatrix.needsUpdate = true;
+      } else {
+        const activeFine = Math.min(FINE_COUNT, Math.max(6, Math.floor(FINE_COUNT * clampedDensity)));
+        const activeSoft = Math.min(MAX_COUNT - FINE_COUNT, Math.max(4, Math.floor((MAX_COUNT - FINE_COUNT) * clampedDensity)));
+        snowFineGeo.setDrawRange(0, activeFine);
+        snowSoftGeo.setDrawRange(0, activeSoft);
+        snowFineGeo.attributes.position.needsUpdate = true;
+        snowSoftGeo.attributes.position.needsUpdate = true;
       }
     },
   };

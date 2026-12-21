@@ -23,9 +23,10 @@ export function createBookAndDesk(lib, foldLinesOut) {
   const deskGroup = new THREE.Group();
   deskGroup.name = 'craft-desk';
 
-  // 1. 温暖大面积橡木手作工作台（放大至 76×56 并加后缘微暗过渡墙，消除生硬水平切线）
-  const deskMesh = new THREE.Mesh(new THREE.BoxGeometry(76, 0.9, 56), m.woodDesk);
-  deskMesh.position.set(0, -0.87, -2);
+  // 1. 温暖圆弧柔边橡木工作台（配合径向渐隐贴图融入背景雾色，彻底消除生硬水平切线）
+  const deskMesh = new THREE.Mesh(new THREE.CircleGeometry(34, 64), m.woodDesk);
+  deskMesh.rotation.x = -Math.PI * 0.5;
+  deskMesh.position.set(0, -0.42, -0.5);
   deskMesh.receiveShadow = true;
   deskGroup.add(deskMesh);
 
