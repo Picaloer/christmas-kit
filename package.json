@@ -1,0 +1,19 @@
+{
+  "name": "papercraft-christmas-diorama",
+  "version": "1.0.0",
+  "private": true,
+  "description": "纸艺童话微缩圣诞景观 - 交互式 3D 立体书 HTML 项目",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "serve": "node scripts/serve.mjs",
+    "test:clipping": "node scripts/clipping-regression.mjs",
+    "check": "node scripts/selftest.mjs && node scripts/verify3d.mjs && node scripts/clipping-regression.mjs"
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.0"
+  }
+}

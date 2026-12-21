@@ -1,0 +1,1194 @@
+/**
+ * 模块职责：全局纸艺设计系统样式表。
+ * 严格遵循 Sheet [10/10] 色彩规范与 4px 间距栅格（4/8/12/16/24/32px），
+ * 外框保持克制纸色与柔和阴影，避免多余嵌套框线。
+ */
+
+:root {
+  /* Sheet [10/10] 手作纸艺色彩规范 */
+  --bg-ivory: #f5efeb;
+  --surface-paper: #eae0d0;
+  --surface-soft: #f0e8da;
+  --kraft-base: #e8d5b5;
+  --card-bg: #faf6f0;
+  --forest-green: #3d6a53;
+  --forest-green-hover: #315643;
+  --crimson-card: #9e4a3b;
+  --crimson-hover: #863c2f;
+  --twilight-indigo: #233446;
+  --amber-glow: #d9a04b;
+  --text-primary: #1f2a33;
+  --text-secondary: #635b51;
+
+  /* 字体栈（Geist + 系统中文字体回退） */
+  --font: "Geist", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+
+  /* 4px 栅格间距 */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-6: 24px;
+  --s-8: 32px;
+
+  /* 圆角规范 */
+  --r-xs: 8px;
+  --r-sm: 12px;
+  --r-md: 16px;
+  --r-lg: 24px;
+
+  /* 轻微纸面阴影 */
+  --shadow-paper: 0 8px 24px rgba(35, 52, 70, 0.12);
+  --shadow-soft: 0 4px 12px rgba(35, 52, 70, 0.08);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  font-family: var(--font);
+  color: var(--text-primary);
+  background: var(--bg-ivory);
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input {
+  font-family: inherit;
+  color: inherit;
+}
+
+.icon {
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.mobile-only {
+  display: none !important;
+}
+
+/* ==================== 整体应用外壳 ==================== */
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: var(--s-2) var(--s-3) var(--s-3);
+  gap: var(--s-2);
+}
+
+/* 顶部导航栏 (56px) */
+.topbar {
+  height: 52px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: 0 var(--s-4);
+  background: var(--surface-paper);
+  border-radius: var(--r-md);
+}
+
+.topbar-left,
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-weight: 700;
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--twilight-indigo);
+  white-space: nowrap;
+}
+
+.brand-mark {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-xs);
+  background: var(--forest-green);
+  color: var(--bg-ivory);
+}
+
+.status-pill {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  padding: var(--s-1) var(--s-2);
+  border-radius: var(--r-xs);
+  background: var(--card-bg);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  height: 36px;
+  padding: 0 var(--s-3);
+  border: none;
+  border-radius: var(--r-sm);
+  background: var(--card-bg);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.16s ease, color 0.16s ease, transform 0.12s ease;
+}
+
+.pill-btn:hover {
+  background: var(--kraft-base);
+}
+
+.pill-btn.is-active {
+  background: var(--forest-green);
+  color: var(--bg-ivory);
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: var(--r-sm);
+  background: var(--card-bg);
+  cursor: pointer;
+  transition: background 0.16s ease;
+}
+
+.icon-btn:hover {
+  background: var(--kraft-base);
+}
+
+/* ==================== 主体三栏工作区 ==================== */
+.workspace {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: var(--s-3);
+}
+
+/* 左侧手作导览栏 */
+.sidebar-left {
+  width: 236px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-6);
+  padding: var(--s-4);
+  background: var(--surface-paper);
+  border-radius: var(--r-md);
+  overflow-y: auto;
+}
+
+.nav-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.section-label {
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  letter-spacing: 0.04em;
+}
+
+.mode-list,
+.landmark-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mode-item {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  width: 100%;
+  height: 44px;
+  padding: 0 var(--s-3);
+  border: none;
+  border-radius: var(--r-sm);
+  background: transparent;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.mode-item:hover {
+  background: var(--surface-soft);
+}
+
+.mode-item.is-active {
+  background: var(--forest-green);
+  color: var(--bg-ivory);
+}
+
+.landmark-item {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  width: 100%;
+  height: 40px;
+  padding: 0 var(--s-3);
+  border: none;
+  border-radius: var(--r-sm);
+  background: var(--surface-soft);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.landmark-item:hover {
+  background: var(--kraft-base);
+}
+
+.landmark-item.is-active {
+  background: var(--twilight-indigo);
+  color: var(--bg-ivory);
+}
+
+.landmark-code {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 20px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--twilight-indigo);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.landmark-item.is-active .landmark-code {
+  background: var(--amber-glow);
+  color: var(--twilight-indigo);
+}
+
+/* ==================== 中央 3D 舞台与底部时间轴 ==================== */
+.stage-column {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.viewport-frame {
+  position: relative;
+  flex: 1;
+  min-height: 240px;
+  border-radius: var(--r-md);
+  overflow: hidden;
+  background: #ded6c8;
+  box-shadow: var(--shadow-soft);
+}
+
+#scene-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+
+#scene-canvas:active {
+  cursor: grabbing;
+}
+
+.overlay-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* 3D 投影热点标记（Sheet [07/10]） */
+.hotspot-pin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 4px;
+  border: none;
+  border-radius: 999px;
+  background: rgba(250, 246, 240, 0.94);
+  color: var(--twilight-indigo);
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(35, 52, 70, 0.22);
+  cursor: pointer;
+  pointer-events: auto;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.hotspot-pin .pin-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--crimson-card);
+  color: var(--bg-ivory);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.hotspot-pin:hover,
+.hotspot-pin.is-hovered,
+.hotspot-pin.is-selected {
+  background: var(--twilight-indigo);
+  color: var(--bg-ivory);
+}
+
+.hotspot-pin.is-selected .pin-dot {
+  background: var(--amber-glow);
+  color: var(--twilight-indigo);
+}
+
+/* 爆炸拆解视图层级浮动标签（Sheet [02/10]） */
+.layer-tag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 4px 10px;
+  border-radius: var(--r-xs);
+  background: rgba(35, 52, 70, 0.88);
+  color: var(--bg-ivory);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: var(--shadow-soft);
+}
+
+/* 纸艺漫游步进浮条 */
+.tour-bar {
+  position: absolute;
+  top: var(--s-4);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-1) var(--s-2);
+  border-radius: var(--r-sm);
+  background: rgba(250, 246, 240, 0.94);
+  box-shadow: var(--shadow-paper);
+  z-index: 6;
+}
+
+.tour-bar[hidden] {
+  display: none;
+}
+
+.tour-status {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--twilight-indigo);
+  padding: 0 var(--s-2);
+  white-space: nowrap;
+}
+
+.mini-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: var(--r-xs);
+  background: var(--surface-paper);
+  cursor: pointer;
+}
+
+.mini-btn:hover {
+  background: var(--kraft-base);
+}
+
+/* 视口右上指南针 + 俯仰角 HUD */
+.viewport-hud-tr {
+  position: absolute;
+  top: var(--s-3);
+  right: var(--s-3);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-1);
+  z-index: 5;
+}
+
+.compass-btn {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(250, 246, 240, 0.9);
+  box-shadow: var(--shadow-soft);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.compass-needle {
+  position: absolute;
+  width: 4px;
+  height: 24px;
+  border-radius: 2px;
+  background: linear-gradient(to bottom, var(--crimson-card) 50%, var(--twilight-indigo) 50%);
+}
+
+.compass-label {
+  position: absolute;
+  top: 2px;
+  font-size: 8px;
+  font-weight: 800;
+  color: var(--crimson-card);
+}
+
+.hud-readout {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: var(--r-xs);
+  background: rgba(250, 246, 240, 0.88);
+  color: var(--twilight-indigo);
+}
+
+/* 视口右下缩放微控件与复位按钮 */
+.viewport-hud-br {
+  position: absolute;
+  right: var(--s-3);
+  bottom: var(--s-3);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-1);
+  padding: var(--s-1);
+  border-radius: var(--r-sm);
+  background: rgba(250, 246, 240, 0.9);
+  box-shadow: var(--shadow-soft);
+  z-index: 5;
+}
+
+.hud-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: var(--r-xs);
+  background: transparent;
+  cursor: pointer;
+}
+
+.hud-btn:hover {
+  background: var(--surface-paper);
+}
+
+.hud-zoom-val {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--twilight-indigo);
+}
+
+/* 折纸展开式信息故事卡（Sheet [07/10]） */
+.story-card {
+  position: absolute;
+  bottom: var(--s-4);
+  width: 288px;
+  padding: var(--s-4);
+  border-radius: var(--r-md);
+  background: rgba(250, 246, 240, 0.96);
+  box-shadow: var(--shadow-paper);
+  z-index: 8;
+  transform-origin: left center;
+}
+
+.story-card.dock-left {
+  left: var(--s-4);
+}
+
+.story-card.dock-right {
+  right: 60px;
+}
+
+.story-card[hidden] {
+  display: none;
+}
+
+@keyframes origamiUnfold {
+  0% {
+    opacity: 0;
+    transform: perspective(700px) rotateY(-58deg) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(700px) rotateY(0deg) scale(1);
+  }
+}
+
+.story-card.is-unfolding {
+  animation: origamiUnfold 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.card-tape {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-1.5deg);
+  width: 64px;
+  height: 16px;
+  background: rgba(232, 213, 181, 0.85);
+  border-radius: 2px;
+}
+
+.card-close {
+  position: absolute;
+  top: var(--s-2);
+  right: var(--s-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: var(--r-xs);
+  background: transparent;
+  cursor: pointer;
+}
+
+.card-close:hover {
+  background: var(--surface-paper);
+}
+
+.card-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-bottom: var(--s-1);
+}
+
+.card-code {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--crimson-card);
+  color: var(--bg-ivory);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.card-category {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.card-title {
+  margin: 0 0 var(--s-2);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 700;
+  color: var(--twilight-indigo);
+}
+
+.card-illustration {
+  width: 100%;
+  margin-bottom: var(--s-2);
+  border-radius: var(--r-xs);
+  overflow: hidden;
+  line-height: 0;
+}
+
+.card-illustration svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.card-story {
+  margin: 0 0 var(--s-2);
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-primary);
+}
+
+.card-craft {
+  margin: 0 0 var(--s-3);
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--text-secondary);
+}
+
+.card-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.primary-btn,
+.secondary-btn,
+.crimson-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-1);
+  height: 36px;
+  padding: 0 var(--s-3);
+  border: none;
+  border-radius: var(--r-sm);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.16s ease, transform 0.1s ease;
+}
+
+.primary-btn {
+  flex: 1;
+  background: var(--forest-green);
+  color: var(--bg-ivory);
+}
+
+.primary-btn:hover {
+  background: var(--forest-green-hover);
+}
+
+.secondary-btn {
+  background: var(--surface-paper);
+  color: var(--twilight-indigo);
+}
+
+.secondary-btn:hover {
+  background: var(--kraft-base);
+}
+
+.crimson-btn {
+  background: var(--crimson-card);
+  color: var(--bg-ivory);
+}
+
+.crimson-btn:hover {
+  background: var(--crimson-hover);
+}
+
+.is-full {
+  flex: 1;
+}
+
+/* 轻提示 Toast（置于顶部居中，避免与底部折纸故事卡重叠） */
+.toast {
+  position: absolute;
+  top: var(--s-4);
+  left: 50%;
+  transform: translateX(-50%) translateY(-8px);
+  padding: var(--s-2) var(--s-4);
+  border-radius: var(--r-sm);
+  background: rgba(35, 52, 70, 0.92);
+  color: var(--bg-ivory);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  max-width: calc(100% - 120px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 12;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.toast.is-visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* ==================== 底部控制栏与童话昼夜轴 ==================== */
+.bottom-dock {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+  padding: var(--s-2) var(--s-4);
+  background: var(--surface-paper);
+  border-radius: var(--r-md);
+}
+
+.dock-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  flex-shrink: 0;
+}
+
+.dock-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 var(--s-3);
+  border: none;
+  border-radius: var(--r-sm);
+  background: var(--card-bg);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.dock-btn:hover {
+  background: var(--kraft-base);
+}
+
+.dock-btn.is-active {
+  background: var(--forest-green);
+  color: var(--bg-ivory);
+}
+
+.timeline-group {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.timeline-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.timeline-title {
+  font-weight: 700;
+  color: var(--twilight-indigo);
+}
+
+.timeline-readout {
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+/* 童话昼夜色温渐变轨道（Sheet [08/10]） */
+.time-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f3d6a2 0%, #c6deec 40%, #de8f56 68%, #233446 100%);
+  outline: none;
+  cursor: pointer;
+}
+
+.time-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--card-bg);
+  box-shadow: 0 2px 6px rgba(35, 52, 70, 0.35);
+  border: 2px solid var(--twilight-indigo);
+}
+
+.time-marks {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+
+.time-mark {
+  border: none;
+  background: transparent;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.time-mark.is-active {
+  background: var(--card-bg);
+  color: var(--twilight-indigo);
+}
+
+/* ==================== 右侧手作控制面板 ==================== */
+.sidebar-right {
+  width: 284px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-paper);
+  border-radius: var(--r-md);
+  overflow: hidden;
+}
+
+.control-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--s-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+.ctrl-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding: var(--s-3);
+  border-radius: var(--r-sm);
+  background: var(--card-bg);
+}
+
+.ctrl-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+
+.phase-tag {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--kraft-base);
+  color: var(--twilight-indigo);
+  white-space: nowrap;
+}
+
+.slider-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.slider-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+}
+
+.slider-val {
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.ctrl-section input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--kraft-base);
+  outline: none;
+  cursor: pointer;
+}
+
+.ctrl-section input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--forest-green);
+  box-shadow: 0 2px 4px rgba(35, 52, 70, 0.25);
+}
+
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 28px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.toggle-switch {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  width: 40px;
+  height: 22px;
+  border-radius: 999px;
+  background: #cfc5b6;
+  cursor: pointer;
+  transition: background 0.18s ease;
+  flex-shrink: 0;
+}
+
+.toggle-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ffffff;
+  transition: transform 0.18s ease;
+}
+
+.toggle-switch:checked {
+  background: var(--forest-green);
+}
+
+.toggle-switch:checked::after {
+  transform: translateX(18px);
+}
+
+.btn-pair {
+  display: flex;
+  gap: var(--s-2);
+  margin-top: var(--s-1);
+}
+
+.waveform-canvas {
+  width: 100%;
+  height: 48px;
+  border-radius: var(--r-xs);
+  background: var(--surface-soft);
+}
+
+/* ==================== 操作指南模态框 ==================== */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(35, 52, 70, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--s-4);
+  z-index: 40;
+}
+
+.modal-overlay[hidden] {
+  display: none;
+}
+
+.modal-card {
+  width: min(460px, 100%);
+  padding: var(--s-6);
+  border-radius: var(--r-lg);
+  background: var(--card-bg);
+  box-shadow: var(--shadow-paper);
+}
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--s-4);
+}
+
+.modal-head h2 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 28px;
+  color: var(--twilight-indigo);
+}
+
+.help-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.help-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.help-list span {
+  color: var(--text-secondary);
+}
+
+/* ==================== 响应式布局（平板与手机抽屉折叠） ==================== */
+@media (max-width: 1120px) {
+  .mobile-only {
+    display: inline-flex !important;
+  }
+
+  .drawer-head {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--s-3) var(--s-4) 0;
+  }
+
+  .sidebar-left .drawer-head {
+    padding: 0 0 var(--s-2);
+  }
+
+  .panel-heading {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--twilight-indigo);
+  }
+
+  .drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(35, 52, 70, 0.36);
+    z-index: 24;
+  }
+
+  .sidebar-left,
+  .sidebar-right {
+    position: fixed;
+    top: var(--s-2);
+    bottom: var(--s-2);
+    z-index: 30;
+    box-shadow: var(--shadow-paper);
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .sidebar-left {
+    left: var(--s-2);
+    transform: translateX(-115%);
+    visibility: hidden;
+  }
+
+  .sidebar-right {
+    right: var(--s-2);
+    transform: translateX(115%);
+    visibility: hidden;
+  }
+
+  .sidebar-left.is-open,
+  .sidebar-right.is-open {
+    transform: translateX(0);
+    visibility: visible;
+  }
+}
+
+@media (max-width: 720px) {
+  .pill-label,
+  .status-pill,
+  #btn-toggle-book,
+  #btn-help {
+    display: none;
+  }
+
+  .topbar {
+    height: 48px;
+    padding: 0 var(--s-2);
+    gap: var(--s-2);
+  }
+
+  .topbar-left {
+    flex: 1;
+    min-width: 0;
+    gap: var(--s-2);
+  }
+
+  .topbar-right {
+    flex-shrink: 0;
+    gap: var(--s-1);
+  }
+
+  .brand {
+    min-width: 0;
+    gap: var(--s-1);
+  }
+
+  .brand-mark {
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+  }
+
+  .brand-title {
+    font-size: 14px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .pill-btn,
+  .icon-btn {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .bottom-dock {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--s-2);
+    padding: var(--s-2) var(--s-3);
+  }
+
+  .dock-controls {
+    justify-content: space-between;
+  }
+
+  .dock-btn {
+    padding: 0 var(--s-2);
+  }
+
+  .story-card {
+    width: calc(100% - 24px);
+    left: 12px !important;
+    right: 12px !important;
+    bottom: 12px;
+  }
+}

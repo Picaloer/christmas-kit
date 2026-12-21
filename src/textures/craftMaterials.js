@@ -1,0 +1,644 @@
+/**
+ * 模块职责：离线 Canvas 程序化生成 6 大手作 PBR 材质库（对应设计图 Sheet [10/10]）。
+ * 类比 Python/Go：相当于材质资产工厂，所有纹理在内存画布绘制，零网络请求、零 CORS 问题。
+ */
+import * as THREE from 'three';
+import { createSeededRandom } from '../utils/math.js';
+
+/**
+ * 生成可平铺 CanvasTexture 及其配套 bumpMap 凹凸纹理。
+ * @param {number} size 画布边长（像素）
+ * @param {(ctx: CanvasRenderingContext2D, size: number, rng: () => number) => void} drawFn 纹理绘制函数
+ * @param {number} [seed=42] 固定随机种子
+ * @param {number} [repeatX=1] 水平平铺次数
+ * @param {number} [repeatY=1] 垂直平铺次数
+ * @returns {THREE.CanvasTexture}
+ */
+function makeTexture(size, drawFn, seed = 42, repeatX = 1, repeatY = 1, isColor = true) {
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  drawFn(ctx, size, createSeededRandom(seed));
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeatX, repeatY);
+  // 颜色贴图需标记为 sRGB，否则经过 ACES ToneMapping 后会明显发灰发白
+  if (isColor) {
+    tex.colorSpace = THREE.SRGBColorSpace;
+  }
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * 创建全部纸艺与手作 PBR 材质集合。
+ * 统一挂载到返回值上，并在销毁时通过 dispose() 释放显存。
+ */
+export function createCraftMaterialLibrary() {
+  const textures = [];
+  const track = (t) => {
+    textures.push(t);
+    return t;
+  };
+
+  // 1. 牛皮卡纸纹理（#E8D5B5）：随机纤维斑点与微细纸浆丝
+  const kraftMap = track(
+    makeTexture(256, (ctx, s, rng) => {
+      ctx.fillStyle = '#E8D5B5';
+      ctx.fillRect(0, 0, s, s);
+      for (let i = 0; i < 4200; i++) {
+        const x = rng() * s;
+        const y = rng() * s;
+        const alpha = 0.04 + rng() * 0.08;
+        ctx.fillStyle = rng() > 0.45 ? `rgba(148,112,72,${alpha})` : `rgba(255,248,232,${alpha})`;
+        ctx.fillRect(x, y, 1 + rng() * 2, 1 + rng() * 1.5);
+      }
+      ctx.strokeStyle = 'rgba(130,96,60,0.08)';
+      ctx.lineWidth = 0.7;
+      for (let i = 0; i < 240; i++) {
+        const x = rng() * s;
+        const y = rng() * s;
+        const len = 4 + rng() * 10;
+        const ang = rng() * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+        ctx.stroke();
+      }
+    }, 101, 2, 2, true)
+  );
+
+  const paperBump = track(
+    makeTexture(256, (ctx, s, rng) => {
+      ctx.fillStyle = '#808080';
+      ctx.fillRect(0, 0, s, s);
+      for (let i = 0; i < 5000; i++) {
+        const v = Math.floor(100 + rng() * 56);
+        ctx.fillStyle = `rgb(${v},${v},${v})`;
+        ctx.fillRect(rng() * s, rng() * s, 2, 2);
+      }
+    }, 102, 2, 2, false)
+  );
+
+  // 2. 压制羊毛毡纹理（柔和短纤维交错）
+  const feltBump = track(
+    makeTexture(256, (ctx, s, rng) => {
+      ctx.fillStyle = '#808080';
+      ctx.fillRect(0, 0, s, s);
+      for (let i = 0; i < 2600; i++) {
+        const v = Math.floor(86 + rng() * 88);
+        ctx.strokeStyle = `rgba(${v},${v},${v},0.45)`;
+        ctx.lineWidth = 0.9;
+        const x = rng() * s;
+        const y = rng() * s;
+        const a = rng() * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + Math.cos(a) * 6, y + Math.sin(a) * 6);
+        ctx.stroke();
+      }
+    }, 201, 2, 2, false)
+  );
+
+  // 3. 瓦楞纸平行沟槽纹理
+  const corrugatedBump = track(
+    makeTexture(256, (ctx, s) => {
+      const grad = ctx.createLinearGradient(0, 0, 16, 0);
+      for (let x = 0; x < s; x += 16) {
+        const g = ctx.createLinearGradient(x, 0, x + 16, 0);
+        g.addColorStop(0, '#303030');
+        g.addColorStop(0.5, '#efefef');
+        g.addColorStop(1, '#303030');
+        ctx.fillStyle = g;
+        ctx.fillRect(x, 0, 16, s);
+      }
+      void grad;
+    }, 301, 3, 2, false)
+  );
+
+  // 4. 烫金箔微皱纹理
+  const goldFoilBump = track(
+    makeTexture(256, (ctx, s, rng) => {
+      ctx.fillStyle = '#808080';
+      ctx.fillRect(0, 0, s, s);
+      for (let i = 0; i < 1200; i++) {
+        const v = Math.floor(90 + rng() * 78);
+        ctx.fillStyle = `rgba(${v},${v},${v},0.28)`;
+        const rx = rng() * s;
+        const ry = rng() * s;
+        ctx.beginPath();
+        ctx.arc(rx, ry, 2 + rng() * 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }, 401, 1, 1, false)
+  );
+
+  // 5. 亚麻布十字编织纹理
+  const linenMap = track(
+    makeTexture(256, (ctx, s, rng) => {
+      ctx.fillStyle = '#DED3C0';
+      ctx.fillRect(0, 0, s, s);
+      for (let i = 0; i < s; i += 4) {
+        ctx.fillStyle = i % 8 === 0 ? 'rgba(130,115,95,0.12)' : 'rgba(255,250,240,0.16)';
+        ctx.fillRect(0, i, s, 2);
+        ctx.fillRect(i, 0, 2, s);
+      }
+      for (let i = 0; i < 800; i++) {
+        ctx.fillStyle = `rgba(110,95,75,${0.04 + rng() * 0.05})`;
+        ctx.fillRect(rng() * s, rng() * s, 2, 2);
+      }
+    }, 501, 3, 3, true)
+  );
+
+  // 6. 木质工作台纹理（还原草稿 V2.1 的温暖橡木桌）
+  const woodMap = track(
+    makeTexture(512, (ctx, s, rng) => {
+      ctx.fillStyle = '#9C714B';
+      ctx.fillRect(0, 0, s, s);
+      for (let y = 0; y < s; y += 2) {
+        const wave = Math.sin(y * 0.045) * 14 + Math.cos(y * 0.13) * 5;
+        const tone = Math.floor(clampByte(142 + wave + (rng() - 0.5) * 14));
+        ctx.fillStyle = `rgb(${tone},${Math.floor(tone * 0.72)},${Math.floor(tone * 0.48)})`;
+        ctx.fillRect(0, y, s, 2);
+      }
+      // 木板拼缝
+      ctx.fillStyle = 'rgba(58,36,20,0.34)';
+      ctx.fillRect(0, Math.floor(s * 0.33), s, 2);
+      ctx.fillRect(0, Math.floor(s * 0.67), s, 2);
+    }, 601, 2.5, 2.5, true)
+  );
+
+  // 7. 溜冰场冰面划痕纹理
+  const iceMap = track(
+    makeTexture(512, (ctx, s, rng) => {
+      const grad = ctx.createRadialGradient(s / 2, s / 2, 20, s / 2, s / 2, s * 0.52);
+      grad.addColorStop(0, '#DDF0F8');
+      grad.addColorStop(0.68, '#B8D8E8');
+      grad.addColorStop(1, '#98BED2');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, s, s);
+      ctx.strokeStyle = 'rgba(255,255,255,0.48)';
+      for (let i = 0; i < 42; i++) {
+        ctx.lineWidth = 0.7 + rng() * 1.1;
+        ctx.beginPath();
+        const cx = s * (0.25 + rng() * 0.5);
+        const cy = s * (0.25 + rng() * 0.5);
+        const r = 24 + rng() * 75;
+        const a0 = rng() * Math.PI * 2;
+        ctx.arc(cx, cy, r, a0, a0 + 0.6 + rng() * 1.4);
+        ctx.stroke();
+      }
+    }, 701, 1, 1, true)
+  );
+
+  // 8. 书页边缘层叠纹理
+  const pageEdgeMap = track(
+    makeTexture(128, (ctx, s, rng) => {
+      ctx.fillStyle = '#EFE6D5';
+      ctx.fillRect(0, 0, s, s);
+      for (let y = 0; y < s; y += 3) {
+        const shade = Math.floor(205 + (rng() - 0.5) * 32);
+        ctx.fillStyle = `rgb(${shade},${shade - 10},${shade - 26})`;
+        ctx.fillRect(0, y, s, 1.5);
+      }
+    }, 801, 2, 1, true)
+  );
+
+  // 9. 红白市集遮阳篷条纹贴图
+  const makeStripeMap = (primaryHex) =>
+    track(
+      makeTexture(256, (ctx, s) => {
+        const stripeW = s / 8;
+        for (let i = 0; i < 8; i++) {
+          ctx.fillStyle = i % 2 === 0 ? primaryHex : '#F5EFEB';
+          ctx.fillRect(i * stripeW, 0, stripeW, s);
+        }
+      }, 901, 1, 1, true)
+    );
+
+  // 10. 木屋温暖田字格透光窗贴图
+  const windowMap = track(
+    makeTexture(128, (ctx, s) => {
+      const grad = ctx.createRadialGradient(s / 2, s / 2, 6, s / 2, s / 2, s * 0.65);
+      grad.addColorStop(0, '#FFF1BD');
+      grad.addColorStop(0.6, '#F2BE5C');
+      grad.addColorStop(1, '#B8722B');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, s, s);
+      ctx.strokeStyle = '#6A4428';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(5, 5, s - 10, s - 10);
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(s / 2, 0);
+      ctx.lineTo(s / 2, s);
+      ctx.moveTo(0, s / 2);
+      ctx.lineTo(s, s / 2);
+      ctx.stroke();
+    }, 1001, 1, 1, true)
+  );
+
+  // 11. 柔和圆形雪花/星光粒子贴图（避免 PointsMaterial 默认渲染出硬边方块）
+  const softDotMap = track(
+    makeTexture(64, (ctx, s) => {
+      const grad = ctx.createRadialGradient(s / 2, s / 2, 1, s / 2, s / 2, s * 0.48);
+      grad.addColorStop(0, 'rgba(255,255,255,1)');
+      grad.addColorStop(0.45, 'rgba(255,255,255,0.88)');
+      grad.addColorStop(0.8, 'rgba(245,250,255,0.28)');
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, s, s);
+    }, 1101, 1, 1, true)
+  );
+
+  // 12. 书页顶面纹理（带书脊折痕渐变与淡雅手作压痕线）
+  const makePageTopMap = (side) =>
+    track(
+      makeTexture(256, (ctx, s, rng) => {
+        ctx.fillStyle = '#F3ECE0';
+        ctx.fillRect(0, 0, s, s);
+        // 细腻亚麻纤维点
+        for (let i = 0; i < 1800; i++) {
+          const alpha = 0.02 + rng() * 0.04;
+          ctx.fillStyle = rng() > 0.5 ? `rgba(140,120,96,${alpha})` : `rgba(255,252,246,${alpha})`;
+          ctx.fillRect(rng() * s, rng() * s, 2, 1.5);
+        }
+        // 中缝折痕柔和阴影渐变
+        const gx = side === 'left' ? ctx.createLinearGradient(s, 0, s - 64, 0) : ctx.createLinearGradient(0, 0, 64, 0);
+        gx.addColorStop(0, 'rgba(92,70,48,0.24)');
+        gx.addColorStop(0.35, 'rgba(110,86,62,0.09)');
+        gx.addColorStop(1, 'rgba(243,236,224,0)');
+        ctx.fillStyle = gx;
+        ctx.fillRect(0, 0, s, s);
+        // 外沿微暖包边线
+        ctx.strokeStyle = 'rgba(166,142,112,0.26)';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(8, 8, s - 16, s - 16);
+      }, side === 'left' ? 1201 : 1202, 1, 1, true)
+    );
+
+  // 13. 中心广场放射石砖牛皮纸贴图
+  const plazaStoneMap = track(
+    makeTexture(256, (ctx, s) => {
+      ctx.fillStyle = '#E6D6BC';
+      ctx.fillRect(0, 0, s, s);
+      const cx = s / 2;
+      const cy = s / 2;
+      ctx.strokeStyle = 'rgba(130,104,76,0.32)';
+      ctx.lineWidth = 2;
+      for (const r of [34, 62, 92, 118]) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * 34, cy + Math.sin(a) * 34);
+        ctx.lineTo(cx + Math.cos(a) * 124, cy + Math.sin(a) * 124);
+        ctx.stroke();
+      }
+    }, 1301, 1, 1, true)
+  );
+
+  // 14. 红砖烟囱与壁炉纹理
+  const brickMap = track(
+    makeTexture(128, (ctx, s, rng) => {
+      ctx.fillStyle = '#E5DAC8';
+      ctx.fillRect(0, 0, s, s);
+      const rows = 8;
+      const rh = s / rows;
+      const bw = s / 4;
+      for (let r = 0; r < rows; r++) {
+        const off = (r % 2) * (bw * 0.5);
+        for (let c = -1; c < 5; c++) {
+          const shade = Math.floor(rng() * 24 - 12);
+          ctx.fillStyle = `rgb(${156 + shade},${76 + Math.floor(shade * 0.5)},${59 + Math.floor(shade * 0.4)})`;
+          ctx.fillRect(c * bw + off + 2, r * rh + 2, bw - 4, rh - 4);
+        }
+      }
+    }, 1401, 1, 1, true)
+  );
+
+  // 15. 地面柔和接触 AO 阴影贴图（消除微缩建筑浮在纸面上的塑料感）
+  const contactShadowMap = track(
+    makeTexture(128, (ctx, s) => {
+      const grad = ctx.createRadialGradient(s / 2, s / 2, 4, s / 2, s / 2, s * 0.48);
+      grad.addColorStop(0, 'rgba(35,28,22,0.42)');
+      grad.addColorStop(0.55, 'rgba(42,33,26,0.18)');
+      grad.addColorStop(1, 'rgba(42,33,26,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, s, s);
+    }, 1501, 1, 1, true)
+  );
+
+  // 16. 暖光灯珠光晕贴图（AdditiveBlending 轻柔发光感）
+  const glowHaloMap = track(
+    makeTexture(64, (ctx, s) => {
+      const grad = ctx.createRadialGradient(s / 2, s / 2, 1, s / 2, s / 2, s * 0.5);
+      grad.addColorStop(0, 'rgba(255,244,204,0.92)');
+      grad.addColorStop(0.32, 'rgba(255,196,102,0.45)');
+      grad.addColorStop(0.7, 'rgba(255,160,72,0.12)');
+      grad.addColorStop(1, 'rgba(255,160,72,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, s, s);
+    }, 1601, 1, 1, true)
+  );
+
+  // 17. 冬日市集木质手绘小店招贴图
+  const marketSignMap = track(
+    makeTexture(128, (ctx, s) => {
+      ctx.fillStyle = '#E8D5B5';
+      ctx.fillRect(0, 0, s, s);
+      ctx.strokeStyle = '#6C4830';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(6, 6, s - 12, s - 12);
+      ctx.fillStyle = '#9E4A3B';
+      ctx.beginPath();
+      ctx.arc(s / 2, s / 2, 24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#FAF6F0';
+      ctx.beginPath();
+      ctx.arc(s / 2, s / 2 - 2, 10, 0, Math.PI * 2);
+      ctx.fill();
+    }, 1701, 1, 1, true)
+  );
+
+  const pageTopLeftMap = makePageTopMap('left');
+  const pageTopRightMap = makePageTopMap('right');
+  const stripeRedMap = makeStripeMap('#9E4A3B');
+  const stripeGreenMap = makeStripeMap('#3D6A53');
+  const stripeTriMap = track(
+    makeTexture(256, (ctx, s) => {
+      const palette = ['#9E4A3B', '#F5EFEB', '#3D6A53', '#F5EFEB'];
+      const stripeW = s / 12;
+      for (let i = 0; i < 12; i++) {
+        ctx.fillStyle = palette[i % palette.length];
+        ctx.fillRect(i * stripeW, 0, stripeW, s);
+      }
+    }, 902, 1, 1, true)
+  );
+
+  // 统一构建常用 PBR 材质（roughness 高以还原纸张与毛毡的哑光漫反射质感）
+  const materials = {
+    woodDesk: new THREE.MeshStandardMaterial({
+      map: woodMap,
+      roughness: 0.78,
+      metalness: 0.04,
+      bumpMap: paperBump,
+      bumpScale: 0.015,
+    }),
+    bookCover: new THREE.MeshStandardMaterial({
+      color: 0x3b624f,
+      map: feltBump,
+      bumpMap: feltBump,
+      bumpScale: 0.025,
+      roughness: 0.9,
+      metalness: 0.02,
+    }),
+    bookSpineGold: new THREE.MeshStandardMaterial({
+      color: 0xd9a04b,
+      bumpMap: goldFoilBump,
+      bumpScale: 0.02,
+      roughness: 0.3,
+      metalness: 0.82,
+    }),
+    pageEdge: new THREE.MeshStandardMaterial({
+      map: pageEdgeMap,
+      roughness: 0.92,
+      metalness: 0.0,
+    }),
+    paperSnow: new THREE.MeshStandardMaterial({
+      color: 0xf5efeb,
+      bumpMap: paperBump,
+      bumpScale: 0.018,
+      roughness: 0.93,
+      metalness: 0.0,
+    }),
+    pageLinen: new THREE.MeshStandardMaterial({
+      map: linenMap,
+      bumpMap: paperBump,
+      bumpScale: 0.016,
+      roughness: 0.95,
+      metalness: 0.0,
+    }),
+    pageTopLeft: new THREE.MeshStandardMaterial({
+      map: pageTopLeftMap,
+      bumpMap: paperBump,
+      bumpScale: 0.015,
+      roughness: 0.94,
+    }),
+    pageTopRight: new THREE.MeshStandardMaterial({
+      map: pageTopRightMap,
+      bumpMap: paperBump,
+      bumpScale: 0.015,
+      roughness: 0.94,
+    }),
+    plazaStone: new THREE.MeshStandardMaterial({
+      map: plazaStoneMap,
+      bumpMap: paperBump,
+      bumpScale: 0.022,
+      roughness: 0.9,
+    }),
+    brick: new THREE.MeshStandardMaterial({
+      map: brickMap,
+      bumpMap: paperBump,
+      bumpScale: 0.032,
+      roughness: 0.88,
+    }),
+    scissorBlue: new THREE.MeshStandardMaterial({
+      color: 0x3b6e8f,
+      roughness: 0.42,
+      metalness: 0.08,
+    }),
+    stoneBase: new THREE.MeshStandardMaterial({
+      color: 0x8e8377,
+      bumpMap: paperBump,
+      bumpScale: 0.03,
+      roughness: 0.92,
+    }),
+    coal: new THREE.MeshStandardMaterial({
+      color: 0x26292e,
+      roughness: 0.88,
+      metalness: 0.12,
+    }),
+    kraft: new THREE.MeshStandardMaterial({
+      map: kraftMap,
+      bumpMap: paperBump,
+      bumpScale: 0.02,
+      roughness: 0.88,
+      metalness: 0.0,
+    }),
+    corrugatedBrown: new THREE.MeshStandardMaterial({
+      color: 0xb18356,
+      bumpMap: corrugatedBump,
+      bumpScale: 0.045,
+      roughness: 0.86,
+      metalness: 0.02,
+    }),
+    cottageWood: new THREE.MeshStandardMaterial({
+      color: 0xc29364,
+      bumpMap: corrugatedBump,
+      bumpScale: 0.024,
+      roughness: 0.85,
+      metalness: 0.02,
+    }),
+    feltGreen: new THREE.MeshStandardMaterial({
+      color: 0x3d6a53,
+      bumpMap: feltBump,
+      bumpScale: 0.032,
+      roughness: 0.92,
+      metalness: 0.0,
+    }),
+    feltGreenLight: new THREE.MeshStandardMaterial({
+      color: 0x4f8368,
+      bumpMap: feltBump,
+      bumpScale: 0.028,
+      roughness: 0.9,
+      metalness: 0.0,
+    }),
+    crimson: new THREE.MeshStandardMaterial({
+      color: 0x9e4a3b,
+      bumpMap: feltBump,
+      bumpScale: 0.026,
+      roughness: 0.86,
+      metalness: 0.02,
+    }),
+    twilightBlue: new THREE.MeshStandardMaterial({
+      color: 0x233446,
+      bumpMap: feltBump,
+      bumpScale: 0.02,
+      roughness: 0.72,
+      metalness: 0.14,
+    }),
+    goldFoil: new THREE.MeshStandardMaterial({
+      color: 0xe3ac52,
+      bumpMap: goldFoilBump,
+      bumpScale: 0.022,
+      roughness: 0.28,
+      metalness: 0.8,
+      emissive: 0x6b4308,
+      emissiveIntensity: 0.2,
+    }),
+    cotton: new THREE.MeshStandardMaterial({
+      color: 0xfbf8f3,
+      bumpMap: feltBump,
+      bumpScale: 0.036,
+      roughness: 0.98,
+      metalness: 0.0,
+    }),
+    ice: new THREE.MeshStandardMaterial({
+      map: iceMap,
+      roughness: 0.18,
+      metalness: 0.16,
+      emissive: 0x224a62,
+      emissiveIntensity: 0.08,
+    }),
+    awningRed: new THREE.MeshStandardMaterial({
+      map: stripeRedMap,
+      bumpMap: feltBump,
+      bumpScale: 0.018,
+      roughness: 0.88,
+      side: THREE.DoubleSide,
+    }),
+    awningGreen: new THREE.MeshStandardMaterial({
+      map: stripeGreenMap,
+      bumpMap: feltBump,
+      bumpScale: 0.018,
+      roughness: 0.88,
+      side: THREE.DoubleSide,
+    }),
+    awningTri: new THREE.MeshStandardMaterial({
+      map: stripeTriMap,
+      bumpMap: feltBump,
+      bumpScale: 0.018,
+      roughness: 0.88,
+      side: THREE.DoubleSide,
+    }),
+    windowGlow: new THREE.MeshStandardMaterial({
+      map: windowMap,
+      roughness: 0.45,
+      emissive: 0xffb84c,
+      emissiveMap: windowMap,
+      emissiveIntensity: 0.5,
+    }),
+    lanternBulb: new THREE.MeshStandardMaterial({
+      color: 0xffe4a0,
+      emissive: 0xffb842,
+      emissiveIntensity: 0.8,
+      roughness: 0.25,
+    }),
+    barkDark: new THREE.MeshStandardMaterial({
+      color: 0x6c4830,
+      bumpMap: paperBump,
+      bumpScale: 0.025,
+      roughness: 0.9,
+    }),
+    metalDark: new THREE.MeshStandardMaterial({
+      color: 0x3b4147,
+      roughness: 0.42,
+      metalness: 0.68,
+    }),
+    brass: new THREE.MeshStandardMaterial({
+      color: 0xc99640,
+      roughness: 0.32,
+      metalness: 0.78,
+    }),
+    contactShadow: new THREE.MeshBasicMaterial({
+      map: contactShadowMap,
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.72,
+    }),
+    marketSign: new THREE.MeshStandardMaterial({
+      map: marketSignMap,
+      roughness: 0.86,
+    }),
+    headlampBeam: new THREE.MeshBasicMaterial({
+      color: 0xffe09c,
+      transparent: true,
+      opacity: 0.0,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }),
+  };
+
+  /**
+   * 折痕蓝图线框材质（Sheet [03/10] 虚线折痕模式）。
+   */
+  const foldLineMaterial = new THREE.LineBasicMaterial({
+    color: 0x9e4a3b,
+    transparent: true,
+    opacity: 0.78,
+  });
+
+  return {
+    materials,
+    softDotMap,
+    glowHaloMap,
+    foldLineMaterial,
+    /** 为指定网格附着折痕边线，默认隐藏，由“折痕裁切蓝图”开关统一切换 */
+    attachFoldLines(mesh, targetList) {
+      if (!mesh || !mesh.geometry) return;
+      const edges = new THREE.EdgesGeometry(mesh.geometry, 24);
+      const lines = new THREE.LineSegments(edges, foldLineMaterial);
+      lines.visible = false;
+      lines.renderOrder = 4;
+      mesh.add(lines);
+      targetList.push(lines);
+    },
+    dispose() {
+      textures.forEach((t) => t.dispose());
+      Object.values(materials).forEach((m) => m.dispose());
+      foldLineMaterial.dispose();
+    },
+  };
+}
+
+function clampByte(v) {
+  return Math.max(0, Math.min(255, v));
+}
