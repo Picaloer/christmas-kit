@@ -376,13 +376,12 @@ function buildSplitTrackMeshes(leftParent, rightParent, m, curve) {
     else if (p.x >= 0.06) rightSamples.push(pair);
   }
 
-  // 枕木与道砟按 x 正负分流到左/右书页组
+  // 枕木与道砟按 x 正负分流到左/右书页组（中缝极窄带挂至右页，确保平铺时前侧铁轨视觉连贯不断开）
   for (let i = 0; i < sleeperCount; i++) {
     const t = i / sleeperCount;
     const pos = curve.getPointAt(t);
-    if (Math.abs(pos.x) < 0.08) continue;
     const tan = curve.getTangentAt(t).normalize();
-    const holder = pos.x < 0 ? leftParent : rightParent;
+    const holder = pos.x < -0.02 ? leftParent : rightParent;
 
     const ballast = new THREE.Mesh(ballastGeo, m.kraft);
     ballast.position.set(pos.x, 0.015, pos.z);
@@ -446,15 +445,15 @@ function buildSnowTerrain(leftParent, rightParent, m, rng) {
     return mesh;
   };
 
-  // 左页阶梯雪坡
+  // 左页阶梯雪坡（前缘退到后弯道铁轨后方，避免白色雪坡掩埋铁轨枕木！）
   const leftRidge = makeSteppedRidge(
     [
-      [-SAFE_MAX_X, -0.35],
-      [-0.35, -1.8],
+      [-SAFE_MAX_X, -2.1],
+      [-0.35, -3.1],
       [-0.35, -SAFE_MAX_Z],
       [-SAFE_MAX_X, -SAFE_MAX_Z],
     ],
-    0.16,
+    0.07,
     m.paperSnow
   );
   leftParent.add(leftRidge);
@@ -462,12 +461,12 @@ function buildSnowTerrain(leftParent, rightParent, m, rng) {
   // 右页阶梯雪坡
   const rightRidge = makeSteppedRidge(
     [
-      [0.35, -1.8],
-      [SAFE_MAX_X, -0.35],
+      [0.35, -3.1],
+      [SAFE_MAX_X, -2.1],
       [SAFE_MAX_X, -SAFE_MAX_Z],
       [0.35, -SAFE_MAX_Z],
     ],
-    0.16,
+    0.07,
     m.paperSnow
   );
   rightParent.add(rightRidge);

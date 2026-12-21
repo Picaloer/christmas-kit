@@ -44,7 +44,7 @@ function bootstrap() {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.06;
+  renderer.toneMappingExposure = 0.94;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   // 2. 创建 3D 场景、程序化工作室环境反射与透视相机
@@ -52,7 +52,7 @@ function bootstrap() {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environment = envTex;
-  scene.environmentIntensity = 0.45;
+  scene.environmentIntensity = 0.26;
   pmrem.dispose();
   const camera = new THREE.PerspectiveCamera(36, 16 / 9, 0.2, 120);
   camera.position.copy(DEFAULT_CAM_POS);
@@ -622,7 +622,10 @@ function bootstrap() {
     const w = Math.max(1, Math.floor(rect.width));
     const h = Math.max(1, Math.floor(rect.height));
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    camera.aspect = w / h;
+    const aspect = w / h;
+    camera.aspect = aspect;
+    // 移动端竖屏自动拓宽视场角，保证左右小屋/风车/木马完整入画
+    camera.fov = aspect < 0.75 ? 56 : aspect < 1.0 ? 48 : 36;
     camera.updateProjectionMatrix();
     renderer.setPixelRatio(dpr);
     renderer.setSize(w, h, false);
@@ -663,7 +666,7 @@ function bootstrap() {
       const inFront = projVec.z > -1 && projVec.z < 1;
       const sx = (projVec.x * 0.5 + 0.5) * w;
       const sy = (-projVec.y * 0.5 + 0.5) * h;
-      const inBounds = sx > 20 && sx < w - 20 && sy > 20 && sy < h - 20;
+      const inBounds = sx > 52 && sx < w - 52 && sy > 28 && sy < h - 28;
       btn.hidden = !(inFront && inBounds);
       if (!btn.hidden) {
         btn.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) translate(-50%, -100%)`;

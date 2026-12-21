@@ -374,6 +374,11 @@ input {
   font-weight: 700;
 }
 
+.hotspot-pin[hidden],
+.layer-tag[hidden] {
+  display: none !important;
+}
+
 .hotspot-pin:hover,
 .hotspot-pin.is-hovered,
 .hotspot-pin.is-selected {

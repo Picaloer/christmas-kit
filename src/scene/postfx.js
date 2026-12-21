@@ -78,8 +78,8 @@ const TiltShiftVignetteShader = {
 export function createPostFX(renderer, scene, camera) {
   const composer = new EffectComposer(renderer);
   const renderPass = new RenderPass(scene, camera);
-  // 高阈值确保只有暖光灯珠、透光窗、顶星与壁炉散发柔光，纸张/毛毡保持锐利
-  const bloomPass = new UnrealBloomPass(new THREE.Vector2(1280, 720), 0.28, 0.42, 0.94);
+  // 高阈值 1.18：严格只让发光灯珠、暖窗、顶星与壁炉散发辉光，确保白色雪毡绝不泛白！
+  const bloomPass = new UnrealBloomPass(new THREE.Vector2(1280, 720), 0.22, 0.42, 1.18);
   const outputPass = new OutputPass();
   const tiltShiftPass = new ShaderPass(TiltShiftVignetteShader);
 
@@ -96,10 +96,10 @@ export function createPostFX(renderer, scene, camera) {
       enabledAmount = Math.max(0, Math.min(1, amount));
       tiltShiftPass.uniforms.uStrength.value = enabledAmount;
     },
-    /** 根据夜晚权重动态微调暖光辉光强度，白昼克制、雪夜浓郁温暖 */
+    /** 根据夜晚权重动态微调暖光辉光强度，白昼克制清晰、雪夜浓郁温暖 */
     setBloomForNight(nightFactor) {
       const nf = Math.max(0, Math.min(1, nightFactor));
-      bloomPass.strength = 0.14 + nf * 0.28;
+      bloomPass.strength = 0.08 + nf * 0.26;
     },
     /** 响应画布尺寸变化 */
     resize(width, height, dpr) {

@@ -105,10 +105,10 @@ export function createBookAndDesk(lib, foldLinesOut) {
   spineCenterGroup.position.set(0, H_PIVOT, 0);
   bookRoot.add(spineCenterGroup);
 
-  // 书脊中缝压痕装饰条与书签丝带（从前缘微垂至桌面）
-  const creaseStrip = new THREE.Mesh(new THREE.PlaneGeometry(0.24, BOOK_DEPTH - 0.12), m.kraft);
+  // 书脊中缝压痕装饰条（紧贴书页表面低于枕木/铁轨，避免切断前侧铁轨视觉）
+  const creaseStrip = new THREE.Mesh(new THREE.PlaneGeometry(0.18, BOOK_DEPTH - 0.12), m.kraft);
   creaseStrip.rotation.x = -Math.PI / 2;
-  creaseStrip.position.set(0, 0.008, 0);
+  creaseStrip.position.set(0, 0.002, 0);
   creaseStrip.receiveShadow = true;
   bookRoot.add(creaseStrip);
 
