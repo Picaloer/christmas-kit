@@ -399,9 +399,9 @@ def build_hero_cottage(mats: dict) -> bpy.types.Collection:
     add_window("Cottage_Win_R", (W * 0.5 + 0.016, 0, base_z + 0.56), math.pi * 0.5, with_box=True)
     add_window("Cottage_Win_L", (-W * 0.5 - 0.016, 0, base_z + 0.56), -math.pi * 0.5, with_box=False)
 
-    # 墙侧迷你劈柴堆
-    for li, (ly, lz) in enumerate([(-0.42, 0.055), (-0.32, 0.055), (-0.37, 0.135)]):
-        add_cyl(f"Cottage_Firewood_{li}", 0.048, 0.048, 0.28, 8, (-W * 0.5 - 0.08, ly, base_z + lz), (0, math.pi * 0.5, 0), mats["wood_dark_tex"], col, root)
+    # 墙侧迷你劈柴堆（改为沿墙纵向整齐码放于石地基边缘，杜绝横捅出墙外悬空）
+    for li, (lx, lz) in enumerate([(-0.048, 0.044), (-0.01, 0.044), (-0.03, 0.11)]):
+        add_cyl(f"Cottage_Firewood_{li}", 0.036, 0.036, 0.24, 8, (-W * 0.5 + lx, -0.34, base_z + lz), (math.pi * 0.5, 0, 0), mats["wood_dark_tex"], col, root)
 
     # 6. 完整温馨壁炉内景 (Cottage_Interior) — 对齐参考图中上格右侧剖面
     interior = make_empty("Cottage_Interior", (0, 0, base_z), col, root)

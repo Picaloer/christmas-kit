@@ -39,6 +39,7 @@ import {
   buildToyTrainGlb,
   buildSkatersGlb,
 } from './glbDioramaBuilder.js';
+import { buildNanoBananaDetails } from './sceneDetails.js';
 
 /** 书页内安全边界，防止任何雪堆/铁轨/树木超出纸页边缘 */
 const SAFE_MAX_X = BOOK_HALF_W - 0.34;
@@ -205,6 +206,7 @@ export function createDioramaWorld(lib, foldLinesOut, anchors, glbAssets = null)
       : buildCarouselAsset(leftArch, m, foldLinesOut, tagLandmark, markEntity, markIgnore);
   const windmillResult = buildWindmillAsset(rightArch, m, foldLinesOut, tagLandmark, markEntity, markIgnore);
   buildPineForest(leftArch, rightArch, m, foldLinesOut, rng, markEntity, markIgnore);
+  buildNanoBananaDetails(leftTerrain, rightTerrain, leftArch, rightArch, m, emissiveWindows, markIgnore);
 
   // ==================== Layer 4: 中央书脊 V-Fold 7 层手风琴圣诞树与左右双半圆广场（保留当前风格） ====================
   const treeResult = buildAccordionTreePlazaAsset(

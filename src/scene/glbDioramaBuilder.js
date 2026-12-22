@@ -172,12 +172,12 @@ export function buildMarketGlb(rightParent, m, glbAssets, foldLinesOut, emissive
   const marketRoot = new THREE.Group();
   marketRoot.position.set(3.25, 0.06, 2.25);
 
-  // 拉开 4 座摊位间距并微收至 0.76 倍：内部净空扩大 2.5~3.6 倍，且外围与广场/铁轨双重安全
+  // 4 座摊位全部面向主视角或微斜迎客（U 型开放市集，绝不背对镜头），兼顾内部净空与铁轨安全
   const stalls = [
-    { x: -0.78, z: -0.58, rot: 0.22, red: true },
-    { x: 0.84, z: -0.66, rot: -0.24, red: false },
-    { x: -0.82, z: 0.78, rot: 2.86, red: false },
-    { x: 0.62, z: 0.72, rot: -2.74, red: true },
+    { x: -0.96, z: -0.46, rot: 0.34, red: true },
+    { x: 0.62, z: -0.82, rot: -0.22, red: false },
+    { x: -0.34, z: 0.62, rot: 0.26, red: false },
+    { x: 0.96, z: 0.28, rot: -0.58, red: true },
   ];
 
   const stringBulbMats = [];
@@ -185,7 +185,7 @@ export function buildMarketGlb(rightParent, m, glbAssets, foldLinesOut, emissive
     const sg = new THREE.Group();
     sg.position.set(st.x, 0, st.z);
     sg.rotation.y = st.rot;
-    sg.scale.setScalar(0.76);
+    sg.scale.setScalar(0.74);
     markEntity(sg, `market-stall-${stIdx}`, 'market', ['terrain'], 0.05);
     addContactAO(sg, m, 1.56, 1.0, 0.008, markIgnore);
 
@@ -230,17 +230,17 @@ export function buildMarketGlb(rightParent, m, glbAssets, foldLinesOut, emissive
       marketRoot.add(flag);
     }
   };
-  makeBunting(new THREE.Vector3(-0.84, 0.78, -0.36), new THREE.Vector3(0.02, 0.58, -0.3), new THREE.Vector3(0.88, 0.78, -0.44));
-  makeBunting(new THREE.Vector3(-0.8, 0.78, 0.54), new THREE.Vector3(-0.08, 0.58, 0.44), new THREE.Vector3(0.68, 0.78, 0.5));
+  makeBunting(new THREE.Vector3(-0.96, 0.76, -0.32), new THREE.Vector3(-0.18, 0.56, -0.5), new THREE.Vector3(0.62, 0.76, -0.68));
+  makeBunting(new THREE.Vector3(-0.92, 0.76, -0.26), new THREE.Vector3(-0.66, 0.56, 0.16), new THREE.Vector3(-0.32, 0.76, 0.54));
 
   const villagers = [];
   const vCoords = [
-    [-0.18, -0.08],
-    [0.34, 0.18],
-    [-1.46, 0.14],
-    [1.18, 0.02],
-    [0.06, -0.62],
-    [-0.16, 0.66],
+    [-0.18, -0.02],
+    [0.24, 0.04],
+    [-1.22, 0.28],
+    [0.72, -0.18],
+    [-0.46, 1.18],
+    [0.36, 0.94],
   ];
   vCoords.forEach(([vx, vz], i) => {
     const v = cloneGlbNode(glbAssets.market, `Market_Villager_${i % 3}`);

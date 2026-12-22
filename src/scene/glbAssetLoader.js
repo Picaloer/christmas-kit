@@ -102,7 +102,7 @@ export async function loadHeroGlbAssets(baseUrl = './assets/models/', maxAnisotr
   try {
     const loaded = await Promise.all(
       entries.map(async ([key, filename]) => {
-        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=7`);
+        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=8`);
         normalizeGlbMaterials(gltf.scene, maxAnisotropy);
         return [key, gltf.scene];
       })
