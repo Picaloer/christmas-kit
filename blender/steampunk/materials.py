@@ -229,27 +229,16 @@ def _gen_balloon_tex(
 
 
 def build_steampunk_materials() -> dict:
-    """构建并返回全部蒸汽朋克 PBR 材质字典（256×256 轻量贴图，自动 pack）。"""
-    # 收敛为温润缎面复古黄铜/古铜色板；黄铜去除凹凸贴图彻底杜绝斜纹，其余材质转为真正切线空间法线图
-    brass_rgb, _ = _gen_brushed_metal_tex((190, 148, 78), 3101)
-    brass_hi_rgb, _ = _gen_brushed_metal_tex((216, 174, 96), 3106)
-    copper_rgb, copper_bump = _gen_hammered_copper_tex()
-    bronze_rgb, bronze_bump = _gen_riveted_bronze_tex()
-    mahog_rgb, mahog_bump = _gen_mahogany_tex()
+    """构建并返回全部蒸汽朋克 PBR 材质字典。
+    说明：微缩尺度下 256px 程序化噪点/横纹/假铆钉/十字接缝会在齿轮与圆环 UV 上放大成颗粒与斜线，
+    因此 4 种金属与深红木改用纯净零噪点丝滑 PBR 材质，依靠暖调环境反射与精确粗糙度塑造缎面工艺质感。
+    """
     dial_rgb = _gen_clock_dial_tex()
     airship_rgb = _gen_airship_canvas_tex()
     b_red_rgb = _gen_balloon_tex((162, 62, 52), (226, 198, 138), (198, 158, 82), 3201)
     b_teal_rgb = _gen_balloon_tex((72, 130, 122), (224, 204, 152), (196, 158, 84), 3202)
     b_purple_rgb = _gen_balloon_tex((124, 90, 138), (222, 196, 142), (198, 158, 84), 3203)
 
-    img_brass = make_packed_image("SP_Brass", brass_rgb)
-    img_brass_hi = make_packed_image("SP_BrassBright", brass_hi_rgb)
-    img_copper = make_packed_image("SP_Copper", copper_rgb)
-    img_copper_n = make_packed_image("SP_CopperNormal", _height_to_normal_rgb(copper_bump, 0.65), colorspace="Non-Color")
-    img_bronze = make_packed_image("SP_Bronze", bronze_rgb)
-    img_bronze_n = make_packed_image("SP_BronzeNormal", _height_to_normal_rgb(bronze_bump, 0.85), colorspace="Non-Color")
-    img_mahog = make_packed_image("SP_Mahogany", mahog_rgb)
-    img_mahog_n = make_packed_image("SP_MahoganyNormal", _height_to_normal_rgb(mahog_bump, 0.55), colorspace="Non-Color")
     img_dial = make_packed_image("SP_ClockDial", dial_rgb)
     img_airship = make_packed_image("SP_AirshipCanvas", airship_rgb)
     img_b_red = make_packed_image("SP_BalloonRed", b_red_rgb)
@@ -257,11 +246,11 @@ def build_steampunk_materials() -> dict:
     img_b_purple = make_packed_image("SP_BalloonPurple", b_purple_rgb)
 
     return {
-        "brass": make_textured_material("Mat_SP_Brass", img_brass, roughness=0.34, metallic=0.64, bump_strength=0.0),
-        "brass_bright": make_textured_material("Mat_SP_BrassBright", img_brass_hi, roughness=0.28, metallic=0.68, bump_strength=0.0),
-        "copper": make_textured_material("Mat_SP_Copper", img_copper, roughness=0.32, metallic=0.66, normal_image=img_copper_n, normal_strength=0.3),
-        "bronze": make_textured_material("Mat_SP_Bronze", img_bronze, roughness=0.40, metallic=0.54, normal_image=img_bronze_n, normal_strength=0.3),
-        "mahogany": make_textured_material("Mat_SP_Mahogany", img_mahog, roughness=0.46, metallic=0.04, normal_image=img_mahog_n, normal_strength=0.28),
+        "brass": make_solid_material("Mat_SP_Brass", (0.76, 0.59, 0.30), roughness=0.30, metallic=0.66),
+        "brass_bright": make_solid_material("Mat_SP_BrassBright", (0.87, 0.70, 0.38), roughness=0.24, metallic=0.70),
+        "copper": make_solid_material("Mat_SP_Copper", (0.71, 0.41, 0.25), roughness=0.28, metallic=0.68),
+        "bronze": make_solid_material("Mat_SP_Bronze", (0.44, 0.33, 0.23), roughness=0.38, metallic=0.54),
+        "mahogany": make_solid_material("Mat_SP_Mahogany", (0.43, 0.20, 0.12), roughness=0.44, metallic=0.04),
         "wood_warm": make_solid_material("Mat_SP_WoodWarm", (0.50, 0.34, 0.21), roughness=0.74, metallic=0.0),
         "clock_dial": make_textured_material("Mat_SP_ClockDial", img_dial, roughness=0.42, metallic=0.08, bump_strength=0.0),
         "airship_canvas": make_textured_material("Mat_SP_AirshipCanvas", img_airship, roughness=0.78, metallic=0.0, bump_strength=0.0),

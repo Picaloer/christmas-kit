@@ -87,8 +87,8 @@ export function createLightingAndTime(scene, softDotMap) {
   keyLight.shadow.camera.right = d;
   keyLight.shadow.camera.top = d;
   keyLight.shadow.camera.bottom = -d;
-  keyLight.shadow.bias = -0.0009;
-  keyLight.shadow.normalBias = 0.045;
+  keyLight.shadow.bias = -0.0012;
+  keyLight.shadow.normalBias = 0.05;
   scene.add(keyLight);
 
   // 2. 半球环境光（模拟天空漫反射与木桌面暖色反弹光，避免背光面死黑）

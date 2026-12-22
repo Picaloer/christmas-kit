@@ -370,21 +370,21 @@ function normalizeGlbMaterials(root, maxAnisotropy = 8, opts = {}) {
     }
 
     if (mName.includes('Mat_SP_BrassBright')) {
+      mat.metalness = 0.7;
+      mat.roughness = 0.24;
+      mat.envMapIntensity = 1.4;
+    } else if (mName.includes('Mat_SP_Brass') || mName.includes('GoldBrass') || mName.includes('Brass')) {
+      mat.metalness = 0.66;
+      mat.roughness = 0.3;
+      if (mName.includes('Mat_SP_')) mat.envMapIntensity = 1.32;
+    } else if (mName.includes('Mat_SP_Copper') || mName.includes('CopperWarm')) {
       mat.metalness = 0.68;
       mat.roughness = 0.28;
-      mat.envMapIntensity = 1.35;
-    } else if (mName.includes('Mat_SP_Brass') || mName.includes('GoldBrass') || mName.includes('Brass')) {
-      mat.metalness = 0.64;
-      mat.roughness = 0.34;
-      if (mName.includes('Mat_SP_')) mat.envMapIntensity = 1.28;
-    } else if (mName.includes('Mat_SP_Copper') || mName.includes('CopperWarm')) {
-      mat.metalness = 0.66;
-      mat.roughness = 0.32;
-      if (mName.includes('Mat_SP_')) mat.envMapIntensity = 1.28;
+      if (mName.includes('Mat_SP_')) mat.envMapIntensity = 1.32;
     } else if (mName.includes('Mat_SP_Bronze') || mName.includes('Mat_SP_Iron')) {
-      mat.metalness = 0.52;
-      mat.roughness = 0.4;
-      mat.envMapIntensity = 1.18;
+      mat.metalness = 0.54;
+      mat.roughness = 0.38;
+      mat.envMapIntensity = 1.22;
     }
     // 适度收敛凹凸强度，避免核显驱动在极端斜角产生 NaN 法线闪黑块
     if (mat.bumpMap && typeof mat.bumpScale === 'number' && mat.bumpScale > 0.03) {
@@ -427,7 +427,7 @@ export async function loadHeroGlbAssets(baseUrl = './assets/models/', maxAnisotr
   try {
     const loaded = await Promise.all(
       entries.map(async ([key, filename]) => {
-        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=19`);
+        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=20`);
         normalizeGlbMaterials(gltf.scene, maxAnisotropy, { defaultCastShadow: true });
         optimizeGlbSubtree(gltf.scene);
         return [key, gltf.scene];
@@ -455,7 +455,7 @@ export async function loadSteampunkGlbAssets(baseUrl = './assets/models/', maxAn
   try {
     const loaded = await Promise.all(
       entries.map(async ([key, filename]) => {
-        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=19`);
+        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=20`);
         // 细碎装饰套件/空中编队默认关闭投影以大幅减轻 Shadow Map 通路开销；列车与风车保留立体投影
         const castShadow = key === 'train' || key === 'carouselWindmill';
         normalizeGlbMaterials(gltf.scene, maxAnisotropy, { defaultCastShadow: castShadow });
