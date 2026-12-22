@@ -26,6 +26,10 @@ export function buildAppUI(rootEl) {
         </div>
 
         <div class="topbar-right">
+          <button type="button" class="pill-btn" id="btn-toggle-theme" title="平滑转换场景风格（快捷键 T）">
+            ${icon('spark')}
+            <span class="pill-label">蒸汽朋克</span>
+          </button>
           <button type="button" class="pill-btn" id="btn-toggle-book" title="翻开或合上立体书">
             ${icon('book')}
             <span class="pill-label">合上立体书</span>
@@ -204,6 +208,31 @@ export function buildAppUI(rootEl) {
           </div>
 
           <div class="control-scroll" id="control-scroll">
+            <!-- 分区 0：场景风格变换（可扩展多风格主题） -->
+            <section class="ctrl-section" id="section-theme">
+              <div class="ctrl-head">
+                <h2 class="section-label">场景风格变换</h2>
+                <span class="phase-tag" id="theme-phase-tag">童话纸艺</span>
+              </div>
+
+              <div class="btn-pair">
+                <button type="button" class="secondary-btn is-full is-active" data-theme-btn="papercraft">
+                  <span>童话纸艺</span>
+                </button>
+                <button type="button" class="secondary-btn is-full" data-theme-btn="steampunk">
+                  <span>蒸汽朋克</span>
+                </button>
+              </div>
+
+              <label class="slider-row">
+                <div class="slider-meta">
+                  <span>过渡变形进度</span>
+                  <span class="slider-val" id="val-theme-morph">0%</span>
+                </div>
+                <input type="range" id="slider-theme-morph" min="0" max="100" step="1" value="0" aria-label="场景风格过渡进度" />
+              </label>
+            </section>
+
             <!-- 分区 1：立体折纸与层级 -->
             <section class="ctrl-section">
               <div class="ctrl-head">
@@ -381,7 +410,8 @@ export function buildAppUI(rootEl) {
           <li><strong>双击空白桌面</strong><span>快速复位全景机位</span></li>
           <li><strong>底部童话昼夜轴</strong><span>在清晨、午后、黄昏、雪夜之间无级切换光照与点灯</span></li>
           <li><strong>立体书开合 & 分层拆解</strong><span>在右侧调节 0°~180° 折叠姿态或拉开 6 大纸艺结构层</span></li>
-          <li><strong>键盘快捷键</strong><span><code>1~6</code> 直达地标 · <code>Space</code> 启停机关 · <code>←/→</code> 切换漫游 · <code>Esc</code> 关闭弹窗</span></li>
+          <li><strong>场景风格变换</strong><span>点击顶栏「蒸汽朋克」或按 <code>T</code> 键平滑变形，亦可用右侧进度条无级拖拽</span></li>
+          <li><strong>键盘快捷键</strong><span><code>1~6</code> 直达地标 · <code>T</code> 切换风格 · <code>Space</code> 启停机关 · <code>←/→</code> 切换漫游 · <code>Esc</code> 关闭弹窗</span></li>
         </ul>
       </div>
     </div>
@@ -428,7 +458,12 @@ export function buildAppUI(rootEl) {
       btnCloseLeft: q('#btn-close-left'),
       btnCloseRight: q('#btn-close-right'),
       btnToggleBook: q('#btn-toggle-book'),
+      btnToggleTheme: q('#btn-toggle-theme'),
       btnToggleDayNight: q('#btn-toggle-daynight'),
+      themeButtons: Array.from(rootEl.querySelectorAll('[data-theme-btn]')),
+      themePhaseTag: q('#theme-phase-tag'),
+      sliderThemeMorph: q('#slider-theme-morph'),
+      valThemeMorph: q('#val-theme-morph'),
       btnToggleAudio: q('#btn-toggle-audio'),
       btnHelp: q('#btn-help'),
       btnHelpClose: q('#btn-help-close'),
@@ -553,6 +588,26 @@ export function buildAppUI(rootEl) {
       const btn = q('#btn-toggle-audio');
       btn.classList.toggle('is-active', enabled);
       btn.innerHTML = `${icon(enabled ? 'sound' : 'soundOff')}<span class="pill-label">${enabled ? '音效开启' : '音效关闭'}</span>`;
+    },
+
+    /** 更新场景风格过渡进度与顶栏/右侧按钮激活状态 */
+    syncThemeUI(progress, phaseLabel) {
+      const pct = Math.round(Math.max(0, Math.min(1, progress)) * 100);
+      const isSteam = progress >= 0.5;
+      const shell = q('.app-shell');
+      if (shell) shell.dataset.style = isSteam ? 'steampunk' : 'papercraft';
+      q('#slider-theme-morph').value = String(pct);
+      q('#val-theme-morph').textContent = `${pct}%`;
+      q('#theme-phase-tag').textContent = phaseLabel || (isSteam ? '蒸汽朋克' : '童话纸艺');
+      rootEl.querySelectorAll('[data-theme-btn]').forEach((b) => {
+        const active = isSteam ? b.dataset.themeBtn === 'steampunk' : b.dataset.themeBtn === 'papercraft';
+        b.classList.toggle('is-active', active);
+      });
+      const topBtn = q('#btn-toggle-theme');
+      if (topBtn) {
+        topBtn.classList.toggle('is-active', isSteam);
+        topBtn.innerHTML = `${icon('spark')}<span class="pill-label">${isSteam ? '还原纸艺' : '蒸汽朋克'}</span>`;
+      }
     },
 
     /** 更新折纸故事卡内容与左右反向定位（Sheet [07/10]） */

@@ -113,6 +113,27 @@ input {
   background: #0d1725;
 }
 
+/* 蒸汽朋克黄铜主题微调：克制的古铜金强调色，保持界面清晰耐看 */
+.app-shell[data-style="steampunk"] {
+  --amber-glow: #d89b3c;
+}
+.app-shell[data-style="steampunk"] #btn-toggle-theme.is-active,
+.app-shell[data-style="steampunk"] [data-theme-btn="steampunk"].is-active {
+  background: #8c5a24;
+  border-color: #d89b3c;
+  color: #fff6e6;
+}
+[data-theme-btn].is-active {
+  background: var(--forest-green);
+  color: #faf6f0;
+  border-color: transparent;
+}
+[data-theme-btn="steampunk"].is-active {
+  background: #8c5a24;
+  color: #fff6e6;
+  border-color: transparent;
+}
+
 .app-shell[data-theme="night"] .hotspot-pin,
 .app-shell[data-theme="night"] .compass-btn,
 .app-shell[data-theme="night"] .hud-readout,

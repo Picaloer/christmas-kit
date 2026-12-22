@@ -16,8 +16,17 @@ export const HERO_GLB_FILES = {
   carouselWindmill: 'hero_carousel_windmill.glb',
 };
 
+export const STEAMPUNK_GLB_FILES = {
+  treeClockwork: 'sp_tree_clockwork.glb',
+  train: 'sp_train.glb',
+  bridgeGears: 'sp_bridge_gears.glb',
+  cottageKit: 'sp_cottage_kit.glb',
+  carouselWindmill: 'sp_carousel_windmill.glb',
+  aerialFleet: 'sp_aerial_fleet.glb',
+};
+
 /**
- * 预处理 GLB 场景节点：开启投影/接影、各向异性过滤清晰度、升级冰镜物理材质，并抑制极端法线/过曝闪烁。
+ * 预处理 GLB 场景节点：开启投影/接影、各向异性过滤清晰度、升级冰镜/玻璃物理材质，并抑制极端法线/过曝闪烁。
  * @param {THREE.Object3D} root
  * @param {number} [maxAnisotropy=8]
  */
@@ -30,7 +39,7 @@ function normalizeGlbMaterials(root, maxAnisotropy = 8) {
     if (!mat) return;
     const mName = mat.name || '';
 
-    // 统一提升斜视角贴图各向异性过滤清晰度，彻底消除屋顶/画板/冰面发糊
+    // 统一提升斜视角贴图各向异性过滤清晰度，彻底消除屋顶/画板/冰面/钟盘发糊
     for (const key of ['map', 'normalMap', 'bumpMap', 'roughnessMap', 'metalnessMap', 'emissiveMap']) {
       const tex = mat[key];
       if (tex && tex.isTexture) {
@@ -41,9 +50,23 @@ function normalizeGlbMaterials(root, maxAnisotropy = 8) {
 
     if (mName.includes('SailCloth')) {
       mat.transparent = true;
-      mat.opacity = 0.52;
+      mat.opacity = 0.56;
       mat.side = THREE.DoubleSide;
       mat.depthWrite = false;
+    } else if (mName.includes('LanternGlass')) {
+      // 蒸汽朋克真空灯笼透明玻璃圆管
+      obj.material = new THREE.MeshPhysicalMaterial({
+        name: mat.name,
+        color: 0xfff4dc,
+        transparent: true,
+        opacity: 0.32,
+        roughness: 0.08,
+        metalness: 0.04,
+        clearcoat: 1.0,
+        depthWrite: false,
+      });
+      obj.castShadow = false;
+      return;
     } else if (mName.includes('GlassDome')) {
       // 烘焙坊透明点心玻璃罩
       obj.material = new THREE.MeshPhysicalMaterial({
@@ -84,12 +107,22 @@ function normalizeGlbMaterials(root, maxAnisotropy = 8) {
       mat.roughness = 0.94;
       mat.metalness = 0.0;
     }
-    if (mName.includes('GoldBrass') || mName.includes('Brass')) {
-      mat.metalness = 0.82;
-      mat.roughness = 0.26;
-    } else if (mName.includes('CopperWarm')) {
+    if (mName.includes('Mat_SP_BrassBright')) {
+      mat.metalness = 0.88;
+      mat.roughness = 0.20;
+      mat.envMapIntensity = 1.35;
+    } else if (mName.includes('Mat_SP_Brass') || mName.includes('GoldBrass') || mName.includes('Brass')) {
+      mat.metalness = 0.84;
+      mat.roughness = 0.25;
+      if (mName.includes('Mat_SP_')) mat.envMapIntensity = 1.25;
+    } else if (mName.includes('Mat_SP_Copper') || mName.includes('CopperWarm')) {
       mat.metalness = 0.88;
       mat.roughness = 0.22;
+      if (mName.includes('Mat_SP_')) mat.envMapIntensity = 1.2;
+    } else if (mName.includes('Mat_SP_Bronze') || mName.includes('Mat_SP_Iron')) {
+      mat.metalness = 0.72;
+      mat.roughness = 0.36;
+      mat.envMapIntensity = 1.05;
     }
     // 适度收敛凹凸强度，避免核显驱动在极端斜角产生 NaN 法线闪黑块
     if (mat.bumpMap && typeof mat.bumpScale === 'number' && mat.bumpScale > 0.03) {
@@ -100,6 +133,8 @@ function normalizeGlbMaterials(root, maxAnisotropy = 8) {
       mat.emissiveIntensity = 0.68;
     } else if (mName.includes('Bulb')) {
       mat.emissiveIntensity = 0.72;
+    } else if (mName.includes('FilamentGlow') || mName.includes('MoonGlow') || mName.includes('SunGlow') || mName.includes('BurnerGlow')) {
+      mat.emissiveIntensity = 1.55;
     } else if (mName.includes('Flame')) {
       mat.emissiveIntensity = 1.8;
     }
@@ -121,7 +156,7 @@ export async function loadHeroGlbAssets(baseUrl = './assets/models/', maxAnisotr
   try {
     const loaded = await Promise.all(
       entries.map(async ([key, filename]) => {
-        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=12`);
+        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=13`);
         normalizeGlbMaterials(gltf.scene, maxAnisotropy);
         return [key, gltf.scene];
       })
@@ -129,6 +164,33 @@ export async function loadHeroGlbAssets(baseUrl = './assets/models/', maxAnisotr
     return Object.fromEntries(loaded);
   } catch (err) {
     console.warn('[GLB加载] 回退至程序化资产:', err?.message || err);
+    return null;
+  }
+}
+
+/**
+ * 浏览器端并行加载全部蒸汽朋克 Blender .glb 模块化机械资产。
+ * @param {string} [baseUrl='./assets/models/'] 模型目录 URL
+ * @param {number} [maxAnisotropy=8] 显卡支持的最大各向异性过滤倍率
+ * @returns {Promise<Record<string, THREE.Group> | null>}
+ */
+export async function loadSteampunkGlbAssets(baseUrl = './assets/models/', maxAnisotropy = 8) {
+  if (typeof window === 'undefined' || window.location.protocol === 'file:') {
+    return null;
+  }
+  const loader = new GLTFLoader();
+  const entries = Object.entries(STEAMPUNK_GLB_FILES);
+  try {
+    const loaded = await Promise.all(
+      entries.map(async ([key, filename]) => {
+        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=1`);
+        normalizeGlbMaterials(gltf.scene, maxAnisotropy);
+        return [key, gltf.scene];
+      })
+    );
+    return Object.fromEntries(loaded);
+  } catch (err) {
+    console.warn('[蒸汽朋克GLB加载] 加载失败，跳过机械风格层:', err?.message || err);
     return null;
   }
 }
@@ -151,7 +213,15 @@ export function cloneGlbNode(sceneRoot, nodeName, cloneEmissiveMat = false) {
     clone.traverse((child) => {
       if (!child.isMesh || !child.material) return;
       const mn = child.material.name || '';
-      if (mn.includes('WindowGlow') || mn.includes('Bulb') || mn.includes('Flame')) {
+      if (
+        mn.includes('WindowGlow') ||
+        mn.includes('Bulb') ||
+        mn.includes('Flame') ||
+        mn.includes('FilamentGlow') ||
+        mn.includes('MoonGlow') ||
+        mn.includes('SunGlow') ||
+        mn.includes('BurnerGlow')
+      ) {
         if (!seen.has(child.material.uuid)) {
           seen.set(child.material.uuid, child.material.clone());
         }

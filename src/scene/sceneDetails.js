@@ -415,25 +415,6 @@ function createSmallPine(m, scale = 0.65) {
   return g;
 }
 
-/** 游园彩旗串 */
-function addCarouselBunting(parent, p0, p1, p2) {
-  const curve = new THREE.CatmullRomCurve3([p0, p1, p2]);
-  parent.add(
-    new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(16)), new THREE.LineBasicMaterial({ color: 0x6c4830 }))
-  );
-  const colors = [0x9e4a3b, 0xd9a04b, 0x3d6a53, 0xf5efeb];
-  for (let i = 1; i <= 7; i++) {
-    const p = curve.getPoint(i / 8);
-    const flag = new THREE.Mesh(
-      new THREE.ConeGeometry(0.062, 0.14, 3),
-      new THREE.MeshStandardMaterial({ color: colors[i % colors.length], roughness: 0.88 })
-    );
-    flag.position.set(p.x, p.y - 0.06, p.z);
-    flag.rotation.z = Math.PI;
-    parent.add(flag);
-  }
-}
-
 /**
  * 构建全套 details_ref_v3.jpg + market_layout_v4.jpg 精细微缩场景细节层。
  * 所有坐标均对照真实建筑/广场/冰湖/铁轨包围盒做净空校验，杜绝穿插与不合理遮挡。
@@ -442,38 +423,54 @@ export function buildNanoBananaDetails(leftTerrain, rightTerrain, leftArch, righ
   const pathMatA = makePathMat(m, 0xc0b19e);
   const pathMatB = makePathMat(m, 0xaa9a86);
 
-  // 1. 合理动线的暖灰石砖步道（起点严格在广场外缘 z=1.55，终点精准止于冰湖东沿与市集庭院西口，零穿插！）
-  // 主中轴石砖道（左/右两半紧贴书脊无缝衔接，通往铁轨前直道）
-  addStonePath(leftTerrain, [[-0.22, 1.56], [-0.22, 2.58], [-0.22, 3.62]], 0.42, 11, pathMatA, pathMatB, markIgnore);
-  addStonePath(rightTerrain, [[0.22, 1.56], [0.22, 2.58], [0.22, 3.62]], 0.42, 11, pathMatB, pathMatA, markIgnore);
-  // 向左分支：从主道 z=2.35 精准连至冰湖东侧外缘（x=-0.91 之外留 0.14 安全收口，不插护栏/冰湖）
-  addStonePath(leftTerrain, [[-0.46, 2.38], [-0.68, 2.38], [-0.88, 2.36]], 0.34, 4, pathMatA, pathMatB, markIgnore);
-  // 向右分支：从主道 z=2.68 平滑连至冬日市集开放中庭入口（x=1.82 外沿收口，绝不撞摊位！）
-  addStonePath(rightTerrain, [[0.46, 2.68], [1.14, 2.66], [1.82, 2.62]], 0.36, 7, pathMatB, pathMatA, markIgnore);
+  // 1. 按用户标注动线重铺暖灰石砖步道（主干道 + 溜冰场北入口弧线 + 冬日市集北入口弧线）
+  // 主中轴石砖道（左/右两半紧贴书脊，通往铁轨前直道）
+  addStonePath(leftTerrain, [[-0.2, 1.56], [-0.2, 2.58], [-0.2, 3.62]], 0.42, 11, pathMatA, pathMatB, markIgnore);
+  addStonePath(rightTerrain, [[0.2, 1.56], [0.2, 2.58], [0.2, 3.62]], 0.42, 11, pathMatB, pathMatA, markIgnore);
+  // 左侧分支：从中央广场左缘外侧绕过红围巾小雪人北侧，弧形通往溜冰场北侧开放入口
+  addStonePath(
+    leftTerrain,
+    [[-1.92, -0.18], [-2.35, -0.12], [-2.8, 0.22], [-3.04, 0.82]],
+    0.38,
+    10,
+    pathMatA,
+    pathMatB,
+    markIgnore
+  );
+  // 右侧分支：从中央广场右侧外缘绕过绿围巾小雪人，弧形通往市集红白与绿白摊位之间的北口通道
+  addStonePath(
+    rightTerrain,
+    [[1.92, -0.18], [2.46, 0.02], [2.98, 0.36], [3.38, 0.86], [3.43, 1.44]],
+    0.38,
+    13,
+    pathMatB,
+    pathMatA,
+    markIgnore
+  );
 
-  // 2. 羊毛毡红围巾小雪人（与小屋/广场/铁轨保持安全净空，全落地面 y=0.02）
+  // 2. 羊毛毡小雪人（站在石径旁迎宾，与石径/广场/冰湖/市集保持安全净空）
   const smLeft = createSnowman(m, m.crimson);
-  smLeft.position.set(-2.12, 0.02, -0.02);
-  smLeft.rotation.y = 0.55;
+  smLeft.position.set(-2.08, 0.02, 0.44);
+  smLeft.rotation.y = 0.65;
   markIgnore(smLeft);
   leftArch.add(smLeft);
 
   const smRight = createSnowman(m, m.feltGreen);
-  smRight.position.set(2.42, 0.02, -0.32);
-  smRight.rotation.y = -0.45;
+  smRight.position.set(2.14, 0.02, 0.76);
+  smRight.rotation.y = -0.35;
   markIgnore(smRight);
   rightArch.add(smRight);
 
-  // 3. 复古弧形铁刀礼盒雪橇（避开广场圆盘、市集与铁轨）
+  // 3. 复古弧形铁刀礼盒雪橇（移出市集北口石径路线，稳落雪地开阔处）
   const sleigh1 = createWoodSleigh(m);
-  sleigh1.position.set(1.22, 0.02, 1.92);
+  sleigh1.position.set(1.26, 0.02, 1.98);
   sleigh1.rotation.y = 0.62;
   markIgnore(sleigh1);
   rightArch.add(sleigh1);
 
   const sleigh2 = createWoodSleigh(m);
-  sleigh2.position.set(3.85, 0.02, 0.34);
-  sleigh2.rotation.y = -0.35;
+  sleigh2.position.set(4.18, 0.02, -0.02);
+  sleigh2.rotation.y = -0.45;
   markIgnore(sleigh2);
   rightArch.add(sleigh2);
 
@@ -581,11 +578,5 @@ export function buildNanoBananaDetails(leftTerrain, rightTerrain, leftArch, righ
     parent.add(tp);
   }
 
-  // 10. 旋转木马前方悬链彩色剪纸三角旗串（置于木马底座正前方，零穿插）
-  addCarouselBunting(
-    leftArch,
-    new THREE.Vector3(-5.05, 0.72, -2.84),
-    new THREE.Vector3(-4.15, 0.48, -2.58),
-    new THREE.Vector3(-3.25, 0.72, -2.84)
-  );
+  // 已移除无木柱支撑、悬空漂浮在旋转木马前方的彩旗串
 }

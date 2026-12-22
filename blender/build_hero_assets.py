@@ -951,9 +951,7 @@ def build_hero_pond(mats: dict) -> bpy.types.Collection:
     _extrude_kidney_shape("Pond_Bank_Upper", [(x * 1.02, y * 1.02) for x, y in pts], 0.11, (0, 0, 0.02), mats["snow"], col, pond, bevel_amt=0.022)
     _extrude_kidney_shape("Pond_Ice", pts_ice, 0.115, (0, 0, 0.032), mats["ice"], col, pond, bevel_amt=0.008)
 
-    # 3 处低矮柔和雕塑雪堆（参考图中下格边缘积雪丘）
-    for i, (mx, my, mr, sz) in enumerate([(-1.45, -1.05, 0.34, 0.36), (1.48, -0.92, 0.30, 0.34), (1.25, 1.08, 0.28, 0.32)]):
-        add_sphere(f"Pond_SnowMound_{i}", mr, (mx, my, mr * sz * 0.6 + 0.08), (1.45, 0.95, sz), (0, 0, i * 0.4), mats["snow"], col, pond, 12, 8)
+    # 已移除原压穿护栏与冰面的 3 处大雪堆，保留双层圆润叠纸雪岸与木护栏干净边界
 
     # 沿湖外缘双横栏木栅栏
     for i in range(8):
@@ -1003,12 +1001,11 @@ def build_carousel_and_windmill(mats: dict) -> bpy.types.Collection:
     add_sphere("Car_Finial", 0.13, (0, 0, 2.54), (1, 1, 1), (0, 0, 0), mats["gold"], col, deck, 12, 8)
     add_cyl("Car_FinialSpike", 0.055, 0.008, 0.18, 8, (0, 0, 2.70), (0, 0, 0), mats["gold"], col, deck)
 
-    # 顶底双排各 16 颗暖金跑马灯珠
+    # 顶层与中层两排各 16 颗暖金跑马灯珠（移除嵌入八角底座折角的底部 Car_BulbBot，消除底座漏光点）
     for i in range(16):
         a = (i / 16) * math.pi * 2
         add_sphere(f"Car_BulbTop_{i}", 0.048, (math.cos(a) * 1.31, math.sin(a) * 1.31, 1.32), (1, 1, 1), (0, 0, 0), mats["bulb_warm"], col, deck, 8, 6)
         add_sphere(f"Car_BulbMid_{i}", 0.036, (math.cos(a) * 1.31, math.sin(a) * 1.31, 1.66), (1, 1, 1), (0, 0, 0), mats["bulb_warm"], col, deck, 8, 6)
-        add_sphere(f"Car_BulbBot_{i}", 0.042, (math.cos(a) * 1.20, math.sin(a) * 1.20, 0.02), (1, 1, 1), (0, 0, 0), mats["bulb_warm"], col, deck, 8, 6)
 
     # 6 匹独立雕塑奔马（流线身躯、昂首颈头、金鬃金尾、红绿马鞍）
     for i in range(6):

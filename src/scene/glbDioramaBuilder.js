@@ -99,6 +99,7 @@ export function buildCottagesGlb(
   let mainRoofPivot = null;
   let fireplaceLight = null;
   let fireplaceFlame = null;
+  const cottageNodes = [];
 
   specs.forEach((sp, idx) => {
     const root = new THREE.Group();
@@ -110,12 +111,14 @@ export function buildCottagesGlb(
     addContactAO(root, m, 2.35, 1.98, 0.01, markIgnore);
 
     const model = cloneGlbNode(glbAssets.cottage, 'Cottage_Root', true);
+    let roofLocal = null;
     if (model) {
       root.add(model);
       registerEmissives(model, emissiveWindows, 0.68, 2.55, 0.65, 2.6);
 
       const roofPivot = model.getObjectByName('Cottage_RoofPivot');
-      const tipParent = model.getObjectByName('Cottage_RoofLocal') || roofPivot || model;
+      roofLocal = model.getObjectByName('Cottage_RoofLocal') || roofPivot || model;
+      const tipParent = roofLocal;
       const tip = new THREE.Object3D();
       tip.position.set(0.52, 1.24, -0.22);
       tipParent.add(tip);
@@ -150,10 +153,12 @@ export function buildCottagesGlb(
     root.add(outline);
     foldLinesOut.push(outline);
 
+    cottageNodes.push({ root, roofLocal, interactive: sp.interactive, idx });
     sp.parent.add(root);
   });
 
   return {
+    cottageNodes,
     update(roofProgress, elapsed, nightFactor) {
       if (mainRoofPivot) {
         // Blender 导出的 Cottage_RoofPivot 轴心已在后墙顶沿，绕 X 负向掀开
@@ -174,19 +179,19 @@ export function buildMarketGlb(rightParent, m, glbAssets, foldLinesOut, emissive
   marketRoot.position.set(3.42, 0.02, 2.24);
 
   // 1. 统一暖灰小石砖市集庭院地垫（置于 y=0.006 低于摊位接触 AO，确保摊位投影紧贴石砖）
-  const courtyard = new THREE.Mesh(new THREE.PlaneGeometry(3.25, 2.65), m.marketCourtyard);
+  const courtyard = new THREE.Mesh(new THREE.PlaneGeometry(3.48, 2.7), m.marketCourtyard);
   courtyard.rotation.x = -Math.PI * 0.5;
-  courtyard.position.set(0, 0.006, 0.05);
+  courtyard.position.set(0, 0.006, 0.04);
   courtyard.receiveShadow = true;
   markIgnore(courtyard);
   marketRoot.add(courtyard);
 
-  // 2. 对称有序的 U 型开放排布：4 座摊位外观/顶棚/商品完全不同，全部面向中庭与主视角
+  // 2. 对称有序的 U 型开放排布：后排两摊拉开留出北口石径通道，4 座摊位外观/顶棚/商品完全不同
   const stalls = [
-    { x: -0.66, z: -0.78, rot: 0.22, node: 'Market_Stall_Cocoa' },   // 左后：红白细条纹热可可铜锅屋
-    { x: 0.68, z: -0.78, rot: -0.22, node: 'Market_Stall_Bakery' },  // 右后：森绿宽条纹拐杖糖姜饼坊
-    { x: -0.96, z: 0.34, rot: 0.56, node: 'Market_Stall_Gifts' },    // 左前：金红绿棋盘拼接礼盒玩具铺
-    { x: 0.98, z: 0.34, rot: -0.56, node: 'Market_Stall_Florist' },  // 右前：鱼鳞木瓦雪顶圣诞花环花艺摊
+    { x: -0.82, z: -0.78, rot: 0.16, node: 'Market_Stall_Cocoa' },   // 左后：红白细条纹热可可铜锅屋
+    { x: 0.84, z: -0.78, rot: -0.16, node: 'Market_Stall_Bakery' },  // 右后：森绿宽条纹拐杖糖姜饼坊
+    { x: -1.04, z: 0.34, rot: 0.52, node: 'Market_Stall_Gifts' },    // 左前：金红绿棋盘拼接礼盒玩具铺
+    { x: 1.06, z: 0.34, rot: -0.52, node: 'Market_Stall_Florist' },  // 右前：鱼鳞木瓦雪顶圣诞花环花艺摊
   ];
 
   const stringBulbMats = [];
@@ -221,12 +226,12 @@ export function buildMarketGlb(rightParent, m, glbAssets, foldLinesOut, emissive
     marketRoot.add(sg);
   });
 
-  // 3. 背后 4 根木立柱牵引的半环暖光灯串 + 彩色剪纸三角旗串（呼应参考图背景舞台感）
+  // 3. 背后 4 根木立柱牵引的半环暖光灯串 + 彩色剪纸三角旗串（呼应参考图背景舞台感，避开北口）
   const poleCoords = [
-    [-1.42, 0.52],
-    [-1.12, -1.04],
-    [1.14, -1.04],
-    [1.42, 0.52],
+    [-1.56, 0.56],
+    [-1.3, -1.08],
+    [1.32, -1.08],
+    [1.56, 0.56],
   ];
   const poleTops = poleCoords.map(([px, pz]) => {
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 1.05, 6), m.barkDark);
@@ -269,14 +274,14 @@ export function buildMarketGlb(rightParent, m, glbAssets, foldLinesOut, emissive
     }
   }
 
-  // 4. 5 位羊毛毡村民有序面向各自摊位逛街选购（绝不扎堆贴脸）
+  // 4. 5 位羊毛毡村民有序面向各自摊位逛街选购（绝不扎堆贴脸，给北口通道留空）
   const villagers = [];
   const vSpecs = [
-    { x: -0.42, z: -0.24, rot: Math.PI + 0.2 },   // 面向左后热可可屋
-    { x: 0.34, z: -0.26, rot: Math.PI - 0.25 },   // 面向右后烘焙坊
-    { x: -0.52, z: 0.62, rot: -1.1 },             // 面向左前礼盒铺
-    { x: 0.56, z: 0.58, rot: 1.1 },               // 面向右前花艺摊
-    { x: -0.04, z: 0.24, rot: 2.9 },              // 漫步于中庭石砖中央
+    { x: -0.56, z: -0.24, rot: Math.PI + 0.2 },   // 面向左后热可可屋
+    { x: 0.54, z: -0.26, rot: Math.PI - 0.25 },   // 面向右后烘焙坊
+    { x: -0.58, z: 0.64, rot: -1.1 },             // 面向左前礼盒铺
+    { x: 0.62, z: 0.6, rot: 1.1 },                // 面向右前花艺摊
+    { x: 0.02, z: 0.26, rot: 2.9 },               // 漫步于中庭石砖中央
   ];
   vSpecs.forEach((vs, i) => {
     const v = cloneGlbNode(glbAssets.market, `Market_Villager_${i % 3}`);
@@ -296,6 +301,8 @@ export function buildMarketGlb(rightParent, m, glbAssets, foldLinesOut, emissive
   rightParent.add(marketRoot);
 
   return {
+    marketRoot,
+    poleCoords,
     update(elapsed, nightFactor, cheering) {
       villagers.forEach((v, idx) => {
         const amp = cheering ? 0.16 : 0.035;
@@ -349,6 +356,7 @@ export function buildCarouselGlb(leftParent, m, glbAssets, foldLinesOut, tagLand
   leftParent.add(root);
 
   return {
+    root,
     update(angle, elapsed, nightFactor, boosted) {
       // Blender 导出的马头朝 Three.js +Z（+X 处顺时针切线），故需取负角绕 Y 顺时针旋转
       if (deck) deck.rotation.y = -angle;
@@ -621,15 +629,20 @@ export function buildToyTrainGlb(
 
   const currentPos = new THREE.Vector3();
   const trackLen = curve.getLength();
+  let morphScale = 1.0;
   void foldLinesOut;
 
   return {
     chimneyAnchor,
     currentPos,
+    setMorphScale(s) {
+      morphScale = s;
+    },
     update(progress, elapsed, speedMult, isFlatOpen, openAngleDeg, explodedAmt, nightFactor = 0) {
-      // 翻书合拢时关闭实时前照聚光灯，避免照亮合拢书壳内部
-      headSpot.visible = isFlatOpen;
-      headPt.visible = isFlatOpen;
+      const showMorph = morphScale > 0.015;
+      // 翻书合拢或风格退场时关闭实时前照聚光灯，避免照亮合拢书壳内部或叠加双灯
+      headSpot.visible = isFlatOpen && showMorph;
+      headPt.visible = isFlatOpen && showMorph;
       void nightFactor;
       units.forEach((u, idx) => {
         const t = (((progress - u.offset / trackLen) % 1) + 1) % 1;
@@ -640,7 +653,8 @@ export function buildToyTrainGlb(
         if (u.obj.parent !== targetParent) targetParent.add(u.obj);
 
         const nearCrease = !isFlatOpen && Math.abs(pos.x) < 0.98;
-        u.obj.visible = openAngleDeg > 35 && !nearCrease;
+        u.obj.visible = openAngleDeg > 35 && !nearCrease && showMorph;
+        u.obj.scale.setScalar(1.22 * Math.max(0.01, morphScale));
 
         const baseY = targetParent === fxRoot ? pos.y + 0.02 + explodedAmt * EXPLODED_LAYERS[4].offsetY : pos.y + 0.02;
         u.obj.position.set(pos.x, baseY, pos.z);

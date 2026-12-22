@@ -41,16 +41,16 @@ if (typeof globalThis.document === 'undefined') {
 import { createCraftMaterialLibrary } from '../src/textures/craftMaterials.js';
 import { createBookAndDesk, BOOK_HALF_W, BOOK_DEPTH } from '../src/scene/bookAndDesk.js';
 import { createDioramaWorld } from '../src/scene/dioramaWorld.js';
-import { HERO_GLB_FILES } from '../src/scene/glbAssetLoader.js';
+import { HERO_GLB_FILES, STEAMPUNK_GLB_FILES } from '../src/scene/glbAssetLoader.js';
 import { scanClippingFrame } from '../src/debug/clippingKit.js';
 
 /**
  * 在 Node 无头环境中解析本地 Blender .glb 的真实几何体树（剥离纹理引用避免缺失 Image/Blob API），
  * 确保穿模回归直接检查实际渲染的 Blender 精细建模包围盒。
  */
-async function loadGlbAssetsForNode(modelsDir) {
+async function loadGlbAssetsForNode(modelsDir, fileMap = HERO_GLB_FILES) {
   const loader = new GLTFLoader();
-  const entries = Object.entries(HERO_GLB_FILES);
+  const entries = Object.entries(fileMap);
   const result = {};
   for (const [key, fname] of entries) {
     const raw = fs.readFileSync(path.join(modelsDir, fname));
@@ -99,12 +99,14 @@ const scene = new THREE.Scene();
 const foldLines = [];
 const matLib = createCraftMaterialLibrary();
 const book = createBookAndDesk(matLib, foldLines);
-const glbAssets = await loadGlbAssetsForNode(path.resolve(import.meta.dirname, '..', 'assets', 'models'));
+const modelsDir = path.resolve(import.meta.dirname, '..', 'assets', 'models');
+const glbAssets = await loadGlbAssetsForNode(modelsDir, HERO_GLB_FILES);
+const spAssets = await loadGlbAssetsForNode(modelsDir, STEAMPUNK_GLB_FILES);
 const world = createDioramaWorld(matLib, foldLines, {
   leftPageSurface: book.leftPageSurface,
   rightPageSurface: book.rightPageSurface,
   spineCenterGroup: book.spineCenterGroup,
-}, glbAssets);
+}, glbAssets, spAssets);
 scene.add(book.deskGroup);
 scene.add(book.bookRoot);
 scene.add(world.worldRoot);
@@ -235,6 +237,29 @@ for (const deg of [45, 90]) {
     })
   );
 }
+
+// 4.5 蒸汽朋克完整稳态（p=1.0）全 9 档翻书 + 掀顶回归扫描
+world.setThemeProgress(1.0);
+for (const deg of foldAngles) {
+  stepWorld(deg, { trainProgress: 0.14, roofOpen: false });
+  allFindings.push(
+    ...scanClippingFrame({
+      bookRoot: book.bookRoot,
+      leftPageSurface: book.leftPageSurface,
+      rightPageSurface: book.rightPageSurface,
+      spineCenterGroup: book.spineCenterGroup,
+      fxRoot: world.worldRoot,
+      bookAngleDeg: deg,
+      bookHalfW: BOOK_HALF_W,
+      bookDepth: BOOK_DEPTH,
+      camera,
+      label: `steampunk fold=${deg}°`,
+      checkSolidOverlap: deg === 180,
+    })
+  );
+}
+world.setThemeProgress(0.0);
+stepWorld(180, { trainProgress: 0.14, roofOpen: false });
 
 // 去重并按「可见优先 + 穿透深度降序」排序
 const unique = new Map();

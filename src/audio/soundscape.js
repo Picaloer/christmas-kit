@@ -308,6 +308,50 @@ export function createSoundscapeEngine() {
     playPaperRustle,
     playTrainWhistle,
     playBellBurst,
+    /** 播放蒸汽朋克发条齿轮咬合 + 加压蒸汽嘶声 + 暖铜和弦的风格变换音效 */
+    playClockworkMorph(toSteampunk = true) {
+      if (!ensureContext() || !state.enabled) return;
+      const now = ctx.currentTime;
+      // 1. 连续 8 声清脆黄铜棘轮咔哒声（升调开启 / 降调还原）
+      for (let i = 0; i < 8; i++) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const t = now + i * 0.085;
+        const base = toSteampunk ? 420 + i * 55 : 860 - i * 55;
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(base, t);
+        osc.frequency.exponentialRampToValueAtTime(base * 0.55, t + 0.045);
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(0.11, t + 0.006);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
+        osc.connect(gain);
+        gain.connect(sfxGain);
+        osc.start(t);
+        osc.stop(t + 0.065);
+      }
+      // 2. 带通滤波加压蒸汽释放声
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuffer;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(toSteampunk ? 1100 : 1800, now + 0.15);
+      filter.frequency.exponentialRampToValueAtTime(toSteampunk ? 2400 : 750, now + 1.15);
+      filter.Q.value = 1.6;
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(0.001, now + 0.12);
+      nGain.gain.linearRampToValueAtTime(0.16, now + 0.36);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + 1.35);
+      src.connect(filter);
+      filter.connect(nGain);
+      nGain.connect(sfxGain);
+      src.start(now + 0.12);
+      src.stop(now + 1.4);
+      // 3. 收尾暖铜钟鸣和弦
+      const chord = toSteampunk ? [392.0, 493.88, 587.33, 783.99] : [523.25, 659.25, 783.99];
+      chord.forEach((f, idx) => {
+        window.setTimeout(() => playChime(f, 1.15, (idx - 1.5) * 0.22, 0.13), 520 + idx * 90);
+      });
+    },
     playMusicChord() {
       if (!ensureContext() || !state.enabled) return;
       [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {

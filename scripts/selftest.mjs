@@ -14,6 +14,7 @@ import {
   computePopUpKinematics,
 } from '../src/utils/math.js';
 import { LANDMARKS, EXPLODED_LAYERS, getLandmarkIllustration } from '../src/data/landmarks.js';
+import { SCENE_THEMES, computeSteampunkMorphWaves, getMorphPhaseLabel } from '../src/scene/themeRegistry.js';
 
 // 数学基础与边界测试
 assert.equal(clamp(-5, 0, 10), 0);
@@ -80,6 +81,34 @@ assert.equal(computePopUpKinematics(0).itemsVisible, false, '0° 合拢时所有
 assert.ok(Math.abs(computePopUpKinematics(90).spineCenterRotZ + Math.PI / 4) < 1e-6, '90° 时圣诞树须倾斜 -45°');
 assert.ok(Math.abs(computePopUpKinematics(180).leftHingeRotZ) < 1e-6, '180° 时左页须完全平铺');
 
+// 场景风格主题注册与蒸汽朋克过渡波次断言
+assert.ok(SCENE_THEMES.length >= 2, '至少应注册童话纸艺与蒸汽朋克 2 套主题');
+assert.ok(SCENE_THEMES.some((t) => t.id === 'papercraft') && SCENE_THEMES.some((t) => t.id === 'steampunk'));
+const w0 = computeSteampunkMorphWaves(0);
+const wMid = computeSteampunkMorphWaves(0.54);
+const w1 = computeSteampunkMorphWaves(1);
+assert.equal(w0.core, 0, 'p=0 时蒸汽朋克核心权重必须为 0');
+assert.equal(w0.trainPaper, 1, 'p=0 时纸艺列车必须完全显示');
+assert.equal(w0.trainSteam, 0, 'p=0 时蒸汽列车必须完全隐藏');
+assert.equal(w1.core, 1, 'p=1 时蒸汽朋克核心权重必须为 1');
+assert.equal(w1.orrery, 1, 'p=1 时树顶天体仪必须完全展开');
+assert.equal(w1.aerial, 1, 'p=1 时空中编队必须完全展开');
+assert.equal(w1.trainPaper, 0, 'p=1 时纸艺列车必须完全退场');
+assert.equal(w1.trainSteam, 1, 'p=1 时蒸汽列车必须完全接管');
+assert.ok(wMid.trainPaper + wMid.trainSteam > 0.35, '列车交接期应保持可见衔接无空窗断档');
+assert.equal(getMorphPhaseLabel(0), '童话纸艺');
+assert.equal(getMorphPhaseLabel(1), '蒸汽朋克');
+
+let prevCore = 0;
+let prevAerial = 0;
+for (let i = 0; i <= 20; i++) {
+  const w = computeSteampunkMorphWaves(i / 20);
+  assert.ok(w.core >= prevCore - 1e-9, 'core 波次必须单调非递减');
+  assert.ok(w.aerial >= prevAerial - 1e-9, 'aerial 波次必须单调非递减');
+  prevCore = w.core;
+  prevAerial = w.aerial;
+}
+
 console.log(
-  `[自检脚本] 全部断言通过 landmarks=${LANDMARKS.length} layers=${EXPLODED_LAYERS.length} minSkaterDist=${minPairDist.toFixed(2)} foldAnglesChecked=${testAngles.length}`
+  `[自检脚本] 全部断言通过 landmarks=${LANDMARKS.length} layers=${EXPLODED_LAYERS.length} themes=${SCENE_THEMES.length} minSkaterDist=${minPairDist.toFixed(2)} foldAnglesChecked=${testAngles.length}`
 );

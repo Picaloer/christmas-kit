@@ -1108,6 +1108,7 @@ export function buildWindmillAsset(rightParent, m, foldLinesOut, tagLandmark, ma
   rightParent.add(root);
 
   return {
+    root,
     update(angle) {
       rotor.rotation.z = -angle;
     },
@@ -1342,6 +1343,9 @@ export function buildAccordionTreePlazaAsset(
   let spinAngle = 0;
   return {
     treeWrap,
+    treeSpinGroup,
+    starGroup,
+    topSnowCap,
     leftPlazaGroup,
     rightPlazaGroup,
     update(dt, elapsed, nightFactor, spinBoost, musicActive) {

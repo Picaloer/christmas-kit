@@ -167,13 +167,20 @@ export function createLightingAndTime(scene, softDotMap) {
   const tmpBottom = new THREE.Color();
 
   /**
-   * 按连续时间线小时数（6.0 ~ 24.0）插值并刷新全场景灯光与天空。
+   * 按连续时间线小时数（6.0 ~ 24.0）与风格融合权重（0=纸艺, 1=蒸汽朋克）插值并刷新全场景灯光与天空。
    * @param {number} hour [6, 24]
    * @param {ReturnType<import('./dioramaWorld.js').createDioramaWorld>} world 场景世界引用
+   * @param {number} [styleBlend=0] 蒸汽朋克风格光影权重 [0, 1]
    * @returns {number} 当前夜晚权重 [0, 1]
    */
-  function applyHour(hour, world) {
+  const spSkyTop = new THREE.Color(0x0b1629);
+  const spSkyBottom = new THREE.Color(0x2d2a3d);
+  const spFog = new THREE.Color(0x162136);
+  const spKeyTint = new THREE.Color(0xffcf88);
+
+  function applyHour(hour, world, styleBlend = 0) {
     const h = clamp(hour, 6, 24);
+    const sb = clamp(styleBlend, 0, 1);
     let a = KEYFRAMES[0];
     let b = KEYFRAMES[KEYFRAMES.length - 1];
     let t = 0;
@@ -194,28 +201,32 @@ export function createLightingAndTime(scene, softDotMap) {
 
     tmpTop.copy(a.skyTop).lerp(b.skyTop, t);
     tmpBottom.copy(a.skyBottom).lerp(b.skyBottom, t);
+    // 蒸汽朋克风格下：星空穹顶自然融入深邃星夜靛蓝 + 暖琥珀地平线（仍保留昼夜四档差异）
+    tmpTop.lerp(spSkyTop, sb * 0.72);
+    tmpBottom.lerp(spSkyBottom, sb * 0.62);
     skyUniforms.uTopColor.value.copy(tmpTop);
     skyUniforms.uBottomColor.value.copy(tmpBottom);
 
-    fog.color.copy(a.fog).lerp(b.fog, t);
-    fog.density = lerp(a.fogDensity ?? 0.012, b.fogDensity ?? 0.012, t);
+    fog.color.copy(a.fog).lerp(b.fog, t).lerp(spFog, sb * 0.65);
+    fog.density = lerp(a.fogDensity ?? 0.012, b.fogDensity ?? 0.012, t) * lerp(1.0, 0.85, sb);
     scene.background = fog.color.clone();
 
-    keyLight.color.copy(a.keyColor).lerp(b.keyColor, t);
-    keyLight.intensity = lerp(a.keyIntensity, b.keyIntensity, t);
+    keyLight.color.copy(a.keyColor).lerp(b.keyColor, t).lerp(spKeyTint, sb * 0.45);
+    keyLight.intensity = lerp(a.keyIntensity, b.keyIntensity, t) * lerp(1.0, 1.08, sb);
     keyLight.position.copy(a.keyPos).lerp(b.keyPos, t);
 
     hemiLight.color.copy(a.hemiSky).lerp(b.hemiSky, t);
     hemiLight.groundColor.copy(a.hemiGround).lerp(b.hemiGround, t);
-    hemiLight.intensity = lerp(a.hemiIntensity, b.hemiIntensity, t);
+    hemiLight.intensity = lerp(a.hemiIntensity, b.hemiIntensity, t) * lerp(1.0, 1.12, sb);
 
-    fillLight.intensity = lerp(a.fillIntensity, b.fillIntensity, t);
+    fillLight.intensity = lerp(a.fillIntensity, b.fillIntensity, t) * lerp(1.0, 1.2, sb);
     currentNightFactor = lerp(a.nightFactor, b.nightFactor, t);
-    // 随昼夜动态压低 IBL 环境光，保留暗部绒面深度与雪夜暖光反差
-    scene.environmentIntensity = lerp(0.22, 0.10, currentNightFactor);
+    // 蒸汽朋克模式适度提升环境光反射，让拉丝黄铜与锤纹红铜呈现温润锐利的高光层次
+    scene.environmentIntensity = lerp(0.22, 0.1, currentNightFactor) + sb * lerp(0.22, 0.16, currentNightFactor);
 
-    // 星空仅在黄昏后期至雪夜渐现
-    starMat.opacity = clamp((currentNightFactor - 0.35) / 0.65, 0, 0.95);
+    // 星空在黄昏至雪夜或蒸汽朋克模式下清晰闪烁
+    const nightStars = clamp((currentNightFactor - 0.35) / 0.65, 0, 0.95);
+    starMat.opacity = Math.max(nightStars, sb * 0.88);
 
     // 同步点亮/调暗木屋窗户、路灯与圣诞树暖光点光源
     if (world) {

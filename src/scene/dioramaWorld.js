@@ -40,6 +40,7 @@ import {
   buildSkatersGlb,
 } from './glbDioramaBuilder.js';
 import { buildNanoBananaDetails } from './sceneDetails.js';
+import { createSteampunkLayer } from './steampunkLayer.js';
 
 /** 书页内安全边界，防止任何雪堆/铁轨/树木超出纸页边缘 */
 const SAFE_MAX_X = BOOK_HALF_W - 0.34;
@@ -51,8 +52,9 @@ const SAFE_MAX_Z = BOOK_DEPTH * 0.5 - 0.34;
  * @param {THREE.Object3D[]} foldLinesOut 折痕蓝图边线集合
  * @param {{ leftPageSurface: THREE.Group, rightPageSurface: THREE.Group, spineCenterGroup: THREE.Group }} anchors 书页铰链锚点
  * @param {Record<string, THREE.Group> | null} [glbAssets=null] Blender 导出的高精 GLB 英雄资产包（圣诞树与风车保留当前风格）
+ * @param {Record<string, THREE.Group> | null} [steampunkAssets=null] Blender 导出的蒸汽朋克模块化机械资产包
  */
-export function createDioramaWorld(lib, foldLinesOut, anchors, glbAssets = null) {
+export function createDioramaWorld(lib, foldLinesOut, anchors, glbAssets = null, steampunkAssets = null) {
   const m = lib.materials;
   const rng = createSeededRandom(20261225);
 
@@ -265,10 +267,39 @@ export function createDioramaWorld(lib, foldLinesOut, anchors, glbAssets = null)
   const ringSystem = buildSelectionAndAudioRings(fxRoot, m, markIgnore);
   const snowSystem = buildSnowAndConfetti(fxRoot, rng, lib.softDotMap, markIgnore);
 
+  // ==================== 风格转换层：蒸汽朋克机械奇境 ====================
+  const steampunkLayer = createSteampunkLayer({
+    spAssets: steampunkAssets,
+    leftTerrain,
+    rightTerrain,
+    leftArch,
+    rightArch,
+    leftKinetic,
+    rightKinetic,
+    fxRoot,
+    treeResult,
+    cottagesResult,
+    marketResult,
+    carouselResult,
+    windmillResult,
+    paperTrainResult: trainResult,
+    trackCurve,
+    EXPLODED_LAYERS,
+    emissiveWindows,
+    localLights,
+    markEntity,
+    markIgnore,
+  });
+
   const state = {
     openAngleDeg: 180,
     explodedAmount: 0,
     targetExplodedAmount: 0,
+    themeId: 'papercraft',
+    themeProgress: 0,
+    targetThemeProgress: 0,
+    themeAnimActive: false,
+    themeTransitionDur: 3.6,
     rpm: 28,
     playing: true,
     trainProgress: 0.14,
@@ -290,6 +321,21 @@ export function createDioramaWorld(lib, foldLinesOut, anchors, glbAssets = null)
     snowDensity: 0.65,
     windSpeed: 0.35,
   };
+
+  function setTheme(themeId) {
+    state.themeId = themeId === 'steampunk' ? 'steampunk' : 'papercraft';
+    state.targetThemeProgress = state.themeId === 'steampunk' ? 1 : 0;
+    state.themeAnimActive = true;
+    if (steampunkLayer.triggerMorphBurst) steampunkLayer.triggerMorphBurst();
+  }
+
+  function setThemeProgress(p) {
+    const v = clamp(p, 0, 1);
+    state.themeProgress = v;
+    state.targetThemeProgress = v;
+    state.themeAnimActive = false;
+    state.themeId = v >= 0.5 ? 'steampunk' : 'papercraft';
+  }
 
   function setFoldBlueprintVisible(visible) {
     for (const lines of foldLinesOut) {
@@ -409,10 +455,37 @@ export function createDioramaWorld(lib, foldLinesOut, anchors, glbAssets = null)
     // 6. 冬日市集村民与串灯
     marketResult.update(elapsed, nightFactor, state.marketCheerTime > 0);
 
+    // 0. 风格平滑过渡推进（童话纸艺 ↔ 蒸汽朋克）
+    if (state.themeAnimActive) {
+      const step = dt / Math.max(0.5, state.themeTransitionDur);
+      if (state.themeProgress < state.targetThemeProgress) {
+        state.themeProgress = Math.min(state.targetThemeProgress, state.themeProgress + step);
+      } else {
+        state.themeProgress = Math.max(state.targetThemeProgress, state.themeProgress - step);
+      }
+      if (Math.abs(state.themeProgress - state.targetThemeProgress) < 1e-4) {
+        state.themeProgress = state.targetThemeProgress;
+        state.themeAnimActive = false;
+      }
+    }
+
     // 7. 烟囱/火车蒸汽纸烟、柔和飘雪/剪纸彩屑、热点光环
     smokeSystem.update(dt, isFlatOpen, speedFactor + state.trainBoost);
     snowSystem.update(dt, elapsed, state.snowEnabled && state.openAngleDeg > 90, state.confettiMode, state.snowDensity, state.windSpeed);
     ringSystem.update(elapsed, state.selectedLandmarkId, state.showAudioNodes, trainResult.currentPos, state.explodedAmount);
+
+    // 8. 蒸汽朋克机械风格转换层（联动同轨列车、风车转速、昼夜辉光与翻书折叠）
+    steampunkLayer.update({
+      progress: state.themeProgress,
+      dt,
+      elapsed,
+      nightFactor,
+      speedFactor: speedFactor + state.trainBoost,
+      openAngleDeg: state.openAngleDeg,
+      explodedAmt: state.explodedAmount,
+      trainProgress: state.trainProgress,
+      windmillAngle: state.windmillAngle,
+    });
   }
 
   return {
@@ -422,6 +495,10 @@ export function createDioramaWorld(lib, foldLinesOut, anchors, glbAssets = null)
     treeFairyMats,
     localLights,
     state,
+    steampunkAvailable: steampunkLayer.available,
+    setTheme,
+    setThemeProgress,
+    getThemeProgress: () => state.themeProgress,
     getTrainPosition: () => trainResult.currentPos.clone(),
     getExplodedOffset: (id) => {
       const idx = EXPLODED_LAYERS.findIndex((l) => l.id === id);

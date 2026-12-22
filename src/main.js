@@ -8,7 +8,8 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { createCraftMaterialLibrary } from './textures/craftMaterials.js';
 import { createBookAndDesk, BOOK_HALF_W, BOOK_DEPTH } from './scene/bookAndDesk.js';
 import { createDioramaWorld } from './scene/dioramaWorld.js';
-import { loadHeroGlbAssets } from './scene/glbAssetLoader.js';
+import { loadHeroGlbAssets, loadSteampunkGlbAssets } from './scene/glbAssetLoader.js';
+import { getMorphPhaseLabel } from './scene/themeRegistry.js';
 import { createLightingAndTime } from './scene/lightingAndTime.js';
 import { createPostFX } from './scene/postfx.js';
 import { createSoundscapeEngine } from './audio/soundscape.js';
@@ -76,7 +77,10 @@ async function bootstrap() {
   const matLib = createCraftMaterialLibrary();
   const book = createBookAndDesk(matLib, foldLines);
   const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 4);
-  const glbAssets = await loadHeroGlbAssets('./assets/models/', maxAniso);
+  const [glbAssets, steampunkAssets] = await Promise.all([
+    loadHeroGlbAssets('./assets/models/', maxAniso),
+    loadSteampunkGlbAssets('./assets/models/', maxAniso),
+  ]);
   const world = createDioramaWorld(
     matLib,
     foldLines,
@@ -85,7 +89,8 @@ async function bootstrap() {
       rightPageSurface: book.rightPageSurface,
       spineCenterGroup: book.spineCenterGroup,
     },
-    glbAssets
+    glbAssets,
+    steampunkAssets
   );
   const lighting = createLightingAndTime(scene, matLib.softDotMap);
   const postfx = createPostFX(renderer, scene, camera);
@@ -137,11 +142,12 @@ async function bootstrap() {
   let tourTimer = 0;
   let pointerDownPos = { x: 0, y: 0 };
 
-  let nightFactor = lighting.applyHour(currentHour, world);
+  let nightFactor = lighting.applyHour(currentHour, world, world.state.themeProgress);
   let currentKin = book.updateOpenAngle(bookAngle);
   world.state.openAngleDeg = bookAngle;
   ui.syncTimeUI(currentHour);
   ui.syncBookUI(180);
+  ui.syncThemeUI(0, getMorphPhaseLabel(0));
 
   /** 将相机距离线性换算为 1.0x~10.0x 缩放倍率 */
   function getZoomFactor() {
@@ -273,11 +279,24 @@ async function bootstrap() {
   /** 设置昼夜时间线并更新光照与暖光辉光强度 */
   function setHour(hour) {
     currentHour = clamp(hour, 6, 24);
-    nightFactor = lighting.applyHour(currentHour, world);
+    nightFactor = lighting.applyHour(currentHour, world, world.state.themeProgress);
     postfx.setBloomForNight(nightFactor);
     ui.syncTimeUI(currentHour);
   }
   postfx.setBloomForNight(nightFactor);
+
+  /** 触发场景风格平滑过渡（童话纸艺 ↔ 蒸汽朋克） */
+  function switchTheme(themeId) {
+    if (themeId === 'steampunk' && !world.steampunkAvailable) {
+      ui.showToast('蒸汽朋克模型包未加载（请通过本地 HTTP 服务打开）');
+      return;
+    }
+    if (bookAngle < 150) animateBookTo(180, 1.35);
+    world.setTheme(themeId);
+    audio.playClockworkMorph(themeId === 'steampunk');
+    ui.showToast(themeId === 'steampunk' ? '正在启动发条机械，过渡至蒸汽朋克场景…' : '正在收起黄铜机关，还原童话纸艺圣诞…');
+    logger.info('触发场景风格过渡', { themeId });
+  }
 
   /** 触发地标专属机关与音效 */
   function triggerLandmarkAction(id) {
@@ -307,6 +326,21 @@ async function bootstrap() {
   el.drawerBackdrop.addEventListener('click', () => ui.setDrawer('none', false));
 
   // 顶栏快捷按钮
+  el.btnToggleTheme.addEventListener('click', () => {
+    const next = world.state.targetThemeProgress >= 0.5 ? 'papercraft' : 'steampunk';
+    switchTheme(next);
+  });
+  el.themeButtons.forEach((btn) => {
+    btn.addEventListener('click', () => switchTheme(btn.dataset.themeBtn));
+  });
+  el.sliderThemeMorph.addEventListener('input', (e) => {
+    const p = Number(e.target.value) / 100;
+    if (!world.steampunkAvailable && p > 0) return;
+    world.setThemeProgress(p);
+    nightFactor = lighting.applyHour(currentHour, world, p);
+    postfx.setBloomForNight(Math.max(nightFactor, p * 0.42));
+    ui.syncThemeUI(p, getMorphPhaseLabel(p));
+  });
   el.btnToggleBook.addEventListener('click', () => {
     const next = bookAngle < 90 ? 180 : 0;
     animateBookTo(next, 1.55);
@@ -600,6 +634,9 @@ async function bootstrap() {
     } else if (e.code === 'Space') {
       e.preventDefault();
       el.btnKineticsPlay.click();
+    } else if (e.key === 't' || e.key === 'T') {
+      const next = world.state.targetThemeProgress >= 0.5 ? 'papercraft' : 'steampunk';
+      switchTheme(next);
     } else if (e.key >= '1' && e.key <= '6') {
       const idx = Number(e.key) - 1;
       if (LANDMARKS[idx]) selectLandmark(LANDMARKS[idx].id);
@@ -742,8 +779,8 @@ async function bootstrap() {
     if (pageHidden) return;
     scheduleNextFrame();
 
-    // 节能帧率控制：交互/翻书/运镜/环绕时满帧，常规静置观赏按 ~30 FPS 渲染降低核显占用
-    const needsFullRate = isInteracting || bookAnim.active || Boolean(camAnim) || controls.autoRotate;
+    // 节能帧率控制：交互/翻书/运镜/环绕/风格过渡时满帧，常规静置观赏按 ~30 FPS 渲染降低核显占用
+    const needsFullRate = isInteracting || bookAnim.active || Boolean(camAnim) || controls.autoRotate || world.state.themeAnimActive;
     if (!needsFullRate && nowMs - lastRenderTime < 31) {
       return;
     }
@@ -791,8 +828,15 @@ async function bootstrap() {
       }
     }
 
+    const prevMorph = world.state.themeProgress;
     lighting.update(elapsed);
     world.update(dt, elapsed, nightFactor, currentKin);
+    if (Math.abs(world.state.themeProgress - prevMorph) > 1e-5) {
+      const mp = world.state.themeProgress;
+      nightFactor = lighting.applyHour(currentHour, world, mp);
+      postfx.setBloomForNight(Math.max(nightFactor, mp * 0.42));
+      ui.syncThemeUI(mp, getMorphPhaseLabel(mp));
+    }
     postfx.render();
     updateProjections();
 
