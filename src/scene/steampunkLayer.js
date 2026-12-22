@@ -135,19 +135,19 @@ export function createSteampunkLayer(opts) {
     collarRoot.visible = false;
     markIgnore(collarRoot);
     collectEmissiveEntries(collarRoot, spEmissives, 1.55, 3.4);
-    // 2 层反向啮合中空大齿圈 + 6 枚内嵌咬合行星齿轮
+    // 2 层反向啮合中空大齿圈 + 4 枚内嵌行星齿轮（与 4 盏提灯角向错开 45°）
     for (let i = 0; i < 2; i++) {
       const g = collarRoot.getObjectByName(`SP_Collar_Gear_${i}`);
       if (g) spinningGears.push({ obj: g, axis: 'y', speed: i === 0 ? 0.48 : -0.62 });
     }
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 4; i++) {
       const g = collarRoot.getObjectByName(`SP_Collar_SatGear_${i}`);
       if (g) spinningGears.push({ obj: g, axis: 'y', speed: i % 2 === 0 ? -1.25 : 1.25 });
     }
-    // 为 4 盏树腰爱迪生提灯添加零光源开销的炽热暖金光晕（Three.js Y-up，对应 Blender r=1.04, z=1.08+0.34）
+    // 为 4 盏树腰爱迪生提灯添加零光源开销的炽热暖金光晕（Three.js Y-up，对应 Blender r=1.07, z=1.13+0.23）
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * Math.PI * 2 + Math.PI * 0.25;
-      addWarmHalo(collarRoot, Math.cos(a) * 1.04, 1.44, -Math.sin(a) * 1.04, 0.78, 0xffc663, collarHalos);
+      addWarmHalo(collarRoot, Math.cos(a) * 1.07, 1.36, -Math.sin(a) * 1.07, 0.56, 0xffc663, collarHalos);
     }
     treeSpinGroup.add(collarRoot);
   }

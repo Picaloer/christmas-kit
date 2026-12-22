@@ -427,7 +427,7 @@ export async function loadHeroGlbAssets(baseUrl = './assets/models/', maxAnisotr
   try {
     const loaded = await Promise.all(
       entries.map(async ([key, filename]) => {
-        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=21`);
+        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=22`);
         normalizeGlbMaterials(gltf.scene, maxAnisotropy, { defaultCastShadow: true });
         optimizeGlbSubtree(gltf.scene);
         return [key, gltf.scene];
@@ -455,7 +455,7 @@ export async function loadSteampunkGlbAssets(baseUrl = './assets/models/', maxAn
   try {
     const loaded = await Promise.all(
       entries.map(async ([key, filename]) => {
-        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=21`);
+        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=22`);
         // 细碎装饰套件/空中编队默认关闭投影以大幅减轻 Shadow Map 通路开销；列车与风车保留立体投影
         const castShadow = key === 'train' || key === 'carouselWindmill';
         normalizeGlbMaterials(gltf.scene, maxAnisotropy, { defaultCastShadow: castShadow });

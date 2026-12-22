@@ -261,6 +261,151 @@ for (const deg of foldAngles) {
 world.setThemeProgress(0.0);
 stepWorld(180, { trainProgress: 0.14, roofOpen: false });
 
+// 4.6 蒸汽朋克树腰机械画廊内部子零件穿模扫描（补齐 clippingKit 对 markIgnore 内部节点的盲区）
+// 直接采样 sp_tree_clockwork.glb 中 SP_TreeCollar_Root 各真实导出子节点的顶点圆柱包络（容差 0.005m）。
+const INTERNAL_TOL = 0.005;
+const internalIssues = [];
+const collarRoot = spAssets.treeClockwork?.getObjectByName('SP_TreeCollar_Root');
+if (!collarRoot) {
+  internalIssues.push({ partA: 'SP_TreeCollar_Root', partB: 'MISSING', depth: 1, reason: '未在 sp_tree_clockwork.glb 找到树腰根节点' });
+} else {
+  collarRoot.updateMatrixWorld(true);
+  const invCollar = collarRoot.matrixWorld.clone().invert();
+  const vTmp = new THREE.Vector3();
+  const mTmp = new THREE.Matrix4();
+
+  const collectSubStats = (node) => {
+    let minY = Infinity;
+    let maxY = -Infinity;
+    let minR = Infinity;
+    let maxR = -Infinity;
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minZ = Infinity;
+    let maxZ = -Infinity;
+    const verts = [];
+    node.traverse((child) => {
+      if (!child.isMesh || !child.geometry?.attributes?.position) return;
+      mTmp.multiplyMatrices(invCollar, child.matrixWorld);
+      const pos = child.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        vTmp.fromBufferAttribute(pos, i).applyMatrix4(mTmp);
+        const r = Math.hypot(vTmp.x, vTmp.z);
+        if (vTmp.y < minY) minY = vTmp.y;
+        if (vTmp.y > maxY) maxY = vTmp.y;
+        if (r < minR) minR = r;
+        if (r > maxR) maxR = r;
+        if (vTmp.x < minX) minX = vTmp.x;
+        if (vTmp.x > maxX) maxX = vTmp.x;
+        if (vTmp.z < minZ) minZ = vTmp.z;
+        if (vTmp.z > maxZ) maxZ = vTmp.z;
+        verts.push([r, vTmp.y]);
+      }
+    });
+    if (verts.length === 0) return null;
+    const cx = (minX + maxX) * 0.5;
+    const cz = (minZ + maxZ) * 0.5;
+    const horizR = Math.max(maxX - minX, maxZ - minZ) * 0.5;
+    return { name: node.name, minY, maxY, minR, maxR, cx, cz, horizR, verts };
+  };
+
+  const getParts = (prefix, maxN) => {
+    const arr = [];
+    for (let i = 0; i < maxN; i++) {
+      const n = collarRoot.getObjectByName(`${prefix}${i}`);
+      if (!n) continue;
+      const st = collectSubStats(n);
+      if (st) arr.push(st);
+    }
+    return arr;
+  };
+
+  const gears = getParts('SP_Collar_Gear_', 4);
+  const satGears = getParts('SP_Collar_SatGear_', 8);
+  const underGears = getParts('SP_Collar_UnderGear_', 8);
+  const coreGears = getParts('SP_Collar_CoreGear_', 6);
+  const lanterns = getParts('SP_Collar_Lantern_', 8);
+  const deckNode = collarRoot.getObjectByName('SP_Collar_GalleryDeck');
+  const galleryDeck = deckNode ? collectSubStats(deckNode) : null;
+
+  const checkAnnulusOverlap = (a, b, tag) => {
+    const yOv = Math.min(a.maxY, b.maxY) - Math.max(a.minY, b.minY);
+    const rOv = Math.min(a.maxR, b.maxR) - Math.max(a.minR, b.minR);
+    if (yOv > INTERNAL_TOL && rOv > INTERNAL_TOL) {
+      internalIssues.push({ partA: a.name, partB: b.name, depth: Math.min(yOv, rOv), reason: `${tag} yOv=${yOv.toFixed(3)} rOv=${rOv.toFixed(3)}` });
+    }
+  };
+  const checkLocalPairOverlap = (a, b, tag) => {
+    const yOv = Math.min(a.maxY, b.maxY) - Math.max(a.minY, b.minY);
+    const dist = Math.hypot(a.cx - b.cx, a.cz - b.cz);
+    const dOv = a.horizR + b.horizR - dist;
+    if (yOv > INTERNAL_TOL && dOv > INTERNAL_TOL) {
+      internalIssues.push({ partA: a.name, partB: b.name, depth: Math.min(yOv, dOv), reason: `${tag} yOv=${yOv.toFixed(3)} dOv=${dOv.toFixed(3)}` });
+    }
+  };
+
+  // 提灯 vs 双主齿圈 / 行星齿轮 / 下挂齿轮 / 中心堆叠齿轮
+  for (const lan of lanterns) {
+    for (const g of [...gears, ...coreGears]) checkAnnulusOverlap(lan, g, 'lantern-ring');
+    for (const g of [...satGears, ...underGears]) checkLocalPairOverlap(lan, g, 'lantern-gear');
+    // 提灯 vs 下层纸树 Tier 0 锥面（r=1.48, h=0.96, y=1.02 => 顶 1.50，外折尖底 0.485）
+    let maxT0 = 0;
+    let maxT2 = 0;
+    for (const [r, y] of lan.verts) {
+      if (y >= 0.485 && y <= 1.50) {
+        const coneR = 1.48 * ((1.50 - y) / 0.96);
+        const pen = coneR - r;
+        if (pen > maxT0) maxT0 = pen;
+      }
+      // 提灯 vs 上层纸树 Tier 2 折边裙边（最低外折尖 y=1.525, 外半径 1.152）
+      if (y > 1.525 && r < 1.152) {
+        const pen = y - 1.525;
+        if (pen > maxT2) maxT2 = pen;
+      }
+    }
+    if (maxT0 > INTERNAL_TOL) {
+      internalIssues.push({ partA: lan.name, partB: 'Tree_Tier_0', depth: maxT0, reason: `lantern-tier0 pen=${maxT0.toFixed(3)}` });
+    }
+    if (maxT2 > INTERNAL_TOL) {
+      internalIssues.push({ partA: lan.name, partB: 'Tree_Tier_2_SnowEdge', depth: maxT2, reason: `lantern-tier2 pen=${maxT2.toFixed(3)}` });
+    }
+  }
+
+  // 主齿圈互相 / 与行星齿轮 / 与下挂齿轮 / 与画廊平台
+  if (gears.length >= 2) {
+    for (let i = 0; i < gears.length; i++) {
+      for (let j = i + 1; j < gears.length; j++) checkAnnulusOverlap(gears[i], gears[j], 'ring-ring');
+    }
+  }
+  for (const g of gears) {
+    for (const sg of satGears) checkAnnulusOverlap(g, sg, 'ring-sat');
+    for (const ug of underGears) checkAnnulusOverlap(g, ug, 'ring-under');
+    if (galleryDeck) checkAnnulusOverlap(g, galleryDeck, 'ring-deck');
+  }
+  for (const sg of satGears) {
+    for (const cg of coreGears) checkAnnulusOverlap(sg, cg, 'sat-core');
+    if (galleryDeck) checkAnnulusOverlap(sg, galleryDeck, 'sat-deck');
+  }
+  for (const ug of underGears) {
+    let maxT0 = 0;
+    for (const [r, y] of ug.verts) {
+      if (y >= 0.485 && y <= 1.50) {
+        const coneR = 1.48 * ((1.50 - y) / 0.96);
+        const pen = coneR - r;
+        if (pen > maxT0) maxT0 = pen;
+      }
+    }
+    if (maxT0 > INTERNAL_TOL) {
+      internalIssues.push({ partA: ug.name, partB: 'Tree_Tier_0', depth: maxT0, reason: `undergear-tier0 pen=${maxT0.toFixed(3)}` });
+    }
+  }
+  if (internalIssues.length === 0) {
+    console.log(
+      `[树腰内部穿模检测] PASS gears=${gears.length} satGears=${satGears.length} underGears=${underGears.length} coreGears=${coreGears.length} lanterns=${lanterns.length} tol=${INTERNAL_TOL}`
+    );
+  }
+}
+
 // 去重并按「可见优先 + 穿透深度降序」排序
 const unique = new Map();
 for (const f of allFindings) {
@@ -275,18 +420,26 @@ const report = Array.from(unique.values()).sort((a, b) => {
 
 const visibleReport = report.filter((r) => r.visibleInCamera);
 
-if (visibleReport.length === 0) {
+if (visibleReport.length === 0 && internalIssues.length === 0) {
   console.log(
     `[穿模回归Kit] PASS 零可见穿模 angles=${foldAngles.length} trainSamples=36 totalRawIssues=${report.length}`
   );
   process.exit(0);
 }
 
-console.error(`[穿模回归Kit] FAIL 检出 ${visibleReport.length} 处画面可见穿模：`);
-for (const r of visibleReport) {
-  const p = r.worldPos.map((n) => n.toFixed(2)).join(',');
-  console.error(
-    `  - [${r.kind}] ${r.label} | ${r.subject} <-> ${r.target} | depth=${r.depth.toFixed(3)} | pos=(${p})`
-  );
+if (internalIssues.length > 0) {
+  console.error(`[树腰内部穿模检测] FAIL 检出 ${internalIssues.length} 处内部子零件穿模：`);
+  for (const iss of internalIssues) {
+    console.error(`  - [sp-internal] ${iss.partA} <-> ${iss.partB} | depth=${iss.depth.toFixed(3)} | ${iss.reason}`);
+  }
+}
+if (visibleReport.length > 0) {
+  console.error(`[穿模回归Kit] FAIL 检出 ${visibleReport.length} 处画面可见穿模：`);
+  for (const r of visibleReport) {
+    const p = r.worldPos.map((n) => n.toFixed(2)).join(',');
+    console.error(
+      `  - [${r.kind}] ${r.label} | ${r.subject} <-> ${r.target} | depth=${r.depth.toFixed(3)} | pos=(${p})`
+    );
+  }
 }
 process.exit(1);

@@ -55,16 +55,47 @@ def _build_split_plaza(mats: dict, col):
         _create_half_ring(f"{pname}_InnerTrim", 1.66, 1.72, 0.138, side, mats["brass_bright"], col, grp, segs=20)
 
 
+def _create_full_ring(name: str, r_in: float, r_out: float, z_bot: float, z_top: float, mat, col, parent, segs: int = 28):
+    """创建闭合水平中空圆环（用于静止青铜灯笼画廊平台，确保零接缝且与旋转齿圈严格分离）。"""
+    bm = bmesh.new()
+    hz = (z_top - z_bot) * 0.5
+    zc = (z_top + z_bot) * 0.5
+    vi_t, vi_b, vo_t, vo_b = [], [], [], []
+    for i in range(segs):
+        a = (i / segs) * math.pi * 2.0
+        ca, sa = math.cos(a), math.sin(a)
+        vi_t.append(bm.verts.new((ca * r_in, sa * r_in, hz)))
+        vi_b.append(bm.verts.new((ca * r_in, sa * r_in, -hz)))
+        vo_t.append(bm.verts.new((ca * r_out, sa * r_out, hz)))
+        vo_b.append(bm.verts.new((ca * r_out, sa * r_out, -hz)))
+    for i in range(segs):
+        ni = (i + 1) % segs
+        bm.faces.new((vo_t[i], vo_t[ni], vi_t[ni], vi_t[i]))
+        bm.faces.new((vi_b[i], vi_b[ni], vo_b[ni], vo_b[i]))
+        bm.faces.new((vo_b[i], vo_b[ni], vo_t[ni], vo_t[i]))
+        bm.faces.new((vi_t[i], vi_t[ni], vi_b[ni], vi_b[i]))
+    _box_project_uv(bm, 1.2)
+    return _finish_mesh(name, bm, (0, 0, zc), (0, 0, 0), mat, col, parent, smooth=False)
+
+
 def _build_tree_collar(mats: dict, col):
-    """嵌入圣诞树腰部（z ∈ [0.88, 1.76]）的精密多层瑞士钟表级齿轮灯笼画廊。"""
+    """嵌入圣诞树腰部（z ∈ [0.85, 1.54]）的严格无穿模多层齿轮灯笼画廊。
+    分层包络（严格留出 ≥0.020m 安全间隙，旋转齿圈均位于提灯下方）：
+      - UnderGear: z ∈ [0.850, 0.890], r ∈ [1.038, 1.362]（避开 Tier 0 锥面 r<=1.002）
+      - Gear_0:    z ∈ [0.928, 0.992], r ∈ [0.940, 1.382]（距 UnderGear +0.038）
+      - Gear_1:    z ∈ [1.042, 1.098], r ∈ [0.900, 1.285]（距 Gear_0 +0.050）
+      - Gallery:   z ∈ [1.105, 1.130], r ∈ [0.960, 1.180]（静止画廊平台，距 Gear_1 +0.007）
+      - SatGear×4: z ∈ [1.128, 1.172], r ∈ [0.561, 0.879]（内嵌行星齿轮，距 CoreGear +0.035 / 距提灯 +0.067）
+      - Lantern×4: z ∈ [1.130, 1.504], r ∈ [0.946, 1.194]（立于画廊台面，低于 Tier 2 裙边最低点 1.525）
+    """
     root = make_empty("SP_TreeCollar_Root", (0, 0, 0), col)
 
-    # 中央深青铜轴芯 + 3 层错落堆叠同轴齿轮（取代旧版光面棕圆柱，透过灯笼隙缝展现机械内核）
-    add_cyl("SP_Collar_Core", 0.38, 0.40, 0.78, 14, (0, 0, 1.27), (0, 0, 0), mats["bronze"], col, root)
+    # 中央深青铜轴芯 + 3 层错落堆叠同轴齿轮（顶部 1.54，低于 Tier 2 底面）
+    add_cyl("SP_Collar_Core", 0.36, 0.36, 0.64, 14, (0, 0, 1.22), (0, 0, 0), mats["bronze"], col, root)
     stack_specs = [
-        ("SP_Collar_CoreGear_0", 0.58, 18, 0.052, 0.38, 1.08, "bronze", "brass"),
-        ("SP_Collar_CoreGear_1", 0.52, 16, 0.050, 0.38, 1.24, "brass", "copper"),
-        ("SP_Collar_CoreGear_2", 0.46, 14, 0.048, 0.38, 1.40, "copper", "brass_bright"),
+        ("SP_Collar_CoreGear_0", 0.50, 18, 0.048, 0.36, 1.15, "bronze", "brass"),
+        ("SP_Collar_CoreGear_1", 0.47, 16, 0.046, 0.36, 1.29, "brass", "copper"),
+        ("SP_Collar_CoreGear_2", 0.43, 14, 0.044, 0.36, 1.43, "copper", "brass_bright"),
     ]
     for sname, pr, teeth, thk, br, sz, mk, hk in stack_specs:
         add_spur_gear(
@@ -73,64 +104,52 @@ def _build_tree_collar(mats: dict, col):
             col, root, with_rivets=False, hollow_ring=True,
         )
 
-    # 双层镂空主齿圈（下宽上收，层次分明）
+    # 双层镂空旋转主齿圈（全部位于提灯下方，彻底消除穿模）
     add_spur_gear(
-        "SP_Collar_Gear_0", 1.32, 30, 0.072, 0.92, 0, 0.17,
-        (0, 0, 1.04), (0, 0, 0), mats["brass"], mats["bronze"],
+        "SP_Collar_Gear_0", 1.34, 30, 0.064, 0.94, 0, 0.17,
+        (0, 0, 0.96), (0, 0, 0), mats["brass"], mats["bronze"],
         col, root, with_rivets=False, hollow_ring=True,
     )
     add_spur_gear(
-        "SP_Collar_Gear_1", 1.22, 26, 0.064, 0.86, 0, 0.15,
-        (0, 0, 1.28), (0, 0, 0), mats["copper"], mats["brass_bright"],
+        "SP_Collar_Gear_1", 1.24, 26, 0.056, 0.90, 0, 0.15,
+        (0, 0, 1.07), (0, 0, 0), mats["copper"], mats["brass_bright"],
         col, root, with_rivets=False, hollow_ring=True,
     )
-    # 6 根连接上下两层齿圈的纤细铜支柱，增强真实机械结构感
-    for i in range(6):
-        a = (i / 6.0) * math.pi * 2.0 + math.pi / 6.0
-        add_cyl(
-            f"SP_Collar_Strut_{i}", 0.022, 0.022, 0.24, 6,
-            (math.cos(a) * 1.02, math.sin(a) * 1.02, 1.16), (0, 0, 0),
-            mats["brass_bright"], col, root,
-        )
 
-    # 6 枚水平内嵌行星齿轮（咬合于中心齿轮柱与外齿圈之间）
-    for i in range(6):
-        a = (i / 6.0) * math.pi * 2.0
+    # 静止青铜画廊环台（承载 4 盏爱迪生玻璃罩提灯）
+    _create_full_ring("SP_Collar_GalleryDeck", 0.96, 1.18, 1.105, 1.130, mats["bronze"], col, root, segs=32)
+
+    # 4 枚水平内嵌行星齿轮（径向位于 CoreGear 与画廊内沿之间，角向与 4 盏提灯错开 45°）
+    for i in range(4):
+        a = (i / 4.0) * math.pi * 2.0
         add_spur_gear(
             f"SP_Collar_SatGear_{i}",
-            0.22, 12, 0.048, 0.04, 4, 0.042,
-            (math.cos(a) * 0.80, math.sin(a) * 0.80, 1.12),
+            0.145, 10, 0.044, 0.03, 4, 0.032,
+            (math.cos(a) * 0.72, math.sin(a) * 0.72, 1.15),
             (0, 0, a),
             mats["brass_bright"] if i % 2 == 0 else mats["copper"],
             mats["bronze"],
             col, root, with_rivets=False,
         )
 
-    # 4 枚下挂装饰小齿轮（呼应 01_steampunk_tree.jpg 底部露出的小齿群，随主架稳固）
+    # 4 枚下挂装饰小齿轮（位于 Gear_0 下方且完全在 Tier 0 锥面外侧）
     for i in range(4):
         a = (i / 4.0) * math.pi * 2.0 + math.pi * 0.25
         add_spur_gear(
             f"SP_Collar_UnderGear_{i}",
-            0.20, 12, 0.044, 0.036, 4, 0.038,
-            (math.cos(a) * 0.96, math.sin(a) * 0.96, 0.90),
+            0.15, 12, 0.040, 0.03, 4, 0.030,
+            (math.cos(a) * 1.20, math.sin(a) * 1.20, 0.87),
             (0, 0, a),
             mats["bronze"] if i % 2 == 0 else mats["copper"],
             mats["brass"],
             col, root, with_rivets=False,
         )
 
-    # 4 盏高耸高亮爱迪生玻璃罩提灯（立于独立黄铜小齿轮灯座上）
+    # 4 盏爱迪生玻璃罩提灯（稳稳立于静止画廊环台 z=1.130 上，顶部 1.504 低于 Tier 2 裙边）
     for i in range(4):
         a = (i / 4.0) * math.pi * 2.0 + math.pi * 0.25
-        lx, ly = math.cos(a) * 1.04, math.sin(a) * 1.04
-        add_spur_gear(
-            f"SP_Collar_LanSeat_{i}",
-            0.18, 10, 0.040, 0.04, 0, 0.06,
-            (lx, ly, 1.08), (0, 0, 0),
-            mats["brass_bright"], mats["bronze"],
-            col, root, with_rivets=False, hollow_ring=True,
-        )
-        add_vacuum_lantern(f"SP_Collar_Lantern_{i}", 0.68, 0.125, mats, col, root, loc=(lx, ly, 1.08))
+        lx, ly = math.cos(a) * 1.07, math.sin(a) * 1.07
+        add_vacuum_lantern(f"SP_Collar_Lantern_{i}", 0.40, 0.10, mats, col, root, loc=(lx, ly, 1.130))
 
     return root
 
