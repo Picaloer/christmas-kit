@@ -998,7 +998,7 @@ export function buildCarouselAsset(leftParent, m, foldLinesOut, tagLandmark, mar
 /** Layer 3D: 八角木搭接板收分风车（角木筋 + 拱门 + 牛腿阳台 + 真木格栅透空四叶帆） */
 export function buildWindmillAsset(rightParent, m, foldLinesOut, tagLandmark, markEntity, markIgnore) {
   const root = new THREE.Group();
-  root.position.set(6.55, 0.16, -3.95);
+  root.position.set(6.55, 0.105, -3.95);
   root.rotation.y = -0.65;
   root.scale.setScalar(0.76);
   markEntity(root, 'windmill', 'windmill', ['terrain'], 0.08);

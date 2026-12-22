@@ -1,13 +1,15 @@
 /**
- * 模块职责：对照 Nano Banana 细化参考图补足微缩场景叙事细节（零新增贴图、低 draw call、复用现有材质）。
- * 包含：暖色石板步道、红围巾小雪人、木质雪橇、积雪冬青灌木、铁路道口警示牌、
- * 复古 A 字黑板菜单牌、补位长椅、游园彩旗串与自然雪地岩石。
+ * 模块职责：严格对照 details_ref_v3.jpg（Nano Banana 2×2 资产拆分图）打造全套微缩叙事细节。
+ * 零新增贴图、复用现有材质、严格按左右书页分离挂载确保翻书 0°~180° 零穿模。
+ * 包含：暖色石板步道、羊毛毡红围巾小雪人、弧形铁刀礼盒雪橇、积雪冬青灌木、
+ * 双红灯红白斜条铁路道口牌、复古 A 字黑板菜单、礼盒/热可可木板箱、劈柴架配小木桶、
+ * 积雪自然岩石簇、补位观景长椅与旋转木马彩旗串。
  */
 import * as THREE from 'three';
 import { rbox } from './roundedGeo.js';
 import { createMiniBench, createAccordionConeGeo, addContactAO } from './architecturalAssets.js';
 
-/** 构造贴地无闪烁石板材质（复用 plazaTile 纹理并开启 polygonOffset） */
+/** 贴地无闪烁石板材质（开启 polygonOffset 杜绝 Z-fighting） */
 function makePathMat(m) {
   const mat = m.kraft.clone();
   mat.color = new THREE.Color(0xd7c7b0);
@@ -18,16 +20,16 @@ function makePathMat(m) {
   return mat;
 }
 
-/** 沿路径点铺设错落暖色石板小径（分别挂载左右书页保证翻书零穿模） */
+/** 沿样条铺设错落暖米色不规则石板小径 */
 function addStonePath(parent, pts, width, count, pathMat, markIgnore) {
   const curve = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0.014, z)));
   for (let i = 0; i < count; i++) {
     const t = count === 1 ? 0.5 : i / (count - 1);
     const p = curve.getPointAt(t);
     const tan = curve.getTangentAt(t);
-    const lateral = (i % 2 === 0 ? 1 : -1) * 0.05;
+    const lateral = (i % 2 === 0 ? 1 : -1) * 0.045;
     const stone = new THREE.Mesh(
-      rbox(width * (0.76 + (i % 3) * 0.09), 0.024, 0.24 + (i % 2) * 0.06, 0.01, 1),
+      rbox(width * (0.76 + (i % 3) * 0.08), 0.024, 0.22 + (i % 2) * 0.05, 0.01, 1),
       pathMat
     );
     stone.position.set(p.x + lateral * tan.z, 0.014, p.z - lateral * tan.x);
@@ -38,101 +40,128 @@ function addStonePath(parent, pts, width, count, pathMat, markIgnore) {
   }
 }
 
-/** 可爱红围巾煤球小雪人（胡萝卜鼻 + 黑纽扣 + 树枝手 + 绒球针织帽） */
+/** 左上格：可爱红围巾红针织帽羊毛毡小雪人（微笑煤点嘴 + 胡萝卜鼻 + 分叉树枝手） */
 function createSnowman(m, hatMat) {
   const g = new THREE.Group();
   const base = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), m.paperSnow);
   base.position.y = 0.14;
-  base.scale.set(1.04, 0.9, 1.04);
+  base.scale.set(1.06, 0.88, 1.06);
   base.castShadow = true;
   base.receiveShadow = true;
 
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.125, 12, 10), m.paperSnow);
-  head.position.y = 0.36;
+  head.position.y = 0.35;
   head.castShadow = true;
 
-  // 围巾 + 垂尾
-  const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.026, 7, 14), m.crimson);
+  // 红色针织围巾 + 流苏垂尾
+  const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.028, 7, 14), m.crimson);
   scarf.rotation.x = Math.PI * 0.5;
-  scarf.position.y = 0.275;
-  const tail = new THREE.Mesh(rbox(0.044, 0.14, 0.022, 0.008, 1), m.crimson);
-  tail.position.set(0.075, 0.21, 0.08);
-  tail.rotation.set(-0.22, 0, -0.25);
+  scarf.position.y = 0.268;
+  const tail = new THREE.Mesh(rbox(0.046, 0.145, 0.024, 0.008, 1), m.crimson);
+  tail.position.set(0.068, 0.195, 0.088);
+  tail.rotation.set(-0.26, 0.18, -0.22);
 
-  // 针织帽 + 白绒球
-  const hat = new THREE.Mesh(new THREE.ConeGeometry(0.115, 0.17, 10), hatMat);
-  hat.position.set(0, 0.5, -0.01);
-  hat.rotation.x = -0.14;
-  const brim = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.022, 6, 12), m.paperSnow);
+  // 针织帽 + 白绒滚边 + 绒球
+  const hat = new THREE.Mesh(new THREE.SphereGeometry(0.116, 12, 8), hatMat);
+  hat.scale.set(1.02, 0.86, 1.02);
+  hat.position.set(0, 0.43, -0.01);
+  hat.rotation.x = -0.18;
+  const brim = new THREE.Mesh(new THREE.TorusGeometry(0.108, 0.024, 7, 14), m.paperSnow);
   brim.rotation.x = Math.PI * 0.5;
-  brim.position.y = 0.445;
+  brim.position.set(0, 0.41, -0.008);
+  brim.rotation.x = Math.PI * 0.5 - 0.16;
   const pom = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 6), m.paperSnow);
-  pom.position.set(0, 0.59, -0.025);
+  pom.position.set(0, 0.525, -0.032);
 
-  // 煤球眼、纽扣与胡萝卜鼻
+  // 胡萝卜鼻 + 煤球眼 + 5 颗微笑点嘴 + 2 颗胸前大纽扣
   const nose = new THREE.Mesh(
     new THREE.ConeGeometry(0.022, 0.11, 7),
     new THREE.MeshStandardMaterial({ color: 0xd97336, roughness: 0.85 })
   );
   nose.rotation.x = Math.PI * 0.5;
-  nose.position.set(0, 0.36, 0.14);
+  nose.position.set(0, 0.345, 0.142);
   for (const ex of [-0.044, 0.044]) {
     const eye = new THREE.Mesh(new THREE.SphereGeometry(0.016, 6, 5), m.coal);
-    eye.position.set(ex, 0.39, 0.112);
+    eye.position.set(ex, 0.378, 0.114);
     g.add(eye);
   }
-  for (const by of [0.19, 0.13]) {
-    const btn = new THREE.Mesh(new THREE.SphereGeometry(0.017, 6, 5), m.coal);
-    btn.position.set(0, by, 0.175);
+  for (let i = -2; i <= 2; i++) {
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 5, 4), m.coal);
+    dot.position.set(i * 0.024, 0.305 + Math.abs(i) * 0.006, 0.12 - Math.abs(i) * 0.008);
+    g.add(dot);
+  }
+  for (const by of [0.185, 0.12]) {
+    const btn = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 5), m.coal);
+    btn.position.set(0, by, 0.178);
     g.add(btn);
   }
-  // 树枝手臂
+  // 分叉树枝小手臂
   for (const sx of [-1, 1]) {
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.015, 0.22, 5), m.barkDark);
-    arm.position.set(sx * 0.2, 0.22, 0);
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.015, 0.22, 5), m.barkDark);
+    arm.position.set(sx * 0.195, 0.225, 0.01);
     arm.rotation.z = sx * -0.95;
-    g.add(arm);
+    const twig = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.009, 0.075, 4), m.barkDark);
+    twig.position.set(sx * 0.26, 0.275, 0.01);
+    twig.rotation.z = sx * -0.35;
+    g.add(arm, twig);
   }
 
   g.add(base, head, scarf, tail, hat, brim, pom, nose);
   return g;
 }
 
-/** 复古木质雪橇（双金属滑刀 + 木板座椅 + 丝带礼盒） */
+/** 左上格：复古弧形铁刀木质雪橇（3 盒金丝带红绿礼盒 + 小翠绿松枝） */
 function createWoodSleigh(m) {
   const g = new THREE.Group();
-  for (const sx of [-0.14, 0.14]) {
+  for (const sx of [-0.145, 0.145]) {
     const runner = new THREE.Mesh(rbox(0.024, 0.024, 0.56, 0.008, 1), m.metalDark);
     runner.position.set(sx, 0.025, 0);
-    const curl = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.012, 6, 10, Math.PI * 0.9), m.metalDark);
+    const curl = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.012, 6, 12, Math.PI * 1.05), m.metalDark);
     curl.rotation.y = Math.PI * 0.5;
-    curl.position.set(sx, 0.072, 0.26);
-    for (const sz of [-0.16, 0.12]) {
-      const strut = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.085, 0.02), m.barkDark);
-      strut.position.set(sx, 0.068, sz);
+    curl.position.set(sx, 0.078, 0.26);
+    for (const sz of [-0.17, 0.11]) {
+      const strut = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.09, 0.022), m.barkDark);
+      strut.position.set(sx, 0.07, sz);
       g.add(strut);
     }
     g.add(runner, curl);
   }
+  const frontBar = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.3, 6), m.barkDark);
+  frontBar.rotation.z = Math.PI * 0.5;
+  frontBar.position.set(0, 0.115, 0.28);
+  g.add(frontBar);
+
   for (let i = -1; i <= 1; i++) {
-    const slat = new THREE.Mesh(rbox(0.088, 0.024, 0.44, 0.008, 1), m.woodClapboard);
-    slat.position.set(i * 0.102, 0.115, -0.02);
+    const slat = new THREE.Mesh(rbox(0.092, 0.024, 0.46, 0.008, 1), m.woodClapboard);
+    slat.position.set(i * 0.104, 0.12, -0.02);
     slat.castShadow = true;
     g.add(slat);
   }
-  // 迷你礼盒
-  const gift = new THREE.Mesh(rbox(0.16, 0.13, 0.16, 0.014, 1), m.crimson);
-  gift.position.set(0, 0.19, -0.06);
-  gift.rotation.y = 0.28;
-  gift.castShadow = true;
-  const rib = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.14, 0.032), m.goldFoil);
-  rib.position.copy(gift.position);
-  rib.rotation.y = 0.28;
-  g.add(gift, rib);
+  // 3 盒错落堆叠的金丝带红绿礼盒
+  const gifts = [
+    { x: -0.04, y: 0.185, z: -0.08, s: [0.15, 0.12, 0.15], r: 0.16, mat: m.crimson },
+    { x: 0.08, y: 0.175, z: 0.06, s: [0.12, 0.1, 0.12], r: -0.28, mat: m.feltGreen },
+    { x: -0.02, y: 0.285, z: -0.06, s: [0.1, 0.095, 0.1], r: 0.45, mat: m.crimson },
+  ];
+  for (const gf of gifts) {
+    const box = new THREE.Mesh(rbox(gf.s[0], gf.s[1], gf.s[2], 0.012, 1), gf.mat);
+    box.position.set(gf.x, gf.y, gf.z);
+    box.rotation.y = gf.r;
+    box.castShadow = true;
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(gf.s[0] + 0.012, gf.s[1] + 0.008, 0.022), m.goldFoil);
+    rib.position.copy(box.position);
+    rib.rotation.y = gf.r;
+    g.add(box, rib);
+  }
+  // 小束翠绿松枝
+  const sprig = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.16, 6), m.feltGreenLight);
+  sprig.rotation.set(0.9, 0.4, 0.25);
+  sprig.position.set(0.09, 0.16, -0.14);
+  g.add(sprig);
   return g;
 }
 
-/** 积雪冬青灌木丛（红浆果点缀） */
+/** 右上格：带尖角冬青叶片、蓬松雪帽与亮红浆果的积雪冬青灌木 */
 function createSnowyShrub(m, scale = 1.0) {
   const g = new THREE.Group();
   const offsets = [
@@ -142,23 +171,31 @@ function createSnowyShrub(m, scale = 1.0) {
   ];
   offsets.forEach(([ox, oy, oz, r], i) => {
     const bush = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), i === 0 ? m.feltGreen : m.feltGreenLight);
-    bush.scale.set(1.15, 0.78, 1.05);
+    bush.scale.set(1.14, 0.78, 1.06);
     bush.position.set(ox, oy, oz);
     bush.castShadow = true;
     bush.receiveShadow = true;
     g.add(bush);
-    // 顶部积雪帽
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(r * 0.72, 8, 6), m.paperSnow);
-    cap.scale.set(1.1, 0.34, 0.95);
-    cap.position.set(ox, oy + r * 0.56, oz);
+    // 外圈尖角冬青叶瓣
+    for (let li = 0; li < 4; li++) {
+      const a = (li / 4) * Math.PI * 2 + i * 0.5;
+      const leaf = new THREE.Mesh(new THREE.ConeGeometry(r * 0.42, r * 0.9, 4), m.feltGreen);
+      leaf.position.set(ox + Math.cos(a) * r * 0.78, oy - 0.01, oz + Math.sin(a) * r * 0.78);
+      leaf.rotation.set(Math.sin(a) * 1.15, 0, -Math.cos(a) * 1.15);
+      g.add(leaf);
+    }
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(r * 0.74, 8, 6), m.paperSnow);
+    cap.scale.set(1.1, 0.36, 0.96);
+    cap.position.set(ox, oy + r * 0.55, oz);
     g.add(cap);
   });
   for (const [bx, by, bz] of [
     [-0.08, 0.17, 0.15],
+    [-0.04, 0.19, 0.16],
     [0.09, 0.14, 0.14],
     [0.02, 0.22, -0.11],
   ]) {
-    const berry = new THREE.Mesh(new THREE.SphereGeometry(0.024, 6, 5), m.crimson);
+    const berry = new THREE.Mesh(new THREE.SphereGeometry(0.026, 6, 5), m.crimson);
     berry.position.set(bx, by, bz);
     g.add(berry);
   }
@@ -166,87 +203,190 @@ function createSnowyShrub(m, scale = 1.0) {
   return g;
 }
 
-/** 红白交叉铁路道口警示牌 */
+/** 右上格：红白斜条 X 交叉 + 双暖红圆灯铁路道口警示牌 */
 function createRailCrossingSign(m, emissiveWindows) {
   const g = new THREE.Group();
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.07, 8), m.stoneBase);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.085, 0.07, 8), m.stoneBase);
   base.position.y = 0.035;
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.72, 6), m.metalDark);
-  pole.position.y = 0.4;
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.78, 6), m.metalDark);
+  pole.position.y = 0.42;
   pole.castShadow = true;
-  const x1 = new THREE.Mesh(rbox(0.32, 0.055, 0.026, 0.008, 1), m.paperSnow);
-  x1.position.set(0, 0.66, 0.02);
-  x1.rotation.z = 0.72;
-  const x2 = x1.clone();
-  x2.rotation.z = -0.72;
-  const tip1 = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.058, 0.028), m.crimson);
-  tip1.position.set(0.09, 0.73, 0.02);
-  tip1.rotation.z = 0.72;
-  const tip2 = tip1.clone();
-  tip2.position.set(-0.09, 0.73, 0.02);
-  tip2.rotation.z = -0.72;
+
+  // X 交叉红白分段牌
+  for (const rotZ of [0.74, -0.74]) {
+    const bar = new THREE.Mesh(rbox(0.36, 0.056, 0.026, 0.008, 1), m.paperSnow);
+    bar.position.set(0, 0.72, 0.02);
+    bar.rotation.z = rotZ;
+    g.add(bar);
+    for (const off of [-0.12, 0.12]) {
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.059, 0.028), m.crimson);
+      stripe.position.set(Math.cos(rotZ) * off, 0.72 + Math.sin(rotZ) * off, 0.02);
+      stripe.rotation.z = rotZ;
+      g.add(stripe);
+    }
+  }
+  // 左右双横臂圆形红信号灯
+  const crossArm = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.026, 0.026), m.metalDark);
+  crossArm.position.set(0, 0.5, 0.02);
+  g.add(crossArm);
 
   const lampMat = m.lanternBulb.clone();
-  lampMat.color = new THREE.Color(0xe65345);
-  lampMat.emissive = new THREE.Color(0xe64538);
-  emissiveWindows.push({ mat: lampMat, day: 0.25, night: 1.8 });
-  const sig = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 6), lampMat);
-  sig.position.set(0, 0.56, 0.03);
+  lampMat.color = new THREE.Color(0xe84d3f);
+  lampMat.emissive = new THREE.Color(0xe63c2e);
+  emissiveWindows.push({ mat: lampMat, day: 0.35, night: 2.2 });
+  for (const sx of [-0.11, 0.11]) {
+    const housing = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.04, 10), m.metalDark);
+    housing.rotation.x = Math.PI * 0.5;
+    housing.position.set(sx, 0.49, 0.026);
+    const lens = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 6), lampMat);
+    lens.position.set(sx, 0.49, 0.048);
+    g.add(housing, lens);
+  }
 
-  g.add(base, pole, x1, x2, tip1, tip2, sig);
+  g.add(base, pole);
   return g;
 }
 
-/** 复古 A 字黑板菜单立牌（市集氛围） */
+/** 左下格：深胡桃木框复古 A 字黑板菜单立牌 */
 function createChalkSign(m) {
   const g = new THREE.Group();
   for (const [rz, rx] of [
     [0, -0.18],
     [Math.PI, 0.18],
   ]) {
-    const board = new THREE.Mesh(rbox(0.22, 0.34, 0.028, 0.008, 1), m.barkDark);
-    board.position.set(0, 0.17, rx > 0 ? 0.055 : -0.055);
+    const board = new THREE.Mesh(rbox(0.24, 0.35, 0.028, 0.008, 1), m.barkDark);
+    board.position.set(0, 0.175, rx > 0 ? 0.056 : -0.056);
     board.rotation.set(rx, rz, 0);
     board.castShadow = true;
     g.add(board);
   }
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.22), m.twilightBlue);
-  face.position.set(0, 0.19, 0.072);
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 0.24), m.twilightBlue);
+  face.position.set(0, 0.195, 0.074);
   face.rotation.x = 0.18;
-  const headLine = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.022), m.paperSnow);
-  headLine.position.set(0, 0.25, 0.084);
-  headLine.rotation.x = 0.18;
-  const bodyLine = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.016), m.goldFoil);
-  bodyLine.position.set(0, 0.19, 0.074);
-  bodyLine.rotation.x = 0.18;
-  g.add(face, headLine, bodyLine);
+  g.add(face);
   return g;
 }
 
-/** 自然不规则雪地小岩石块 */
-function createSnowRock(m, scale = 1) {
+/** 左下格：市集板条木箱（模式：'gifts' 礼盒堆 / 'cocoa' 陶土热可可杯） */
+function createMarketCrate(m, mode = 'gifts') {
   const g = new THREE.Group();
-  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.16, 0), m.stoneBase);
-  rock.scale.set(1.25, 0.72, 0.98);
-  rock.position.y = 0.08;
-  rock.castShadow = true;
-  rock.receiveShadow = true;
-  const snow = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), m.paperSnow);
-  snow.scale.set(1.18, 0.32, 0.92);
-  snow.position.y = 0.15;
-  g.add(rock, snow);
+  const base = new THREE.Mesh(rbox(0.32, 0.14, 0.24, 0.012, 1), m.woodClapboard);
+  base.position.y = 0.07;
+  base.castShadow = true;
+  base.receiveShadow = true;
+  g.add(base);
+  const rim = new THREE.Mesh(rbox(0.34, 0.028, 0.26, 0.008, 1), m.barkDark);
+  rim.position.y = 0.138;
+  g.add(rim);
+
+  if (mode === 'gifts') {
+    for (const [gx, gy, gz, s, mat] of [
+      [-0.07, 0.2, 0.01, [0.11, 0.11, 0.11], m.crimson],
+      [0.07, 0.19, -0.02, [0.1, 0.1, 0.1], m.feltGreen],
+      [0.0, 0.26, 0.01, [0.09, 0.09, 0.09], m.crimson],
+    ]) {
+      const box = new THREE.Mesh(rbox(s[0], s[1], s[2], 0.01, 1), mat);
+      box.position.set(gx, gy, gz);
+      box.castShadow = true;
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(s[0] + 0.01, s[1] + 0.008, 0.018), m.goldFoil);
+      rib.position.copy(box.position);
+      g.add(box, rib);
+    }
+  } else {
+    for (const [cx, cz] of [
+      [-0.08, -0.04],
+      [0.02, -0.04],
+      [-0.05, 0.05],
+      [0.06, 0.04],
+    ]) {
+      const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.028, 0.072, 8), m.crimson);
+      mug.position.set(cx, 0.17, cz);
+      const foam = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.012, 8), m.paperSnow);
+      foam.position.set(cx, 0.208, cz);
+      g.add(mug, foam);
+    }
+  }
+  return g;
+}
+
+/** 右下格：独立四柱劈柴架 + 双铁箍弧腹小橡木桶 */
+function createFirewoodRackAndBarrel(m) {
+  const g = new THREE.Group();
+  // 劈柴木架（独立坐地，不穿墙不悬空）
+  for (const sx of [-0.17, 0.17]) {
+    for (const sz of [-0.07, 0.07]) {
+      const post = new THREE.Mesh(rbox(0.032, 0.34, 0.032, 0.008, 1), m.barkDark);
+      post.position.set(sx, 0.17, sz);
+      post.castShadow = true;
+      g.add(post);
+    }
+  }
+  const bottom = new THREE.Mesh(rbox(0.37, 0.026, 0.17, 0.006, 1), m.barkDark);
+  bottom.position.y = 0.026;
+  g.add(bottom);
+  for (let row = 0; row < 3; row++) {
+    const n = row === 2 ? 3 : 4;
+    for (let i = 0; i < n; i++) {
+      const log = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.034, 0.034, 0.16, 7),
+        (i + row) % 2 === 0 ? m.cottageWood : m.woodClapboard
+      );
+      log.rotation.x = Math.PI * 0.5;
+      log.position.set(-((n - 1) * 0.074) * 0.5 + i * 0.074, 0.072 + row * 0.068, 0);
+      g.add(log);
+    }
+  }
+  // 旁边小橡木桶
+  const barrel = new THREE.Group();
+  barrel.position.set(0.32, 0.135, 0.01);
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.088, 0.26, 12), m.woodClapboard);
+  body.scale.set(1.06, 1, 1.06);
+  body.castShadow = true;
+  barrel.add(body);
+  for (const hy of [-0.075, 0.075]) {
+    const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.011, 6, 14), m.metalDark);
+    hoop.rotation.x = Math.PI * 0.5;
+    hoop.position.y = hy;
+    barrel.add(hoop);
+  }
+  g.add(barrel);
+  return g;
+}
+
+/** 右下格：大中小积雪圆润灰岩石簇 */
+function createSnowRockCluster(m, scale = 1) {
+  const g = new THREE.Group();
+  const specs = [
+    [0, 0.08, 0, 0.16, 1.25, 0.72, 0.98],
+    [0.18, 0.055, 0.08, 0.105, 1.18, 0.65, 1.0],
+    [-0.14, 0.045, 0.11, 0.085, 1.12, 0.62, 0.95],
+  ];
+  for (const [ox, oy, oz, r, sx, sy, sz] of specs) {
+    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), m.stoneBase);
+    rock.scale.set(sx, sy, sz);
+    rock.position.set(ox, oy, oz);
+    rock.castShadow = true;
+    rock.receiveShadow = true;
+    const snow = new THREE.Mesh(new THREE.SphereGeometry(r * 0.82, 8, 6), m.paperSnow);
+    snow.scale.set(sx * 0.94, 0.3, sz * 0.9);
+    snow.position.set(ox, oy + r * sy * 0.85, oz);
+    g.add(rock, snow);
+  }
   g.scale.setScalar(scale);
   return g;
 }
 
-/** 迷你积雪手风琴松树（补足边缘与角落层次） */
+/** 紧凑三层圆润积雪小松树 */
 function createSmallPine(m, scale = 0.65) {
   const g = new THREE.Group();
   const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 0.3, 6), m.barkDark);
   trunk.position.y = 0.15;
   g.add(trunk);
   for (let t = 0; t < 3; t++) {
-    const cone = new THREE.Mesh(createAccordionConeGeo(0.46 - t * 0.1, 0.56 - t * 0.06, 8, 0.76), t % 2 === 0 ? m.feltGreen : m.feltGreenLight);
+    const cone = new THREE.Mesh(
+      createAccordionConeGeo(0.46 - t * 0.1, 0.56 - t * 0.06, 8, 0.76),
+      t % 2 === 0 ? m.feltGreen : m.feltGreenLight
+    );
     cone.position.y = 0.48 + t * 0.3;
     cone.castShadow = true;
     cone.receiveShadow = true;
@@ -261,7 +401,7 @@ function createSmallPine(m, scale = 0.65) {
   return g;
 }
 
-/** 游园彩旗串（挂在旋转木马前侧呼应参考图） */
+/** 游园彩旗串 */
 function addCarouselBunting(parent, p0, p1, p2) {
   const curve = new THREE.CatmullRomCurve3([p0, p1, p2]);
   parent.add(
@@ -281,12 +421,12 @@ function addCarouselBunting(parent, p0, p1, p2) {
 }
 
 /**
- * 构建全套 Nano Banana 参考图微缩细节层（严格按左右书页分离，零穿模）。
+ * 构建全套 details_ref_v3.jpg 精细微缩场景细节层（严格按左右书页分离，零穿模）。
  */
 export function buildNanoBananaDetails(leftTerrain, rightTerrain, leftArch, rightArch, m, emissiveWindows, markIgnore) {
   const pathMat = makePathMat(m);
 
-  // 1. 暖色石板步道（连接广场、铁轨、冰湖、市集、后方小屋与风车）
+  // 1. 暖米色不规则石板步道网络
   addStonePath(leftTerrain, [[-0.28, 1.4], [-0.45, 2.55], [-0.28, 3.85]], 0.56, 7, pathMat, markIgnore);
   addStonePath(rightTerrain, [[0.28, 1.4], [0.42, 2.55], [0.28, 3.85]], 0.56, 7, pathMat, markIgnore);
   addStonePath(leftTerrain, [[-1.65, 0.35], [-2.2, 0.72], [-2.6, 1.05]], 0.44, 5, pathMat, markIgnore);
@@ -294,7 +434,7 @@ export function buildNanoBananaDetails(leftTerrain, rightTerrain, leftArch, righ
   addStonePath(rightTerrain, [[4.65, -2.95], [5.45, -3.1], [6.25, -3.35]], 0.4, 5, pathMat, markIgnore);
   addStonePath(leftTerrain, [[-3.85, -3.05], [-5.0, -2.8], [-5.8, -2.55]], 0.4, 5, pathMat, markIgnore);
 
-  // 2. 2 位红围巾煤球小雪人
+  // 2. 羊毛毡红围巾小雪人
   const smLeft = createSnowman(m, m.crimson);
   smLeft.position.set(-2.15, 0.04, 0.05);
   smLeft.rotation.y = 0.55;
@@ -302,12 +442,12 @@ export function buildNanoBananaDetails(leftTerrain, rightTerrain, leftArch, righ
   leftArch.add(smLeft);
 
   const smRight = createSnowman(m, m.feltGreen);
-  smRight.position.set(3.2, 0.12, -3.55);
+  smRight.position.set(3.2, 0.11, -3.55);
   smRight.rotation.y = -0.35;
   markIgnore(smRight);
   rightArch.add(smRight);
 
-  // 3. 2 架复古木质礼盒雪橇
+  // 3. 复古弧形铁刀礼盒雪橇
   const sleigh1 = createWoodSleigh(m);
   sleigh1.position.set(1.25, 0.04, 1.02);
   sleigh1.rotation.y = 0.72;
@@ -315,12 +455,25 @@ export function buildNanoBananaDetails(leftTerrain, rightTerrain, leftArch, righ
   rightArch.add(sleigh1);
 
   const sleigh2 = createWoodSleigh(m);
-  sleigh2.position.set(2.55, 0.12, -3.35);
+  sleigh2.position.set(2.55, 0.11, -3.35);
   sleigh2.rotation.y = -0.45;
   markIgnore(sleigh2);
   rightArch.add(sleigh2);
 
-  // 4. 积雪冬青灌木丛（红浆果点缀，填补雪地留白）
+  // 4. 独立劈柴架 + 双铁箍小橡木桶（小屋旁生活感道具，零穿墙）
+  const rackRight = createFirewoodRackAndBarrel(m);
+  rackRight.position.set(5.45, 0.11, -3.6);
+  rackRight.rotation.y = -0.32;
+  markIgnore(rackRight);
+  rightArch.add(rackRight);
+
+  const rackLeft = createFirewoodRackAndBarrel(m);
+  rackLeft.position.set(-2.78, 0.11, -3.72);
+  rackLeft.rotation.y = 0.22;
+  markIgnore(rackLeft);
+  leftArch.add(rackLeft);
+
+  // 5. 积雪尖叶冬青灌木丛（红浆果簇点缀）
   const leftShrubs = [
     [-6.65, 0.02, -0.3, 1.05],
     [-6.55, 0.02, 2.75, 0.92],
@@ -339,7 +492,7 @@ export function buildNanoBananaDetails(leftTerrain, rightTerrain, leftArch, righ
     [6.65, 0.02, -0.25, 1.05],
     [6.65, 0.02, 2.65, 0.9],
     [3.12, 0.1, -3.95, 0.82],
-    [5.65, 0.1, -3.4, 0.92],
+    [5.85, 0.1, -3.05, 0.88],
     [6.2, 0.02, 0.95, 0.78],
     [1.65, 0.02, 3.45, 0.76],
   ];
@@ -350,7 +503,7 @@ export function buildNanoBananaDetails(leftTerrain, rightTerrain, leftArch, righ
     rightArch.add(sh);
   }
 
-  // 5. 铁路交叉口红白警示道口牌
+  // 6. 双红灯红白斜条铁路道口警示牌
   const signR = createRailCrossingSign(m, emissiveWindows);
   signR.position.set(5.42, 0.02, 4.72);
   signR.rotation.y = -0.35;
@@ -363,13 +516,26 @@ export function buildNanoBananaDetails(leftTerrain, rightTerrain, leftArch, righ
   markIgnore(signL);
   leftArch.add(signL);
 
-  // 6. 市集复古 A 字黑板菜单牌 + 补位观景木长椅
+  // 7. 市集街角细节：复古 A 字黑板菜单 + 礼盒与热可可木板箱
   const chalk = createChalkSign(m);
   chalk.position.set(2.38, 0.06, 3.48);
   chalk.rotation.y = 0.35;
   markIgnore(chalk);
   rightArch.add(chalk);
 
+  const crateGifts = createMarketCrate(m, 'gifts');
+  crateGifts.position.set(4.52, 0.05, 3.12);
+  crateGifts.rotation.y = -0.52;
+  markIgnore(crateGifts);
+  rightArch.add(crateGifts);
+
+  const crateCocoa = createMarketCrate(m, 'cocoa');
+  crateCocoa.position.set(2.74, 0.05, 3.36);
+  crateCocoa.rotation.y = 0.25;
+  markIgnore(crateCocoa);
+  rightArch.add(crateCocoa);
+
+  // 8. 补位观景木长椅
   const benchPond = createMiniBench(m);
   benchPond.position.set(-2.95, 0.04, 3.68);
   benchPond.rotation.y = Math.PI;
@@ -382,15 +548,15 @@ export function buildNanoBananaDetails(leftTerrain, rightTerrain, leftArch, righ
   markIgnore(benchEast);
   rightArch.add(benchEast);
 
-  // 7. 增补自然小岩石块与边缘错落小松树（告别单调白边）
+  // 9. 积雪灰岩石簇与补位小松树
   const rocks = [
-    [leftArch, -5.65, 0.02, 4.75, 0.95],
+    [leftArch, -5.65, 0.02, 4.72, 0.95],
     [leftArch, -2.5, 0.02, 4.82, 0.8],
     [rightArch, 2.75, 0.02, 4.82, 0.88],
     [rightArch, 6.25, 0.02, 4.65, 0.92],
   ];
   for (const [parent, x, y, z, s] of rocks) {
-    const rk = createSnowRock(m, s);
+    const rk = createSnowRockCluster(m, s);
     rk.position.set(x, y, z);
     markIgnore(rk);
     parent.add(rk);
@@ -398,9 +564,9 @@ export function buildNanoBananaDetails(leftTerrain, rightTerrain, leftArch, righ
 
   const extraPines = [
     [leftArch, -6.85, 0.04, -0.65, 0.6],
-    [leftArch, -5.8, 0.06, -4.42, 0.62],
+    [leftArch, -5.8, 0.08, -4.42, 0.62],
     [rightArch, 6.85, 0.04, -0.65, 0.58],
-    [rightArch, 5.75, 0.06, -4.42, 0.6],
+    [rightArch, 5.75, 0.08, -4.42, 0.6],
   ];
   for (const [parent, x, y, z, s] of extraPines) {
     const tp = createSmallPine(m, s);
@@ -410,7 +576,7 @@ export function buildNanoBananaDetails(leftTerrain, rightTerrain, leftArch, righ
     parent.add(tp);
   }
 
-  // 8. 旋转木马前方悬链彩色剪纸三角旗串
+  // 10. 旋转木马前方悬链彩色剪纸三角旗串
   addCarouselBunting(
     leftArch,
     new THREE.Vector3(-5.15, 0.86, -3.55),

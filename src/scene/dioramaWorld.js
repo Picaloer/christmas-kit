@@ -526,10 +526,12 @@ function buildSnowTerrain(leftParent, rightParent, m, rng) {
     return mesh;
   };
 
-  // 左页阶梯雪坡（前缘退到后弯道铁轨后方，避免白色雪坡掩埋铁轨枕木！）
+  // 左页阶梯雪坡（前缘平滑覆盖左侧小屋底脚，避免小屋骑在台阶边缘露白缝，且退让后弯道铁轨）
   const leftRidge = makeSteppedRidge(
     [
-      [-SAFE_MAX_X, -2.1],
+      [-SAFE_MAX_X, -1.62],
+      [-5.15, -1.85],
+      [-3.8, -2.8],
       [-0.35, -3.1],
       [-0.35, -SAFE_MAX_Z],
       [-SAFE_MAX_X, -SAFE_MAX_Z],
@@ -539,11 +541,13 @@ function buildSnowTerrain(leftParent, rightParent, m, rng) {
   );
   leftParent.add(leftRidge);
 
-  // 右页阶梯雪坡
+  // 右页阶梯雪坡（平滑覆盖右侧小屋与风车底脚）
   const rightRidge = makeSteppedRidge(
     [
       [0.35, -3.1],
-      [SAFE_MAX_X, -2.1],
+      [3.8, -2.8],
+      [5.25, -2.2],
+      [SAFE_MAX_X, -1.95],
       [SAFE_MAX_X, -SAFE_MAX_Z],
       [0.35, -SAFE_MAX_Z],
     ],
@@ -552,14 +556,12 @@ function buildSnowTerrain(leftParent, rightParent, m, rng) {
   );
   rightParent.add(rightRidge);
 
-  // 沿书页四周边缘点缀蓬松棉花团（前侧退到轨道外缘安全距离 z >= 4.78，杜绝客车厢擦雪！）
+  // 沿书页四周边缘点缀蓬松棉花团（移除贴近小屋底部的白块，避免误看成建筑底部色块）
   const leftCottonSpots = [
     [-6.95, 0.9], [-6.85, 2.7], [-6.6, 4.35], [-4.55, 4.82], [-1.35, 4.8],
-    [-6.8, -1.6], [-6.7, -3.5], [-3.2, -4.4], [-1.1, -4.45],
   ];
   const rightCottonSpots = [
     [6.95, 0.9], [6.85, 2.7], [6.6, 4.35], [4.55, 4.82], [1.35, 4.8],
-    [6.8, -1.6], [6.7, -3.5], [3.2, -4.4], [1.1, -4.45],
   ];
 
   const addCottonCluster = (parent, x, z) => {

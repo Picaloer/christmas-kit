@@ -102,7 +102,8 @@ export function buildCottagesGlb(
 
   specs.forEach((sp, idx) => {
     const root = new THREE.Group();
-    root.position.set(sp.x, 0.16, sp.z);
+    // 精确压实至后方雪坡顶面（0.115）并微嵌 0.01，彻底消除小屋底部悬空缝隙与白块感
+    root.position.set(sp.x, 0.105, sp.z);
     root.rotation.y = sp.rot;
     root.scale.setScalar(sp.scale);
     markEntity(root, sp.interactive ? 'cottage-03' : `cottage-${idx}`, 'cottage', ['terrain'], 0.06);
@@ -283,7 +284,7 @@ export function buildMarketGlb(rightParent, m, glbAssets, foldLinesOut, emissive
 /** 八角烫金旋转木马（Blender 雕塑奔马 + 双排 16 颗跑马灯 + Frieze 金框画板） */
 export function buildCarouselGlb(leftParent, m, glbAssets, foldLinesOut, tagLandmark, markEntity, markIgnore) {
   const root = new THREE.Group();
-  root.position.set(-4.15, 0.12, -4.08);
+  root.position.set(-4.15, 0.105, -4.08);
   root.scale.setScalar(0.65);
   markEntity(root, 'carousel', 'carousel', ['terrain'], 0.08);
   addContactAO(root, m, 3.0, 3.0, 0.008, markIgnore);
