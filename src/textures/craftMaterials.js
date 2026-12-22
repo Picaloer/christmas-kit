@@ -179,13 +179,13 @@ export function createCraftMaterialLibrary() {
     }, 601, 2, 2, true)
   );
 
-  // 6B. 工作台外缘径向柔和渐隐 Alpha 贴图，让橡木桌面自然消融进天空与雾色
+  // 6B. 工作台外缘径向柔和渐隐 Alpha 贴图（提前柔和消融，消除雪夜背景弧形边界）
   const deskFadeMap = track(
     makeTexture(256, (ctx, s) => {
-      const grad = ctx.createRadialGradient(s / 2, s / 2, s * 0.24, s / 2, s / 2, s * 0.49);
+      const grad = ctx.createRadialGradient(s / 2, s / 2, s * 0.14, s / 2, s / 2, s * 0.46);
       grad.addColorStop(0, '#ffffff');
-      grad.addColorStop(0.68, '#ffffff');
-      grad.addColorStop(0.88, '#6a6a6a');
+      grad.addColorStop(0.54, '#ffffff');
+      grad.addColorStop(0.76, '#6e6e6e');
       grad.addColorStop(1, '#000000');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, s, s);

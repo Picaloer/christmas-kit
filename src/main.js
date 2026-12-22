@@ -676,9 +676,10 @@ async function bootstrap() {
       const sx = (projVec.x * 0.5 + 0.5) * w;
       const sy = (-projVec.y * 0.5 + 0.5) * h;
       const inBounds = sx > 52 && sx < w - 52 && sy > 28 && sy < h - 28;
-      // 避让右下角竖向缩放 HUD 控件条，防止热点标签压字重叠
+      // 避让右下角缩放 HUD 与右上角指南针 HUD，防止热点标签压字重叠
       const hitsBottomRightHud = sx > w - 102 && sy > h - 188;
-      btn.hidden = !(inFront && inBounds && !hitsBottomRightHud);
+      const hitsTopRightHud = sx > w - 92 && sy < 112;
+      btn.hidden = !(inFront && inBounds && !hitsBottomRightHud && !hitsTopRightHud);
       if (!btn.hidden) {
         btn.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) translate(-50%, -100%)`;
       }

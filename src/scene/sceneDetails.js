@@ -9,34 +9,39 @@ import * as THREE from 'three';
 import { rbox } from './roundedGeo.js';
 import { createMiniBench, createAccordionConeGeo, addContactAO } from './architecturalAssets.js';
 
-/** 贴地无闪烁石板材质（开启 polygonOffset 杜绝 Z-fighting） */
-function makePathMat(m) {
-  const mat = m.kraft.clone();
-  mat.color = new THREE.Color(0xd7c7b0);
-  mat.roughness = 0.92;
+/** 贴地柔和暖灰石砖材质（低饱和自然融入雪地，开启 polygonOffset 防闪烁） */
+function makePathMat(m, shade = 0xdad0c2) {
+  const mat = m.paperSnow.clone();
+  mat.color = new THREE.Color(shade);
+  mat.roughness = 0.94;
   mat.polygonOffset = true;
   mat.polygonOffsetFactor = -2;
   mat.polygonOffsetUnits = -2;
   return mat;
 }
 
-/** 沿样条铺设错落暖米色不规则石板小径 */
-function addStonePath(parent, pts, width, count, pathMat, markIgnore) {
+/** 沿样条铺设紧凑错缝拼接的小石砖步道（告别孤立散落的黄色方块） */
+function addStonePath(parent, pts, width, rows, pathMatA, pathMatB, markIgnore) {
   const curve = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0.014, z)));
-  for (let i = 0; i < count; i++) {
-    const t = count === 1 ? 0.5 : i / (count - 1);
+  for (let i = 0; i < rows; i++) {
+    const t = rows === 1 ? 0.5 : i / (rows - 1);
     const p = curve.getPointAt(t);
-    const tan = curve.getTangentAt(t);
-    const lateral = (i % 2 === 0 ? 1 : -1) * 0.045;
-    const stone = new THREE.Mesh(
-      rbox(width * (0.76 + (i % 3) * 0.08), 0.024, 0.22 + (i % 2) * 0.05, 0.01, 1),
-      pathMat
-    );
-    stone.position.set(p.x + lateral * tan.z, 0.014, p.z - lateral * tan.x);
-    stone.rotation.y = Math.atan2(tan.x, tan.z) + (i % 2 === 0 ? 0.08 : -0.06);
-    stone.receiveShadow = true;
-    markIgnore(stone);
-    parent.add(stone);
+    const tan = curve.getTangentAt(t).normalize();
+    const right = new THREE.Vector3(-tan.z, 0, tan.x);
+    const cols = i % 2 === 0 ? 3 : 2;
+    const brickW = (width * 0.92) / (cols === 3 ? 3 : 2.15);
+    for (let c = 0; c < cols; c++) {
+      const off = (c - (cols - 1) * 0.5) * (brickW + 0.025);
+      const stone = new THREE.Mesh(
+        rbox(brickW, 0.022, 0.165, 0.01, 1),
+        (i + c) % 2 === 0 ? pathMatA : pathMatB
+      );
+      stone.position.set(p.x + right.x * off, 0.013, p.z + right.z * off);
+      stone.rotation.y = Math.atan2(tan.x, tan.z) + (((i * 7 + c * 3) % 5) - 2) * 0.02;
+      stone.receiveShadow = true;
+      markIgnore(stone);
+      parent.add(stone);
+    }
   }
 }
 
@@ -161,45 +166,44 @@ function createWoodSleigh(m) {
   return g;
 }
 
-/** 右上格：带尖角冬青叶片、蓬松雪帽与亮红浆果的积雪冬青灌木 */
+/** 右上格：饱满蓬松、带冬青叶瓣、厚雪帽与亮红浆果簇的积雪冬青灌木 */
 function createSnowyShrub(m, scale = 1.0) {
   const g = new THREE.Group();
   const offsets = [
-    [0, 0.12, 0, 0.18],
-    [-0.14, 0.09, 0.06, 0.13],
-    [0.14, 0.09, -0.05, 0.14],
+    [0, 0.16, 0, 0.21],
+    [-0.16, 0.12, 0.07, 0.15],
+    [0.16, 0.12, -0.06, 0.16],
   ];
   offsets.forEach(([ox, oy, oz, r], i) => {
     const bush = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), i === 0 ? m.feltGreen : m.feltGreenLight);
-    bush.scale.set(1.14, 0.78, 1.06);
+    bush.scale.set(1.12, 0.94, 1.06);
     bush.position.set(ox, oy, oz);
     bush.castShadow = true;
     bush.receiveShadow = true;
     g.add(bush);
-    // 外圈尖角冬青叶瓣
-    for (let li = 0; li < 4; li++) {
-      const a = (li / 4) * Math.PI * 2 + i * 0.5;
-      const leaf = new THREE.Mesh(new THREE.ConeGeometry(r * 0.42, r * 0.9, 4), m.feltGreen);
-      leaf.position.set(ox + Math.cos(a) * r * 0.78, oy - 0.01, oz + Math.sin(a) * r * 0.78);
+    for (let li = 0; li < 5; li++) {
+      const a = (li / 5) * Math.PI * 2 + i * 0.5;
+      const leaf = new THREE.Mesh(new THREE.ConeGeometry(r * 0.44, r * 0.92, 4), m.feltGreen);
+      leaf.position.set(ox + Math.cos(a) * r * 0.72, oy + 0.01, oz + Math.sin(a) * r * 0.72);
       leaf.rotation.set(Math.sin(a) * 1.15, 0, -Math.cos(a) * 1.15);
       g.add(leaf);
     }
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(r * 0.74, 8, 6), m.paperSnow);
-    cap.scale.set(1.1, 0.36, 0.96);
-    cap.position.set(ox, oy + r * 0.55, oz);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(r * 0.78, 10, 8), m.paperSnow);
+    cap.scale.set(1.08, 0.42, 0.96);
+    cap.position.set(ox, oy + r * 0.68, oz);
     g.add(cap);
   });
   for (const [bx, by, bz] of [
-    [-0.08, 0.17, 0.15],
-    [-0.04, 0.19, 0.16],
-    [0.09, 0.14, 0.14],
-    [0.02, 0.22, -0.11],
+    [-0.08, 0.22, 0.17],
+    [-0.03, 0.25, 0.18],
+    [0.1, 0.19, 0.16],
+    [0.02, 0.27, -0.13],
   ]) {
-    const berry = new THREE.Mesh(new THREE.SphereGeometry(0.026, 6, 5), m.crimson);
+    const berry = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 5), m.crimson);
     berry.position.set(bx, by, bz);
     g.add(berry);
   }
-  g.scale.setScalar(scale);
+  g.scale.setScalar(scale * 1.18);
   return g;
 }
 
@@ -424,15 +428,16 @@ function addCarouselBunting(parent, p0, p1, p2) {
  * 构建全套 details_ref_v3.jpg 精细微缩场景细节层（严格按左右书页分离，零穿模）。
  */
 export function buildNanoBananaDetails(leftTerrain, rightTerrain, leftArch, rightArch, m, emissiveWindows, markIgnore) {
-  const pathMat = makePathMat(m);
+  const pathMatA = makePathMat(m, 0xddd2c3);
+  const pathMatB = makePathMat(m, 0xcbbfaf);
 
-  // 1. 暖米色不规则石板步道网络
-  addStonePath(leftTerrain, [[-0.28, 1.4], [-0.45, 2.55], [-0.28, 3.85]], 0.56, 7, pathMat, markIgnore);
-  addStonePath(rightTerrain, [[0.28, 1.4], [0.42, 2.55], [0.28, 3.85]], 0.56, 7, pathMat, markIgnore);
-  addStonePath(leftTerrain, [[-1.65, 0.35], [-2.2, 0.72], [-2.6, 1.05]], 0.44, 5, pathMat, markIgnore);
-  addStonePath(rightTerrain, [[1.62, 0.45], [2.15, 0.92], [2.65, 1.38]], 0.44, 5, pathMat, markIgnore);
-  addStonePath(rightTerrain, [[4.65, -2.95], [5.45, -3.1], [6.25, -3.35]], 0.4, 5, pathMat, markIgnore);
-  addStonePath(leftTerrain, [[-3.85, -3.05], [-5.0, -2.8], [-5.8, -2.55]], 0.4, 5, pathMat, markIgnore);
+  // 1. 柔和暖灰紧凑错缝石砖步道（中央单条主路径 + 连接冰湖/市集/风车）
+  addStonePath(leftTerrain, [[-0.24, 1.45], [-0.26, 2.55], [-0.22, 3.72]], 0.42, 12, pathMatA, pathMatB, markIgnore);
+  addStonePath(rightTerrain, [[0.24, 1.45], [0.26, 2.55], [0.22, 3.72]], 0.42, 12, pathMatB, pathMatA, markIgnore);
+  addStonePath(leftTerrain, [[-1.62, 0.35], [-2.12, 0.72], [-2.52, 1.02]], 0.34, 7, pathMatA, pathMatB, markIgnore);
+  addStonePath(rightTerrain, [[1.6, 0.45], [2.08, 0.92], [2.52, 1.38]], 0.34, 7, pathMatB, pathMatA, markIgnore);
+  addStonePath(rightTerrain, [[4.7, -2.98], [5.45, -3.14], [6.18, -3.35]], 0.32, 7, pathMatA, pathMatB, markIgnore);
+  addStonePath(leftTerrain, [[-3.85, -3.05], [-4.9, -2.8], [-5.72, -2.55]], 0.32, 7, pathMatB, pathMatA, markIgnore);
 
   // 2. 羊毛毡红围巾小雪人
   const smLeft = createSnowman(m, m.crimson);
@@ -503,45 +508,41 @@ export function buildNanoBananaDetails(leftTerrain, rightTerrain, leftArch, righ
     rightArch.add(sh);
   }
 
-  // 6. 双红灯红白斜条铁路道口警示牌
+  // 6. 双红灯红白斜条铁路道口警示牌（适当放大并置于主视角清晰可见处）
   const signR = createRailCrossingSign(m, emissiveWindows);
-  signR.position.set(5.42, 0.02, 4.72);
-  signR.rotation.y = -0.35;
+  signR.position.set(4.95, 0.02, 4.78);
+  signR.rotation.y = -0.3;
+  signR.scale.setScalar(1.22);
   markIgnore(signR);
   rightArch.add(signR);
 
   const signL = createRailCrossingSign(m, emissiveWindows);
-  signL.position.set(-6.45, 0.02, 0.65);
-  signL.rotation.y = 0.48;
+  signL.position.set(-6.18, 0.02, 2.42);
+  signL.rotation.y = 0.45;
+  signL.scale.setScalar(1.12);
   markIgnore(signL);
   leftArch.add(signL);
 
-  // 7. 市集街角细节：复古 A 字黑板菜单 + 礼盒与热可可木板箱
+  // 7. 市集街角细节：复古 A 字黑板菜单 + 礼盒与热可可木板箱（拉开与村民站位避免轻蹭）
   const chalk = createChalkSign(m);
-  chalk.position.set(2.38, 0.06, 3.48);
-  chalk.rotation.y = 0.35;
+  chalk.position.set(2.14, 0.06, 3.48);
+  chalk.rotation.y = 0.34;
   markIgnore(chalk);
   rightArch.add(chalk);
 
   const crateGifts = createMarketCrate(m, 'gifts');
-  crateGifts.position.set(4.52, 0.05, 3.12);
+  crateGifts.position.set(4.62, 0.05, 3.12);
   crateGifts.rotation.y = -0.52;
   markIgnore(crateGifts);
   rightArch.add(crateGifts);
 
   const crateCocoa = createMarketCrate(m, 'cocoa');
-  crateCocoa.position.set(2.74, 0.05, 3.36);
-  crateCocoa.rotation.y = 0.25;
+  crateCocoa.position.set(2.62, 0.05, 3.52);
+  crateCocoa.rotation.y = 0.22;
   markIgnore(crateCocoa);
   rightArch.add(crateCocoa);
 
-  // 8. 补位观景木长椅
-  const benchPond = createMiniBench(m);
-  benchPond.position.set(-2.95, 0.04, 3.68);
-  benchPond.rotation.y = Math.PI;
-  markIgnore(benchPond);
-  leftArch.add(benchPond);
-
+  // 8. 补位东侧观景木长椅（冰湖前已有自带长椅，避免重复撞脸）
   const benchEast = createMiniBench(m);
   benchEast.position.set(4.85, 0.04, -0.02);
   benchEast.rotation.y = -0.55;

@@ -876,12 +876,12 @@ function buildPaperSmoke(parent, m, chimneyTips, trainAnchor, markIgnore) {
         p.mesh.position.addScaledVector(p.vel, dt);
         p.mesh.position.x += Math.sin(p.age * 3.2 + p.driftSeed) * dt * 0.2;
         p.mesh.position.z += Math.cos(p.age * 2.4 + p.driftSeed) * dt * 0.1;
-        // 升起时轻柔膨胀并逐渐淡出消散，摆脱硬实心白球串质感
-        const scale = (p.isTrain ? 0.44 : 0.38) + Math.pow(u, 0.72) * (p.isTrain ? 1.35 : 1.15);
+        // 升起时轻柔膨胀并逐渐淡出消散，避免特写镜头下显得过于硕大
+        const scale = (p.isTrain ? 0.38 : 0.32) + Math.pow(u, 0.72) * (p.isTrain ? 0.92 : 0.76);
         p.mesh.scale.setScalar(scale);
         const fadeIn = Math.min(1, u / 0.14);
-        const fadeOut = Math.pow(Math.max(0, 1 - u), 1.45);
-        p.mat.opacity = (p.isTrain ? 0.76 : 0.62) * fadeIn * fadeOut;
+        const fadeOut = Math.pow(Math.max(0, 1 - u), 1.55);
+        p.mat.opacity = (p.isTrain ? 0.62 : 0.46) * fadeIn * fadeOut;
       }
     },
   };

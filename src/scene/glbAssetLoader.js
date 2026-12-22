@@ -45,20 +45,22 @@ function normalizeGlbMaterials(root, maxAnisotropy = 8) {
       mat.side = THREE.DoubleSide;
       mat.depthWrite = false;
     } else if (mName.includes('IcePond')) {
-      // 升级为 MeshPhysicalMaterial，赋予冰面清漆高光与真实冰层折射反射质感
+      // 降低 RoomEnvironment 白棚过度反射，还原清澈湛蓝冰湖贴图与柔和冰镜高光
       const iceMat = new THREE.MeshPhysicalMaterial({
         name: mat.name,
-        color: 0xffffff,
+        color: 0xaad8f0,
+        emissive: new THREE.Color(0x1f526e),
+        emissiveIntensity: 0.14,
         map: mat.map || null,
         bumpMap: mat.bumpMap || null,
-        bumpScale: 0.008,
-        roughness: 0.14,
-        metalness: 0.04,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.08,
+        bumpScale: 0.005,
+        roughness: 0.22,
+        metalness: 0.02,
+        clearcoat: 0.48,
+        clearcoatRoughness: 0.14,
         ior: 1.31,
-        reflectivity: 0.85,
-        envMapIntensity: 1.45,
+        reflectivity: 0.55,
+        envMapIntensity: 0.45,
       });
       obj.material = iceMat;
       obj.castShadow = false;
@@ -102,7 +104,7 @@ export async function loadHeroGlbAssets(baseUrl = './assets/models/', maxAnisotr
   try {
     const loaded = await Promise.all(
       entries.map(async ([key, filename]) => {
-        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=9`);
+        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=11`);
         normalizeGlbMaterials(gltf.scene, maxAnisotropy);
         return [key, gltf.scene];
       })

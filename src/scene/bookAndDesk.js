@@ -23,8 +23,8 @@ export function createBookAndDesk(lib, foldLinesOut) {
   const deskGroup = new THREE.Group();
   deskGroup.name = 'craft-desk';
 
-  // 1. 温暖圆弧柔边橡木工作台（配合径向渐隐贴图融入背景雾色，彻底消除生硬水平切线）
-  const deskMesh = new THREE.Mesh(new THREE.CircleGeometry(34, 64), m.woodDesk);
+  // 1. 温暖圆弧柔边橡木工作台（扩大半径并提前渐隐，彻底柔化雪夜背景弧带）
+  const deskMesh = new THREE.Mesh(new THREE.CircleGeometry(42, 64), m.woodDesk);
   deskMesh.rotation.x = -Math.PI * 0.5;
   deskMesh.position.set(0, -0.42, -0.5);
   deskMesh.receiveShadow = true;
@@ -113,9 +113,9 @@ export function createBookAndDesk(lib, foldLinesOut) {
   creaseStrip.receiveShadow = true;
   bookRoot.add(creaseStrip);
 
-  const ribbon = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.02, 1.45), m.crimson);
-  ribbon.position.set(0.02, -0.02, BOOK_DEPTH * 0.5 + 0.48);
-  ribbon.rotation.x = 0.24;
+  const ribbon = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.016, 1.38), m.crimson);
+  ribbon.position.set(0.02, -0.26, BOOK_DEPTH * 0.5 + 0.56);
+  ribbon.rotation.x = 0.16;
   ribbon.castShadow = true;
   bookRoot.add(ribbon);
 
