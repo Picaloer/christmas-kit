@@ -79,7 +79,10 @@ async function bootstrap() {
   const foldLines = [];
   const matLib = createCraftMaterialLibrary();
   const book = createBookAndDesk(matLib, foldLines);
-  const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 4);
+  const isMobileDevice =
+    /Android|iPhone|iPad|iPod|Mobile|MicroMessenger|WeChat/i.test(navigator.userAgent || '') ||
+    Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  const maxAniso = isMobileDevice ? 2 : Math.min(8, renderer.capabilities.getMaxAnisotropy() || 4);
   const [glbAssets, steampunkAssets] = await Promise.all([
     loadHeroGlbAssets('./assets/models/', maxAniso),
     loadSteampunkGlbAssets('./assets/models/', maxAniso),

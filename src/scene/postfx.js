@@ -75,59 +75,134 @@ const TiltShiftVignetteShader = {
 };
 
 /**
- * 创建带选择性暖光辉光与移轴暗角的后处理管线。
+ * 检测当前设备与 WebGL 上下文是否安全支持 HalfFloat 离屏后处理。
+ * 移动端 GPU（iOS Safari / 微信内置浏览器 / 部分 Android WebView）在首次切入 HalfFloat EffectComposer
+ * 与 5 级 UnrealBloomPass 时极易出现 FBO 不完整、NaN 扩散全黑或显存不足丢上下文，故移动端直接走原生直出管线。
+ */
+function canUsePostFX(renderer) {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  const isMobileUA = /Android|iPhone|iPad|iPod|Mobile|MicroMessenger|WeChat/i.test(ua);
+  const isCoarse = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  if (isMobileUA || isCoarse) return false;
+
+  const gl = renderer.getContext();
+  if (!gl) return false;
+  const isWebGL2 = Boolean(renderer.capabilities && renderer.capabilities.isWebGL2);
+  if (isWebGL2) {
+    return Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
+  }
+  return Boolean(gl.getExtension('EXT_color_buffer_half_float') && gl.getExtension('OES_texture_half_float_linear'));
+}
+
+/**
+ * 创建带选择性暖光辉光与移轴暗角的后处理管线（移动端与不支持 HalfFloat 的环境自动降级为原生直出）。
  */
 export function createPostFX(renderer, scene, camera) {
-  // 使用稳定 HalfFloatType 离屏缓冲，兼顾 HDR 高光与 AMD 核显兼容性
-  const rt = new THREE.WebGLRenderTarget(1280, 720, {
-    type: THREE.HalfFloatType,
-    minFilter: THREE.LinearFilter,
-    magFilter: THREE.LinearFilter,
-  });
-  const composer = new EffectComposer(renderer, rt);
-  const renderPass = new RenderPass(scene, camera);
-  // 1/4 分辨率泛光大幅降低核显填充率开销（约省 90%+ 相对于全屏），光晕依然柔和自然
-  const bloomPass = new UnrealBloomPass(new THREE.Vector2(320, 180), 0.2, 0.42, 1.18);
-  const tiltShiftPass = new ShaderPass(TiltShiftVignetteShader);
-  const outputPass = new OutputPass();
-
-  composer.addPass(renderPass);
-  composer.addPass(bloomPass);
-  composer.addPass(tiltShiftPass);
-  composer.addPass(outputPass);
-
+  let supported = canUsePostFX(renderer);
+  let composer = null;
+  let bloomPass = null;
+  let tiltShiftPass = null;
   let enabledAmount = 0;
   let nightBloom = 0;
+  let lastW = 1280;
+  let lastH = 720;
+  let lastDpr = 1;
+  let fboChecked = false;
+
+  /** 延迟构建 EffectComposer：避免白昼直出及移动端白白占用 ~11 张 HalfFloat 离屏显存 */
+  function ensureComposer() {
+    if (!supported) return false;
+    if (composer) return true;
+    try {
+      const gl = renderer.getContext();
+      const rt = new THREE.WebGLRenderTarget(Math.max(1, Math.floor(lastW * lastDpr)), Math.max(1, Math.floor(lastH * lastDpr)), {
+        type: THREE.HalfFloatType,
+        minFilter: THREE.LinearFilter,
+        magFilter: THREE.LinearFilter,
+      });
+      composer = new EffectComposer(renderer, rt);
+      const renderPass = new RenderPass(scene, camera);
+      bloomPass = new UnrealBloomPass(
+        new THREE.Vector2(Math.max(1, Math.floor(lastW * 0.25)), Math.max(1, Math.floor(lastH * 0.25))),
+        0.08 + nightBloom * 0.24,
+        0.42,
+        1.18
+      );
+      tiltShiftPass = new ShaderPass(TiltShiftVignetteShader);
+      tiltShiftPass.uniforms.uStrength.value = enabledAmount;
+      tiltShiftPass.uniforms.uVignette.value = 0.14 + nightBloom * 0.14;
+      tiltShiftPass.uniforms.uResolution.value.set(lastW * lastDpr, lastH * lastDpr);
+      const outputPass = new OutputPass();
+
+      composer.addPass(renderPass);
+      composer.addPass(bloomPass);
+      composer.addPass(tiltShiftPass);
+      composer.addPass(outputPass);
+      composer.setPixelRatio(lastDpr);
+      composer.setSize(lastW, lastH);
+
+      // 立即自检一次 HalfFloat FBO 完整性，若驱动返回不完整则永久回退直出避免黑屏
+      if (!fboChecked && gl) {
+        fboChecked = true;
+        renderer.setRenderTarget(rt);
+        const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+        renderer.setRenderTarget(null);
+        if (status !== gl.FRAMEBUFFER_COMPLETE) {
+          throw new Error(`HalfFloat FBO incomplete: 0x${status.toString(16)}`);
+        }
+      }
+      return true;
+    } catch (err) {
+      console.warn('[后处理] 回退至原生直出渲染:', err?.message || err);
+      if (composer) {
+        composer.dispose();
+        composer = null;
+      }
+      supported = false;
+      return false;
+    }
+  }
 
   return {
+    isSupported: () => supported,
     /** 设置移轴景深强度 [0, 1] */
     setTiltShift(amount) {
       enabledAmount = Math.max(0, Math.min(1, amount));
-      tiltShiftPass.uniforms.uStrength.value = enabledAmount;
+      if (tiltShiftPass) tiltShiftPass.uniforms.uStrength.value = enabledAmount;
     },
     /** 根据夜晚权重动态微调暖光辉光与柔和暗角，白昼克制清晰、雪夜浓郁温暖 */
     setBloomForNight(nightFactor) {
       nightBloom = Math.max(0, Math.min(1, nightFactor));
-      bloomPass.strength = 0.08 + nightBloom * 0.24;
-      tiltShiftPass.uniforms.uVignette.value = 0.14 + nightBloom * 0.14;
+      if (bloomPass) bloomPass.strength = 0.08 + nightBloom * 0.24;
+      if (tiltShiftPass) tiltShiftPass.uniforms.uVignette.value = 0.14 + nightBloom * 0.14;
     },
     /** 响应画布尺寸变化 */
     resize(width, height, dpr) {
-      composer.setPixelRatio(dpr);
-      composer.setSize(width, height);
-      bloomPass.setSize(Math.max(1, Math.floor(width * 0.25)), Math.max(1, Math.floor(height * 0.25)));
-      tiltShiftPass.uniforms.uResolution.value.set(width * dpr, height * dpr);
+      lastW = Math.max(1, width);
+      lastH = Math.max(1, height);
+      lastDpr = dpr;
+      if (composer) {
+        composer.setPixelRatio(dpr);
+        composer.setSize(lastW, lastH);
+        bloomPass.setSize(Math.max(1, Math.floor(lastW * 0.25)), Math.max(1, Math.floor(lastH * 0.25)));
+        tiltShiftPass.uniforms.uResolution.value.set(lastW * dpr, lastH * dpr);
+      }
     },
-    /** 当未开启移轴模糊且处于低辉光白昼时，直出主渲染器，彻底跳过 ~12 次离屏 HalfFloat 后处理 Pass */
+    /** 未启用移轴且处于低辉光白昼，或移动端/不支持 HalfFloat 时直出主渲染器，零黑屏风险 */
     render() {
-      if (enabledAmount <= 0.005 && nightBloom < 0.22) {
+      if (!supported || (enabledAmount <= 0.005 && nightBloom < 0.22)) {
         renderer.render(scene, camera);
         return;
       }
-      composer.render();
+      if (ensureComposer()) {
+        composer.render();
+      } else {
+        renderer.render(scene, camera);
+      }
     },
     dispose() {
-      composer.dispose();
+      if (composer) composer.dispose();
     },
   };
 }
