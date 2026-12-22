@@ -21,11 +21,11 @@ from steampunk.primitives import add_spur_gear, add_pipe_run, add_rivet_ring
 
 
 def _add_brass_spoked_wheel(name: str, radius: float, width: float, loc, mats: dict, col, parent):
-    """创建独立可绕 X 轴滚动的黄铜辐条列车轮。"""
+    """创建独立可绕 X 轴滚动的轻量黄铜辐条列车轮（分段精简适配手机）。"""
     wheel = make_empty(name, loc, col, parent)
-    add_torus(f"{name}_Tire", radius - 0.015, 0.018, 18, 6, (0, 0, 0), (0, math.pi * 0.5, 0), mats["brass_bright"], col, wheel)
-    add_cyl(f"{name}_Flange", radius * 0.90, radius * 0.90, width * 0.52, 18, (0, 0, 0), (0, math.pi * 0.5, 0), mats["iron"], col, wheel)
-    add_cyl(f"{name}_Hub", radius * 0.28, radius * 0.28, width * 1.15, 10, (0, 0, 0), (0, math.pi * 0.5, 0), mats["copper"], col, wheel)
+    add_torus(f"{name}_Tire", radius - 0.015, 0.018, 12, 5, (0, 0, 0), (0, math.pi * 0.5, 0), mats["brass_bright"], col, wheel)
+    add_cyl(f"{name}_Flange", radius * 0.90, radius * 0.90, width * 0.52, 12, (0, 0, 0), (0, math.pi * 0.5, 0), mats["iron"], col, wheel)
+    add_cyl(f"{name}_Hub", radius * 0.28, radius * 0.28, width * 1.15, 8, (0, 0, 0), (0, math.pi * 0.5, 0), mats["copper"], col, wheel)
     for i in range(6):
         a = (i / 6.0) * math.pi * 2.0
         add_beveled_box(
@@ -36,8 +36,8 @@ def _add_brass_spoked_wheel(name: str, radius: float, width: float, loc, mats: d
             mats["brass"],
             col,
             wheel,
-            bevel=0.004,
-            segs=1,
+            bevel=0.0,
+            segs=0,
         )
     return wheel
 
@@ -54,10 +54,9 @@ def build_steampunk_train(mats: dict):
         add_cyl(f"SP_Eng_Cylinder_{sx}", 0.082, 0.082, 0.28, 12, (sx, -0.36, 0.18), (math.pi * 0.5, 0, 0), mats["copper"], col, eng)
         add_torus(f"SP_Eng_CylBand_{sx}", 0.085, 0.012, 12, 5, (sx, -0.46, 0.18), (math.pi * 0.5, 0, 0), mats["brass_bright"], col, eng)
 
-    # 锤纹红铜主锅炉 + 深青铜烟箱 + 4 道黄铜箍环 + 铆钉圈
-    add_cyl("SP_Eng_Boiler", 0.215, 0.215, 0.70, 20, (0, -0.19, 0.45), (math.pi * 0.5, 0, 0), mats["copper"], col, eng)
-    add_cyl("SP_Eng_Smokebox", 0.222, 0.222, 0.20, 20, (0, -0.49, 0.45), (math.pi * 0.5, 0, 0), mats["bronze"], col, eng)
-    add_rivet_ring("SP_Eng_SmokeRiv", 0.182, 10, 0.014, (0, -0.592, 0.45), (0, 0, 0), mats["brass_bright"], col, eng, axis="Y")
+    # 锤纹红铜主锅炉 + 深青铜烟箱 + 4 道黄铜箍环（移除多余铆钉球减面）
+    add_cyl("SP_Eng_Boiler", 0.215, 0.215, 0.70, 14, (0, -0.19, 0.45), (math.pi * 0.5, 0, 0), mats["copper"], col, eng)
+    add_cyl("SP_Eng_Smokebox", 0.222, 0.222, 0.20, 14, (0, -0.49, 0.45), (math.pi * 0.5, 0, 0), mats["bronze"], col, eng)
     # 烟箱前门铜环与中心锁轮
     add_torus("SP_Eng_DoorRing", 0.095, 0.016, 16, 6, (0, -0.595, 0.45), (math.pi * 0.5, 0, 0), mats["brass"], col, eng)
     add_torus("SP_Eng_LockWheel", 0.045, 0.009, 10, 5, (0, -0.608, 0.45), (math.pi * 0.5, 0, 0), mats["brass_bright"], col, eng)
@@ -132,24 +131,18 @@ def build_steampunk_train(mats: dict):
     add_beveled_box("SP_Ten_Chassis", (0.48, 0.68, 0.12), (0, 0, 0.18), (0, 0, 0), mats["iron"], col, ten, bevel=0.02, segs=2)
     add_beveled_box("SP_Ten_Body", (0.50, 0.64, 0.34), (0, 0, 0.38), (0, 0, 0), mats["bronze"], col, ten, bevel=0.028, segs=2)
     add_beveled_box("SP_Ten_Lip", (0.53, 0.67, 0.042), (0, 0, 0.55), (0, 0, 0), mats["brass"], col, ten, bevel=0.01, segs=1)
-    # 车斗内满载 14 枚错落啮合的精致黄铜齿轮 + 1 组红铜螺旋管（严格呼应参考图！）
+    # 车斗内堆满 7 枚紧凑啮合黄铜齿轮（贴合 02_steampunk_train.jpg，去除多余红铜螺旋管）
     cargo_gears = [
-        (-0.12, -0.14, 0.60, 0.13, 12, (0.35, 1.15, 0.2), "brass_bright"),
-        (0.11, -0.10, 0.61, 0.11, 10, (-0.25, 0.95, 0.4), "brass"),
-        (-0.02, 0.02, 0.64, 0.15, 14, (0.15, 1.25, 0.0), "brass_bright"),
-        (0.13, 0.12, 0.59, 0.10, 9, (0.40, -1.05, 0.2), "copper"),
-        (-0.13, 0.14, 0.58, 0.11, 10, (-0.30, 1.10, -0.3), "brass"),
+        (-0.12, -0.13, 0.60, 0.13, 12, (0.35, 1.15, 0.2), "brass_bright"),
+        (0.11, -0.09, 0.61, 0.11, 10, (-0.25, 0.95, 0.4), "brass"),
+        (-0.02, 0.02, 0.64, 0.15, 12, (0.15, 1.25, 0.0), "brass_bright"),
+        (0.12, 0.13, 0.59, 0.10, 9, (0.40, -1.05, 0.2), "copper"),
+        (-0.12, 0.14, 0.58, 0.11, 10, (-0.30, 1.10, -0.3), "brass"),
         (0.02, -0.20, 0.57, 0.09, 8, (0.55, 0.35, 0.1), "copper"),
-        (-0.05, 0.16, 0.62, 0.12, 11, (0.20, 1.38, 0.1), "brass_bright"),
-        (0.08, 0.00, 0.59, 0.09, 9, (-0.5, 0.8, 0.3), "brass"),
-        (-0.09, -0.02, 0.58, 0.08, 8, (0.6, -0.7, 0.2), "copper"),
-        (0.00, 0.22, 0.57, 0.09, 9, (0.1, 0.9, -0.2), "brass_bright"),
+        (0.00, 0.20, 0.59, 0.10, 9, (0.15, 0.95, -0.2), "brass_bright"),
     ]
     for idx, (gx, gy, gz, gr, teeth, grot, mk) in enumerate(cargo_gears):
         add_spur_gear(f"SP_Ten_CargoGear_{idx}", gr, teeth, 0.032, 0.02, 4, 0.028, (gx, gy, gz), grot, mats[mk], mats["bronze"], col, ten, with_rivets=False)
-    # 前部红铜散热螺旋管
-    for ci in range(4):
-        add_torus(f"SP_Ten_Coil_{ci}", 0.088, 0.015, 14, 6, (0.04, -0.18 + ci * 0.042, 0.60), (math.pi * 0.5, 0, 0), mats["copper"], col, ten)
     for wy in [-0.19, 0.19]:
         for sx in [-0.25, 0.25]:
             _add_brass_spoked_wheel(f"SP_Ten_Wheel_{sx}_{wy}", 0.095, 0.04, (sx, wy, 0.12), mats, col, ten)

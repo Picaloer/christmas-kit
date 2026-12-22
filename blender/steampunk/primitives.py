@@ -105,32 +105,32 @@ def add_spur_gear(
                 segs=1,
             )
 
-    # 3. 中心轮毂与轴销（仅实心轴齿轮生成；中空套环齿圈改加内沿压边圆环）
+    # 3. 中心轮毂与轴销（精简分段适配移动端）
     if hollow_ring:
-        add_torus(f"{name}_InnerBead", inner_rim_r + 0.015, max(0.016, thickness * 0.28), max(24, teeth), 6, (0, 0, 0), (0, 0, 0), hm, col, root)
+        add_torus(f"{name}_InnerBead", inner_rim_r + 0.015, max(0.015, thickness * 0.26), max(20, teeth), 5, (0, 0, 0), (0, 0, 0), hm, col, root)
     else:
-        add_cyl(f"{name}_Hub", hub_r, hub_r * 0.96, thickness * 1.28, 16, (0, 0, 0), (0, 0, 0), hm, col, root)
+        add_cyl(f"{name}_Hub", hub_r, hub_r * 0.96, thickness * 1.24, 12, (0, 0, 0), (0, 0, 0), hm, col, root)
         if bore_r > 0.012:
-            add_cyl(f"{name}_Axle", bore_r, bore_r, thickness * 1.56, 12, (0, 0, 0), (0, 0, 0), mat, col, root)
+            add_cyl(f"{name}_Axle", bore_r, bore_r, thickness * 1.48, 8, (0, 0, 0), (0, 0, 0), mat, col, root)
 
-    # 4. 可选轮缘铆钉圈（提升近距微距机械质感）
-    if with_rivets and (hollow_ring or spokes >= 4) and (root_r - inner_rim_r) >= 0.05:
+    # 4. 可选轮缘铆钉圈（轻量低面球，仅克制点缀）
+    if with_rivets and (hollow_ring or spokes >= 4) and (root_r - inner_rim_r) >= 0.055:
         rr = (root_r + inner_rim_r) * 0.5
-        riv_r = max(0.010, min(0.018, (root_r - inner_rim_r) * 0.18))
-        rc = max(8, teeth // 2 if hollow_ring else spokes * 2)
+        riv_r = max(0.010, min(0.016, (root_r - inner_rim_r) * 0.16))
+        rc = max(6, min(12, teeth // 3 if hollow_ring else spokes))
         for ri in range(rc):
             a = (ri / rc) * math.pi * 2.0 + math.pi / rc
             add_sphere(
                 f"{name}_Riv_{ri}",
                 riv_r,
-                (math.cos(a) * rr, math.sin(a) * rr, hz + riv_r * 0.3),
-                (1.0, 1.0, 0.58),
+                (math.cos(a) * rr, math.sin(a) * rr, hz + riv_r * 0.28),
+                (1.0, 1.0, 0.55),
                 (0, 0, 0),
                 hm,
                 col,
                 root,
-                6,
                 5,
+                4,
             )
     return root
 
@@ -215,40 +215,35 @@ def add_pipe_run(
 
 
 def add_vacuum_lantern(name: str, height: float, radius: float, mats: dict, col, parent, loc=(0, 0, 0), rot=(0, 0, 0)):
-    """独立拆件组装的蒸汽朋克玻璃管真空灯笼（铜底座 + 护笼 4 柱 + 玻璃管 + 发光螺旋灯丝 + 通风铜帽）。"""
+    """修长圆顶爱迪生玻璃罩提灯（轻量低面，贴合 01_steampunk_tree.jpg 比例）。"""
     grp = make_empty(name, loc, col, parent)
     grp.rotation_euler = rot
-    # 1. 阶梯黄铜底座
-    add_cyl(f"{name}_Base0", radius * 1.32, radius * 1.18, height * 0.14, 12, (0, 0, height * 0.07), (0, 0, 0), mats["bronze"], col, grp)
-    add_cyl(f"{name}_Base1", radius * 1.12, radius * 1.0, height * 0.08, 12, (0, 0, height * 0.18), (0, 0, 0), mats["brass"], col, grp)
-    # 2. 透亮玻璃圆管
+    # 1. 简洁黄铜阶梯底座
+    add_cyl(f"{name}_Base0", radius * 1.24, radius * 1.10, height * 0.13, 10, (0, 0, height * 0.065), (0, 0, 0), mats["bronze"], col, grp)
+    add_cyl(f"{name}_Base1", radius * 1.06, radius * 0.96, height * 0.06, 10, (0, 0, height * 0.16), (0, 0, 0), mats["brass"], col, grp)
+    # 2. 透亮圆顶玻璃罩（圆柱身 + 半球顶）
     glass_h = height * 0.56
-    glass_z = height * 0.22 + glass_h * 0.5
-    add_cyl(f"{name}_Glass", radius * 0.86, radius * 0.86, glass_h, 14, (0, 0, glass_z), (0, 0, 0), mats["lantern_glass"], col, grp)
-    # 3. 内部暖金发光灯丝芯 + 双电极铜片
-    add_cyl(f"{name}_Filament", radius * 0.26, radius * 0.22, glass_h * 0.66, 10, (0, 0, glass_z), (0, 0, 0), mats["filament_glow"], col, grp)
-    add_sphere(f"{name}_FilBulb", radius * 0.34, (0, 0, glass_z + glass_h * 0.16), (1, 1, 1.25), (0, 0, 0), mats["filament_glow"], col, grp, 10, 8)
-    # 4. 4 根黄铜竖向防护柱 + 中腰箍环
-    for i in range(4):
-        a = (i / 4.0) * math.pi * 2.0 + math.pi * 0.25
+    glass_z = height * 0.19 + glass_h * 0.5
+    add_cyl(f"{name}_Glass", radius * 0.84, radius * 0.84, glass_h, 10, (0, 0, glass_z), (0, 0, 0), mats["lantern_glass"], col, grp)
+    add_sphere(f"{name}_GlassDome", radius * 0.84, (0, 0, height * 0.19 + glass_h), (1, 1, 0.88), (0, 0, 0), mats["lantern_glass"], col, grp, 10, 6)
+    # 3. 内部暖金螺旋灯丝芯
+    add_cyl(f"{name}_Filament", radius * 0.24, radius * 0.18, glass_h * 0.68, 8, (0, 0, glass_z + height * 0.02), (0, 0, 0), mats["filament_glow"], col, grp)
+    add_sphere(f"{name}_FilBulb", radius * 0.32, (0, 0, glass_z + glass_h * 0.20), (1, 1, 1.25), (0, 0, 0), mats["filament_glow"], col, grp, 8, 6)
+    # 4. 3 根极细黄铜护丝（去掉粗重中腰铁环，观感通透轻盈）
+    for i in range(3):
+        a = (i / 3.0) * math.pi * 2.0 + math.pi * 0.16
         add_cyl(
             f"{name}_Guard_{i}",
-            radius * 0.09,
-            radius * 0.09,
-            glass_h + height * 0.04,
-            6,
-            (math.cos(a) * radius * 0.98, math.sin(a) * radius * 0.98, glass_z),
+            radius * 0.055,
+            radius * 0.055,
+            glass_h + height * 0.03,
+            5,
+            (math.cos(a) * radius * 0.94, math.sin(a) * radius * 0.94, glass_z),
             (0, 0, 0),
             mats["brass_bright"],
             col,
             grp,
         )
-    add_torus(f"{name}_MidRing", radius * 1.0, radius * 0.07, 14, 6, (0, 0, glass_z), (0, 0, 0), mats["brass"], col, grp)
-    # 5. 上层通风穹顶铜帽 + 装饰尖顶
-    cap_z = height * 0.22 + glass_h
-    add_cyl(f"{name}_CapCollar", radius * 1.06, radius * 1.18, height * 0.07, 12, (0, 0, cap_z + height * 0.035), (0, 0, 0), mats["brass"], col, grp)
-    add_cyl(f"{name}_CapDome", radius * 1.06, radius * 0.34, height * 0.13, 12, (0, 0, cap_z + height * 0.13), (0, 0, 0), mats["copper"], col, grp)
-    add_sphere(f"{name}_Finial", radius * 0.22, (0, 0, cap_z + height * 0.22), (1, 1, 1.2), (0, 0, 0), mats["brass_bright"], col, grp, 8, 6)
     return grp
 
 
@@ -262,48 +257,47 @@ def add_truss_arch_span(
     col,
     parent,
 ):
-    """生成抛物线拱形黄铜桁架机械小桥（拱肋 + 木桥板 + X 交叉斜撑护栏 + 铆钉节点）。"""
+    """生成轻量抛物线拱形古铜桁架小桥（石铜桥墩 + 12 块木桥板 + 双拱肋 + X 交叉护栏）。"""
     grp = make_empty(name, (0, 0, 0), col, parent)
 
     def arch_z(t: float) -> float:
-        # t in [0, 1]，两端 0，中跨 arch_h
         return arch_h * (1.0 - (2.0 * t - 1.0) ** 2)
 
     half_w = width * 0.5
     half_s = span * 0.5
 
-    # 1. 四座石铜铆钉桥墩
+    # 1. 四座简洁石铜桥墩与端柱铜球
     for sx in [-1, 1]:
         for sy in [-1, 1]:
             px = sx * (half_s + 0.06)
-            py = sy * (half_w + 0.035)
-            add_beveled_box(f"{name}_Pier_{sx}_{sy}", (0.18, 0.13, 0.24), (px, py, 0.04), (0, 0, 0), mats["stone_base"], col, grp, bevel=0.018, segs=1)
-            add_beveled_box(f"{name}_PierCap_{sx}_{sy}", (0.21, 0.16, 0.045), (px, py, 0.175), (0, 0, 0), mats["bronze"], col, grp, bevel=0.008, segs=1)
-            add_cyl(f"{name}_PostEnd_{sx}_{sy}", 0.032, 0.028, 0.28, 8, (px, py, 0.32), (0, 0, 0), mats["brass"], col, grp)
-            add_sphere(f"{name}_PostBall_{sx}_{sy}", 0.04, (px, py, 0.48), (1, 1, 1), (0, 0, 0), mats["brass_bright"], col, grp, 8, 6)
+            py = sy * (half_w + 0.032)
+            add_beveled_box(f"{name}_Pier_{sx}_{sy}", (0.17, 0.12, 0.22), (px, py, 0.04), (0, 0, 0), mats["stone_base"], col, grp, bevel=0.012, segs=1)
+            add_beveled_box(f"{name}_PierCap_{sx}_{sy}", (0.20, 0.15, 0.04), (px, py, 0.165), (0, 0, 0), mats["bronze"], col, grp, bevel=0.006, segs=1)
+            add_cyl(f"{name}_PostEnd_{sx}_{sy}", 0.028, 0.024, 0.26, 6, (px, py, 0.30), (0, 0, 0), mats["brass"], col, grp)
+            add_sphere(f"{name}_PostBall_{sx}_{sy}", 0.036, (px, py, 0.45), (1, 1, 1), (0, 0, 0), mats["brass_bright"], col, grp, 6, 5)
 
-    # 2. 沿拱曲线铺设 14 块独立圆弧木桥面板
-    plank_n = max(12, segments * 2)
+    # 2. 沿拱曲线铺设 12 块弧形木桥面板
+    plank_n = 12
     for i in range(plank_n):
         t = (i + 0.5) / plank_n
         x = (t - 0.5) * span
-        z = arch_z(t) + 0.12
+        z = arch_z(t) + 0.11
         dz_dt = -4.0 * arch_h * (2.0 * t - 1.0)
         slope = math.atan2(dz_dt, span)
         add_beveled_box(
             f"{name}_Plank_{i}",
-            (span / plank_n * 0.92, width * 0.96, 0.036),
+            (span / plank_n * 0.92, width * 0.96, 0.034),
             (x, 0, z),
             (0, -slope, 0),
             mats["wood_plank"],
             col,
             grp,
-            bevel=0.006,
-            segs=1,
+            bevel=0.0,
+            segs=0,
         )
 
-    # 3. 双侧主拱肋 + 扶手上弦 + 竖杆 + X 形交叉斜撑
-    rail_h = 0.22
+    # 3. 双侧主拱肋 + 扶手上弦 + 竖杆 + X 交叉斜撑（去除中间多余球节点大幅减面）
+    rail_h = 0.20
     for sy in [-1, 1]:
         ry = sy * half_w
         pts_deck = []
@@ -311,22 +305,19 @@ def add_truss_arch_span(
         for i in range(segments + 1):
             t = i / segments
             x = (t - 0.5) * span
-            zd = arch_z(t) + 0.12
+            zd = arch_z(t) + 0.11
             pts_deck.append(Vector((x, ry, zd)))
             pts_top.append(Vector((x, ry, zd + rail_h)))
-            # 竖向桁架杆
-            add_cyl(f"{name}_Vert_{sy}_{i}", 0.014, 0.014, rail_h, 6, (x, ry, zd + rail_h * 0.5), (0, 0, 0), mats["brass"], col, grp)
-            add_sphere(f"{name}_NodeD_{sy}_{i}", 0.022, (x, ry, zd), (1, 1, 1), (0, 0, 0), mats["copper"], col, grp, 6, 5)
-            add_sphere(f"{name}_NodeT_{sy}_{i}", 0.022, (x, ry, zd + rail_h), (1, 1, 1), (0, 0, 0), mats["brass_bright"], col, grp, 6, 5)
+            add_cyl(f"{name}_Vert_{sy}_{i}", 0.012, 0.012, rail_h, 5, (x, ry, zd + rail_h * 0.5), (0, 0, 0), mats["brass"], col, grp)
         for i in range(segments):
             for tag, p0, p1, r, mk in [
-                ("Rib", pts_deck[i], pts_deck[i + 1], 0.024, "bronze"),
-                ("Hand", pts_top[i], pts_top[i + 1], 0.018, "brass_bright"),
-                ("XA", pts_deck[i], pts_top[i + 1], 0.010, "brass"),
-                ("XB", pts_top[i], pts_deck[i + 1], 0.010, "brass"),
+                ("Rib", pts_deck[i], pts_deck[i + 1], 0.022, "bronze"),
+                ("Hand", pts_top[i], pts_top[i + 1], 0.016, "brass_bright"),
+                ("XA", pts_deck[i], pts_top[i + 1], 0.009, "brass"),
+                ("XB", pts_top[i], pts_deck[i + 1], 0.009, "brass"),
             ]:
                 v = p1 - p0
                 mid = (p0 + p1) * 0.5
                 rot = v.normalized().to_track_quat("Z", "Y").to_euler()
-                add_cyl(f"{name}_{tag}_{sy}_{i}", r, r, v.length, 6, tuple(mid), tuple(rot), mats[mk], col, grp)
+                add_cyl(f"{name}_{tag}_{sy}_{i}", r, r, v.length, 5, tuple(mid), tuple(rot), mats[mk], col, grp)
     return grp

@@ -25,8 +25,8 @@ from steampunk.primitives import add_spur_gear, add_rivet_ring
 def _create_airship_envelope(name, length, max_r, mat, col, parent):
     """创建带 16 瓣纵棱起伏的纺锤形飞艇气囊（沿 Y 轴延伸，车头朝 -Y）。"""
     bm = bmesh.new()
-    rings = 18
-    segs = 24
+    rings = 12
+    segs = 16
     ring_verts = []
     for ri in range(rings):
         t = ri / (rings - 1)  # 0=船头(-Y), 1=船尾(+Y)
@@ -96,13 +96,12 @@ def _build_airship(mats: dict, col):
     env_grp = make_empty("SP_Airship_EnvelopeGrp", (0, 0, env_z), col, root)
     _create_airship_envelope("SP_Airship_Envelope", length, max_r, mats["airship_canvas"], col, env_grp)
 
-    # 5 道铆钉黄铜箍环 + 沿纵轴分布
+    # 5 道黄铜箍环（移除 60 颗微小铆钉球大幅减面）
     for idx, t in enumerate([0.16, 0.32, 0.50, 0.68, 0.84]):
         y = (t - 0.5) * length
         s = math.sin(t * math.pi)
         r = max_r * (s ** 0.72) * (1.08 - 0.24 * t) + 0.015
-        add_torus(f"SP_Airship_Band_{idx}", r, 0.022, 24, 6, (0, y, 0), (math.pi * 0.5, 0, 0), mats["brass"], col, env_grp)
-        add_rivet_ring(f"SP_Airship_Riv_{idx}", r + 0.016, 12, 0.012, (0, y, 0), (0, 0, 0), mats["brass_bright"], col, env_grp, axis="Y")
+        add_torus(f"SP_Airship_Band_{idx}", r, 0.022, 18, 5, (0, y, 0), (math.pi * 0.5, 0, 0), mats["brass"], col, env_grp)
 
     # 顶部/底部弧形黄铜龙骨脊条
     for sz in [-1, 1]:
@@ -172,8 +171,8 @@ def _build_airship(mats: dict, col):
 def _create_balloon_envelope(name, height, max_r, mat, col, parent):
     """创建复古膨润泪滴形热气球球囊（带 12 瓣轻微鼓包起伏）。"""
     bm = bmesh.new()
-    rings = 16
-    segs = 24
+    rings = 12
+    segs = 16
     ring_verts = []
     for ri in range(rings):
         t = ri / (rings - 1)  # 0=下燃烧口, 1=顶冠

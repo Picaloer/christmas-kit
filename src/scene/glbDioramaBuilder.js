@@ -230,12 +230,14 @@ export function buildMarketGlb(rightParent, m, glbAssets, foldLinesOut, emissive
     [1.32, -1.08],
     [1.56, 0.56],
   ];
+  const woodPoles = [];
   const poleTops = poleCoords.map(([px, pz]) => {
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 1.05, 6), m.barkDark);
     pole.position.set(px, 0.525, pz);
     pole.castShadow = true;
     markIgnore(pole);
     marketRoot.add(pole);
+    woodPoles.push(pole);
     return new THREE.Vector3(px, 1.02, pz);
   });
 
@@ -300,6 +302,7 @@ export function buildMarketGlb(rightParent, m, glbAssets, foldLinesOut, emissive
   return {
     marketRoot,
     poleCoords,
+    woodPoles,
     update(elapsed, nightFactor, cheering) {
       villagers.forEach((v, idx) => {
         const amp = cheering ? 0.16 : 0.035;
@@ -388,6 +391,7 @@ export function buildWindmillGlb(rightParent, m, glbAssets, foldLinesOut, tagLan
   rightParent.add(root);
 
   return {
+    root,
     update(angle) {
       if (rotor) rotor.rotation.z = -angle;
     },
@@ -522,6 +526,8 @@ export function buildAccordionTreePlazaGlb(
   let spinAngle = 0;
   return {
     treeWrap,
+    treeSpinGroup,
+    starGroup,
     leftPlazaGroup,
     rightPlazaGroup,
     update(dt, elapsed, nightFactor, spinBoost, musicActive) {

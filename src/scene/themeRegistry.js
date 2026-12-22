@@ -40,10 +40,14 @@ export function computeSteampunkMorphWaves(progress) {
     treeStarOut: 1 - smoothstep(0.1, 0.3, p),
     /** 树顶黄铜天体仪升起展开权重 */
     orrery: smoothstep(0.22, 0.56, p),
-    /** 雪地咬合齿轮群 + 冰湖拱形黄铜桁架桥 + 复古多臂路灯升起权重 */
-    ground: smoothstep(0.18, 0.58, p),
-    /** 4 栋小屋铜管/钟表/齿轮套件 + 木马齿轮底座 + 风车切换 + 市集齿轮灯柱权重 */
-    buildings: smoothstep(0.28, 0.72, p),
+    /** 冰湖拱形古铜桁架桥平滑凝现权重 */
+    bridge: smoothstep(0.16, 0.56, p),
+    /** 雪边克制暗铜小齿轮权重 */
+    ground: smoothstep(0.20, 0.58, p),
+    /** 4 栋小屋差异化内嵌套件 + 木马外齿圈 + 原木蒸汽风车切换权重 */
+    buildings: smoothstep(0.26, 0.70, p),
+    /** 冬日市集 4 根原木灯柱原位替换古铜齿轮灯柱权重 */
+    market: smoothstep(0.28, 0.64, p),
     /** 原纸艺小火车退场权重（1=显示，0=缩回） */
     trainPaper: 1 - smoothstep(0.42, 0.62, p),
     /** 蒸汽朋克黄铜列车接管权重（在 0.46~0.62 与纸艺车饱满交叠，配合蒸汽幕平滑交接） */

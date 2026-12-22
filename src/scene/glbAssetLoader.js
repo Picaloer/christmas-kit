@@ -43,18 +43,18 @@ const PROTECTED_PATTERNS = [
   /^Skater_\d+$/,
   /^Prop_(Lamp|Bench|Gift_\d+)$/,
   /^Tree_(Root|SpinGroup|Star|FairyBulb_\d+)$/,
-  // sp_*.glb 蒸汽朋克资产
+  // sp_*.glb 蒸汽朋克资产（新版原生一体拆件边界）
   /^SP_TreePlaza_(Left|Right)$/,
   /^SP_TreeCollar_Root$/,
   /^SP_Collar_(Gear|SatGear)_\d+$/,
   /^SP_Orrery_(Root|Ring_\d+|SideGear_0)$/,
   /^SP_Train_(Engine|Tender|Rod_L|Rod_R|Coach_\d+|Wheel_\d+)$/,
   /^SP_PondBridge_Root$/,
-  /^SP_GroundGear_[LMS]$/,
-  /^SP_Lamp_(Steampunk|CollarGear)$/,
+  /^SP_GroundGear_[MS]$/,
   /^SP_Market_(GearPole|PoleGear)$/,
-  /^SP_Cottage_(WallKit|RoofKit|HandM|Gear_\d+|RoofGear_\d+)$/,
-  /^SP_Carousel_(GearKit|RingGear|SatGear_\d+)$/,
+  /^SP_Cottage_(Wall|Roof)_[ABC]$/,
+  /^SP_Cottage_(HandM|Gear_\d+)$/,
+  /^SP_Carousel_(GearKit|RingGear)$/,
   /^SP_Windmill_(Root|Rotor)$/,
   /^SP_Airship_(Root|Prop(Rear|L|R))$/,
   /^SP_Balloon_(Red|Teal|Purple)$/,
@@ -357,21 +357,21 @@ function normalizeGlbMaterials(root, maxAnisotropy = 8, opts = {}) {
       mat.metalness = 0.0;
     }
     if (mName.includes('Mat_SP_BrassBright')) {
-      mat.metalness = 0.88;
-      mat.roughness = 0.2;
-      mat.envMapIntensity = 1.35;
+      mat.metalness = 0.8;
+      mat.roughness = 0.28;
+      mat.envMapIntensity = 1.08;
     } else if (mName.includes('Mat_SP_Brass') || mName.includes('GoldBrass') || mName.includes('Brass')) {
-      mat.metalness = 0.84;
-      mat.roughness = 0.25;
-      if (mName.includes('Mat_SP_')) mat.envMapIntensity = 1.25;
+      mat.metalness = 0.76;
+      mat.roughness = 0.34;
+      if (mName.includes('Mat_SP_')) mat.envMapIntensity = 1.02;
     } else if (mName.includes('Mat_SP_Copper') || mName.includes('CopperWarm')) {
-      mat.metalness = 0.88;
-      mat.roughness = 0.22;
-      if (mName.includes('Mat_SP_')) mat.envMapIntensity = 1.2;
+      mat.metalness = 0.78;
+      mat.roughness = 0.32;
+      if (mName.includes('Mat_SP_')) mat.envMapIntensity = 1.02;
     } else if (mName.includes('Mat_SP_Bronze') || mName.includes('Mat_SP_Iron')) {
-      mat.metalness = 0.72;
-      mat.roughness = 0.36;
-      mat.envMapIntensity = 1.05;
+      mat.metalness = 0.66;
+      mat.roughness = 0.42;
+      mat.envMapIntensity = 0.92;
     }
     // 适度收敛凹凸强度，避免核显驱动在极端斜角产生 NaN 法线闪黑块
     if (mat.bumpMap && typeof mat.bumpScale === 'number' && mat.bumpScale > 0.03) {
@@ -414,7 +414,7 @@ export async function loadHeroGlbAssets(baseUrl = './assets/models/', maxAnisotr
   try {
     const loaded = await Promise.all(
       entries.map(async ([key, filename]) => {
-        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=15`);
+        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=18`);
         normalizeGlbMaterials(gltf.scene, maxAnisotropy, { defaultCastShadow: true });
         optimizeGlbSubtree(gltf.scene);
         return [key, gltf.scene];
@@ -442,7 +442,7 @@ export async function loadSteampunkGlbAssets(baseUrl = './assets/models/', maxAn
   try {
     const loaded = await Promise.all(
       entries.map(async ([key, filename]) => {
-        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=15`);
+        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=18`);
         // 细碎装饰套件/空中编队默认关闭投影以大幅减轻 Shadow Map 通路开销；列车与风车保留立体投影
         const castShadow = key === 'train' || key === 'carouselWindmill';
         normalizeGlbMaterials(gltf.scene, maxAnisotropy, { defaultCastShadow: castShadow });

@@ -1,15 +1,12 @@
 /**
- * 模块职责：将 Blender 5.2 导出的 6 组蒸汽朋克模块化机械 .glb 装配进立体书场景层级，
- * 并由单一归一化过渡进度 progress ∈ [0, 1] 驱动分阶段机械变形、咬合齿轮旋转、列车无缝接轨、
- * 飞艇/热气球/机械鸟巡航与过渡蒸汽火花特效。
- *
- * 零穿模契约：
- *   - 双半圆黄铜阶环严格按 X<0 / X>0 挂入 leftTerrain / rightTerrain；
- *   - 圣诞树腰环与天体仪挂入 treeSpinGroup，自动随 V-Fold 中轴折叠；
- *   - 4 栋小屋改造套件分别挂入各自 root 与 roofLocal（03 号小屋掀顶无缝同步）；
- *   - 冰湖拱桥、雪地齿轮群与路灯严格分挂左右书页并避开铁轨与滑冰轨迹；
- *   - 蒸汽朋克列车与原纸艺列车共用同一条 trackCurve 与动态跨页吸附逻辑；
- *   - 空中编队（飞艇、3 热气球、2 机械鸟）仅在书本充分展开（>140°）时渐显。
+ * 模块职责：将重做后的 6 组原生一体蒸汽朋克 .glb 装配进立体书场景层级，
+ * 并由单一归一化过渡进度 progress ∈ [0, 1] 驱动逐建筑错峰原位融合过渡：
+ *   - 01 圣诞树：树腰第 2 层纸松平滑内收，双层中空齿圈与爱迪生玻璃罩提灯原生嵌入；五角星淡出、轻盈天体仪升起；
+ *   - 02 小火车：同轨同速同位无缝交接，共享同一盏 SpotLight 前照灯；
+ *   - 03 暖心小屋：4 栋小屋按 [A, B, C, A] 差异化低矮内嵌钟盘/细铜管/风向标/檐下暗铜小齿轮（03 号随屋顶掀开）；
+ *   - 04 冬日市集：在原 4 根木灯柱完全相同坐标原位替换为纤细古铜齿轮灯柱；
+ *   - 05 冰湖拱桥：拱桥平滑凝现并附柔和暖金蓝图余辉，雪边仅保留 4 枚克制暗铜小齿轮；
+ *   - 06 木马/风车/天空编队：木马贴底单圈齿圈、原木蒸汽风车同位切换、飞艇/热气球/机械鸟高空柔现微降。
  */
 import * as THREE from 'three';
 import { clamp, lerp } from '../utils/math.js';
@@ -35,23 +32,23 @@ function collectEmissiveEntries(root, outEntries, dayScale = 0.65, nightScale = 
       seen.add(mat.uuid);
       outEntries.push({
         mat,
-        day: mn.includes('Filament') || mn.includes('Moon') || mn.includes('Sun') || mn.includes('Burner') ? 1.55 : dayScale,
-        night: mn.includes('Filament') || mn.includes('Moon') || mn.includes('Sun') || mn.includes('Burner') ? 3.4 : nightScale,
+        day: mn.includes('Filament') || mn.includes('Moon') || mn.includes('Sun') || mn.includes('Burner') ? 1.45 : dayScale,
+        night: mn.includes('Filament') || mn.includes('Moon') || mn.includes('Sun') || mn.includes('Burner') ? 3.2 : nightScale,
       });
     }
   });
 }
 
-/** 弹性微弹出曲线（用于机械零部件从书页中利落升起落位） */
+/** 柔和机械落位曲线（适度收敛过冲，贴合优雅纸艺呼吸感） */
 function easeOutMechanical(t) {
   const x = clamp(t, 0, 1);
-  const c1 = 1.15;
+  const c1 = 0.85;
   const c3 = c1 + 1;
   return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
 }
 
 /**
- * 构建完整的蒸汽朋克机械风格转换层。
+ * 构建完整的原生一体蒸汽朋克风格转换层。
  */
 export function createSteampunkLayer(opts) {
   const {
@@ -90,9 +87,7 @@ export function createSteampunkLayer(opts) {
   const spinningGears = []; // { obj, axis: 'x'|'y'|'z', speed }
   const bobbers = []; // { obj, basePos, ampY, freq, phase, rotAmp }
 
-  // 零新增动态灯光：所有暖光由自发光材质 + Bloom + 共享现有列车/圣诞树灯光呈现，避免着色器重编译与 GPU TDR
-
-  // ==================== 1. 中央双半圆黄铜广场 + 圣诞树齿轮灯笼腰环 + 树顶天体仪 ====================
+  // ==================== 1. 01 圣诞树：两级外镶边半圆环 + 树腰嵌入灯笼画廊 + 轻盈天体仪 ====================
   const plazaLeft = cloneGlbNode(spAssets.treeClockwork, 'SP_TreePlaza_Left');
   const plazaRight = cloneGlbNode(spAssets.treeClockwork, 'SP_TreePlaza_Right');
   if (plazaLeft) {
@@ -114,15 +109,15 @@ export function createSteampunkLayer(opts) {
     collarRoot.position.set(0, 0.0, 0);
     collarRoot.visible = false;
     markIgnore(collarRoot);
-    collectEmissiveEntries(collarRoot, spEmissives, 1.4, 3.2);
-    // 3 层反向咬合大齿圈 + 8 枚行星小齿轮（Three.js 中水平绕 Y 轴转动）
-    for (let i = 0; i < 3; i++) {
+    collectEmissiveEntries(collarRoot, spEmissives, 1.35, 3.0);
+    // 2 层反向啮合中空大齿圈 + 4 枚内嵌行星小齿轮
+    for (let i = 0; i < 2; i++) {
       const g = collarRoot.getObjectByName(`SP_Collar_Gear_${i}`);
-      if (g) spinningGears.push({ obj: g, axis: 'y', speed: i % 2 === 0 ? 0.55 : -0.72 });
+      if (g) spinningGears.push({ obj: g, axis: 'y', speed: i === 0 ? 0.48 : -0.62 });
     }
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 4; i++) {
       const g = collarRoot.getObjectByName(`SP_Collar_SatGear_${i}`);
-      if (g) spinningGears.push({ obj: g, axis: 'y', speed: i % 2 === 0 ? -1.4 : 1.4 });
+      if (g) spinningGears.push({ obj: g, axis: 'y', speed: i % 2 === 0 ? -1.25 : 1.25 });
     }
     treeSpinGroup.add(collarRoot);
   }
@@ -133,131 +128,108 @@ export function createSteampunkLayer(opts) {
     orreryRoot.position.set(0, 4.02, 0);
     orreryRoot.visible = false;
     markIgnore(orreryRoot);
-    collectEmissiveEntries(orreryRoot, spEmissives, 1.6, 3.6);
+    collectEmissiveEntries(orreryRoot, spEmissives, 1.5, 3.4);
     for (let i = 0; i < 3; i++) {
       const r = orreryRoot.getObjectByName(`SP_Orrery_Ring_${i}`);
-      if (r) orreryRings.push({ obj: r, speed: i === 0 ? 0.78 : i === 1 ? -0.52 : 0.34 });
+      if (r) orreryRings.push({ obj: r, speed: i === 0 ? 0.72 : i === 1 ? -0.48 : 0.30 });
     }
     const sideGear = orreryRoot.getObjectByName('SP_Orrery_SideGear_0');
-    if (sideGear) spinningGears.push({ obj: sideGear, axis: 'x', speed: 1.5 });
+    if (sideGear) spinningGears.push({ obj: sideGear, axis: 'x', speed: 1.4 });
     treeSpinGroup.add(orreryRoot);
   }
 
-  // ==================== 2. 冰湖拱形黄铜桁架桥 + 雪地咬合齿轮群 + 多臂复古黄铜路灯 ====================
-  const groundGroupItems = [];
-
+  // ==================== 2. 05 冰湖古铜 X 桁架拱桥 + 极克制雪边暗铜小齿轮（4 枚） ====================
   const pondBridge = cloneGlbNode(spAssets.bridgeGears, 'SP_PondBridge_Root');
+  const bridgeTintMats = [];
   if (pondBridge) {
-    // 精准跨在左前冰湖后颈凹口处（避开滑冰小人椭圆与外环铁轨），仅拱桥开启投影保留立体感
     pondBridge.position.set(-4.08, 0.04, 0.88);
     pondBridge.rotation.y = 0.52;
     pondBridge.scale.setScalar(0.92);
     pondBridge.visible = false;
+    // 为拱桥独立克隆材质以便在蓝图凝桥中段叠加柔和暖金自发光脉冲
+    const seenMat = new Map();
     pondBridge.traverse((c) => {
-      if (c.isMesh) c.castShadow = true;
+      if (!c.isMesh) return;
+      c.castShadow = true;
+      if (c.material) {
+        if (!seenMat.has(c.material.uuid)) {
+          const cloned = c.material.clone();
+          cloned.emissive = new THREE.Color(0xc99640);
+          cloned.emissiveIntensity = 0;
+          seenMat.set(c.material.uuid, cloned);
+          bridgeTintMats.push(cloned);
+        }
+        c.material = seenMat.get(c.material.uuid);
+      }
     });
     markIgnore(pondBridge);
     leftTerrain.add(pondBridge);
-    groundGroupItems.push({ obj: pondBridge, baseScale: 0.92, baseY: 0.04, delay: 0.08 });
   }
 
-  // 散落于雪地四周安全空地的咬合黄铜齿轮群（按 X<0 / X>0 严格挂载到左右书页）
+  // 左右书页各仅保留 1 对低矮暗铜小齿轮贴地缓慢咬合，彻底告别旧版杂乱满地大齿轮
+  const groundGroupItems = [];
   const gearClusters = [
-    { x: -1.45, z: 0.92, node: 'SP_GroundGear_L', s: 0.78, speed: 0.45 },
-    { x: -1.04, z: 1.24, node: 'SP_GroundGear_M', s: 0.74, speed: -0.68 },
-    { x: -6.48, z: 3.12, node: 'SP_GroundGear_L', s: 0.72, speed: -0.4 },
-    { x: -6.22, z: 2.52, node: 'SP_GroundGear_S', s: 0.85, speed: 0.92 },
-    { x: -5.45, z: -2.42, node: 'SP_GroundGear_M', s: 0.82, speed: 0.58 },
-    { x: 1.48, z: 1.15, node: 'SP_GroundGear_M', s: 0.86, speed: 0.56 },
-    { x: 1.88, z: 0.76, node: 'SP_GroundGear_S', s: 0.82, speed: -0.88 },
-    { x: 5.92, z: 3.35, node: 'SP_GroundGear_L', s: 0.76, speed: 0.42 },
-    { x: 6.32, z: 2.75, node: 'SP_GroundGear_M', s: 0.72, speed: -0.62 },
-    { x: 5.45, z: -1.65, node: 'SP_GroundGear_S', s: 0.9, speed: 0.75 },
+    { x: -1.42, z: 0.96, node: 'SP_GroundGear_M', s: 0.72, speed: 0.42 },
+    { x: -1.08, z: 1.18, node: 'SP_GroundGear_S', s: 0.70, speed: -0.66 },
+    { x: 1.46, z: 1.12, node: 'SP_GroundGear_M', s: 0.72, speed: -0.44 },
+    { x: 1.80, z: 0.86, node: 'SP_GroundGear_S', s: 0.68, speed: 0.68 },
   ];
   gearClusters.forEach((gc, idx) => {
     const g = cloneGlbNode(spAssets.bridgeGears, gc.node);
     if (!g) return;
-    g.position.set(gc.x, 0.02, gc.z);
+    g.position.set(gc.x, 0.014, gc.z);
     g.scale.setScalar(gc.s);
     g.visible = false;
     markIgnore(g);
     (gc.x < 0 ? leftTerrain : rightTerrain).add(g);
     spinningGears.push({ obj: g, axis: 'y', speed: gc.speed });
-    groundGroupItems.push({ obj: g, baseScale: gc.s, baseY: 0.02, delay: idx * 0.04 });
+    groundGroupItems.push({ obj: g, baseScale: gc.s, baseY: 0.014, delay: idx * 0.08 });
   });
 
-  // 4 盏多臂复古黄铜路灯（点缀书页四角步道旁）
-  const spLampSpots = [
-    { x: -5.3, z: 4.55, rot: 0.25 },
-    { x: 5.35, z: 4.55, rot: -0.25 },
-    { x: -2.02, z: 0.22, rot: 0.8 },
-    { x: 2.02, z: -0.15, rot: -0.8 },
-  ];
-  spLampSpots.forEach((ls, idx) => {
-    const lamp = cloneGlbNode(spAssets.bridgeGears, 'SP_Lamp_Steampunk', false);
-    if (!lamp) return;
-    lamp.position.set(ls.x, 0.02, ls.z);
-    lamp.rotation.y = ls.rot;
-    lamp.scale.setScalar(0.95);
-    lamp.visible = false;
-    markIgnore(lamp);
-    collectEmissiveEntries(lamp, spEmissives, 0.75, 2.8);
-    const cg = lamp.getObjectByName('SP_Lamp_CollarGear');
-    if (cg) spinningGears.push({ obj: cg, axis: 'z', speed: idx % 2 === 0 ? 1.1 : -1.1 });
-    (ls.x < 0 ? leftTerrain : rightTerrain).add(lamp);
-    groundGroupItems.push({ obj: lamp, baseScale: 0.95, baseY: 0.02, delay: 0.1 + idx * 0.05 });
-  });
-
-  // ==================== 3. 建筑改造套件：4 栋小屋 + 木马底座 + 机械风车 + 市集齿轮灯柱 ====================
+  // ==================== 3. 建筑套件：4 栋差异化小屋 [A,B,C,A] + 木马贴底单圈齿圈 + 原木蒸汽风车 + 市集原位铜柱 ====================
   const buildingItems = [];
 
-  // 3A. 4 栋暖心小屋铜管/钟表/齿轮套件（03 号屋顶齿轮随屋顶掀开！）
+  // 3A. 4 栋暖心小屋差异化低矮内嵌套件（03 号屋顶部件继续挂载 roofLocal 随掀顶同步）
   const cottageNodes = cottagesResult?.cottageNodes || [];
+  const cottageVariants = ['A', 'B', 'C', 'A'];
   cottageNodes.forEach((cn, idx) => {
-    const wallKit = cloneGlbNode(spAssets.cottageKit, 'SP_Cottage_WallKit');
+    const variant = cottageVariants[idx % cottageVariants.length];
+    const wallKit = cloneGlbNode(spAssets.cottageKit, `SP_Cottage_Wall_${variant}`);
     if (wallKit) {
       wallKit.visible = false;
       markIgnore(wallKit);
-      for (const gn of ['SP_Cottage_Gear_0', 'SP_Cottage_Gear_1']) {
-        const g = wallKit.getObjectByName(gn);
-        if (g) spinningGears.push({ obj: g, axis: 'z', speed: gn.endsWith('0') ? 0.85 : -1.05 });
-      }
       const hm = wallKit.getObjectByName('SP_Cottage_HandM');
-      if (hm) spinningGears.push({ obj: hm, axis: 'z', speed: -0.25 });
+      if (hm) spinningGears.push({ obj: hm, axis: 'z', speed: -0.22 });
+      for (const gn of ['SP_Cottage_Gear_0', 'SP_Cottage_Gear_1', 'SP_Cottage_Gear_2']) {
+        const g = wallKit.getObjectByName(gn);
+        if (g) spinningGears.push({ obj: g, axis: 'z', speed: gn.endsWith('1') ? -0.78 : 0.56 });
+      }
       cn.root.add(wallKit);
       buildingItems.push({ obj: wallKit, baseScale: 1.0, baseY: 0, delay: idx * 0.06, mode: 'scale' });
     }
     if (cn.roofLocal) {
-      const roofKit = cloneGlbNode(spAssets.cottageKit, 'SP_Cottage_RoofKit');
+      const roofKit = cloneGlbNode(spAssets.cottageKit, `SP_Cottage_Roof_${variant}`);
       if (roofKit) {
         roofKit.visible = false;
         markIgnore(roofKit);
-        for (const gn of ['SP_Cottage_RoofGear_0', 'SP_Cottage_RoofGear_1']) {
-          const g = roofKit.getObjectByName(gn);
-          if (g) spinningGears.push({ obj: g, axis: 'z', speed: gn.endsWith('0') ? 0.62 : -0.9 });
-        }
         cn.roofLocal.add(roofKit);
         buildingItems.push({ obj: roofKit, baseScale: 1.0, baseY: 0, delay: 0.05 + idx * 0.06, mode: 'scale' });
       }
     }
   });
 
-  // 3B. 旋转木马黄铜齿轮底座与冠饰套件
+  // 3B. 旋转木马贴底纤细古铜外齿圈与顶冠
   const carouselKit = cloneGlbNode(spAssets.carouselWindmill, 'SP_Carousel_GearKit');
   if (carouselKit && carouselResult?.root) {
     carouselKit.visible = false;
     markIgnore(carouselKit);
     const ring = carouselKit.getObjectByName('SP_Carousel_RingGear');
-    if (ring) spinningGears.push({ obj: ring, axis: 'y', speed: 0.42 });
-    for (let i = 0; i < 4; i++) {
-      const sg = carouselKit.getObjectByName(`SP_Carousel_SatGear_${i}`);
-      if (sg) spinningGears.push({ obj: sg, axis: 'y', speed: -1.18 });
-    }
+    if (ring) spinningGears.push({ obj: ring, axis: 'y', speed: 0.36 });
     carouselResult.root.add(carouselKit);
     buildingItems.push({ obj: carouselKit, baseScale: 1.0, baseY: 0, delay: 0.08, mode: 'scaleY' });
   }
 
-  // 3C. 蒸汽朋克机械风车（与原纸风车同位无缝交叉切换）
+  // 3C. 原生一体原木蒸汽风车（与原纸风车同位无缝交叉切换）
   const spWindmill = cloneGlbNode(spAssets.carouselWindmill, 'SP_Windmill_Root', false);
   let spWindmillRotor = null;
   if (spWindmill) {
@@ -266,28 +238,30 @@ export function createSteampunkLayer(opts) {
     spWindmill.scale.setScalar(0.76);
     spWindmill.visible = false;
     markIgnore(spWindmill);
-    collectEmissiveEntries(spWindmill, spEmissives, 0.72, 2.6);
+    collectEmissiveEntries(spWindmill, spEmissives, 0.72, 2.5);
     spWindmillRotor = spWindmill.getObjectByName('SP_Windmill_Rotor');
     rightArch.add(spWindmill);
   }
 
-  // 3D. 市集 2 根齿轮顶机械灯柱（放在市集左右前外侧）
-  if (marketResult?.marketRoot) {
-    for (const [px, pz] of [[-1.62, 0.62], [1.62, 0.62]]) {
+  // 3D. 冬日市集：在原 4 根木灯柱完全相同坐标原位替换为古铜齿轮灯柱
+  const marketGearPoles = [];
+  const woodPoles = marketResult?.woodPoles || [];
+  if (marketResult?.marketRoot && Array.isArray(marketResult.poleCoords)) {
+    marketResult.poleCoords.forEach(([px, pz], idx) => {
       const mp = cloneGlbNode(spAssets.bridgeGears, 'SP_Market_GearPole', false);
-      if (!mp) continue;
+      if (!mp) return;
       mp.position.set(px, 0, pz);
+      mp.rotation.y = px < 0 ? 0.25 : -0.25;
       mp.visible = false;
       markIgnore(mp);
-      collectEmissiveEntries(mp, spEmissives, 0.8, 2.7);
       const pg = mp.getObjectByName('SP_Market_PoleGear');
-      if (pg) spinningGears.push({ obj: pg, axis: 'z', speed: px < 0 ? 0.95 : -0.95 });
+      if (pg) spinningGears.push({ obj: pg, axis: 'z', speed: idx % 2 === 0 ? 0.85 : -0.85 });
       marketResult.marketRoot.add(mp);
-      buildingItems.push({ obj: mp, baseScale: 1.0, baseY: 0, delay: 0.14, mode: 'scaleY' });
-    }
+      marketGearPoles.push({ obj: mp, delay: idx * 0.06 });
+    });
   }
 
-  // ==================== 4. 蒸汽朋克黄铜列车编组（同轨同位无缝接管） ====================
+  // ==================== 4. 02 蒸汽朋克红铜黄铜列车（同轨同位无缝接管） ====================
   const spEngine = new THREE.Group();
   spEngine.visible = false;
   const engMesh = cloneGlbNode(spAssets.train, 'SP_Train_Engine', false);
@@ -295,7 +269,7 @@ export function createSteampunkLayer(opts) {
   const spRods = [];
   if (engMesh) {
     spEngine.add(engMesh);
-    collectEmissiveEntries(engMesh, spEmissives, 0.65, 2.6);
+    collectEmissiveEntries(engMesh, spEmissives, 0.65, 2.5);
     for (let i = 0; i < 6; i++) {
       const w = engMesh.getObjectByName(`SP_Train_Wheel_${i}`);
       if (w) spWheels.push(w);
@@ -320,7 +294,7 @@ export function createSteampunkLayer(opts) {
     const cm = cloneGlbNode(spAssets.train, name, false);
     if (cm) {
       c.add(cm);
-      collectEmissiveEntries(cm, spEmissives, 0.7, 2.5);
+      collectEmissiveEntries(cm, spEmissives, 0.7, 2.4);
     }
     return c;
   });
@@ -337,50 +311,47 @@ export function createSteampunkLayer(opts) {
   });
   const trackLen = trackCurve.getLength();
 
-  // ==================== 5. 空中编队（飞艇 + 3 热气球 + 2 发条机械鸟） ====================
+  // ==================== 5. 06 空中编队（高空柔现微降，不再从地面穿楼窜出） ====================
   const aerialRoot = new THREE.Group();
   aerialRoot.name = 'steampunk-aerial-fleet';
   aerialRoot.visible = false;
   markIgnore(aerialRoot);
   fxRoot.add(aerialRoot);
 
-  // 5A. 维多利亚飞艇
   const airship = cloneGlbNode(spAssets.aerialFleet, 'SP_Airship_Root', false);
   const airshipProps = [];
   if (airship) {
-    airship.scale.setScalar(1.08);
+    airship.scale.setScalar(1.06);
     airship.position.set(3.2, 6.25, -3.55);
     airship.rotation.y = -0.58;
-    collectEmissiveEntries(airship, spEmissives, 0.9, 2.8);
+    collectEmissiveEntries(airship, spEmissives, 0.85, 2.6);
     for (const pn of ['SP_Airship_PropRear', 'SP_Airship_PropL', 'SP_Airship_PropR']) {
       const p = airship.getObjectByName(pn);
       if (p) airshipProps.push(p);
     }
     aerialRoot.add(airship);
-    bobbers.push({ obj: airship, basePos: airship.position.clone(), ampY: 0.22, freq: 0.65, phase: 0.4, rotAmp: 0.035 });
+    bobbers.push({ obj: airship, basePos: airship.position.clone(), baseScale: 1.06, ampY: 0.22, freq: 0.65, phase: 0.4, rotAmp: 0.032 });
   }
 
-  // 5B. 3 只复古菱格纹热气球（严格对应原图左远青金 / 左中绯红金 / 右中紫金）
   const balloonSpecs = [
-    { node: 'SP_Balloon_Teal', pos: [-7.35, 4.75, -4.35], s: 0.98, phase: 0.0 },
-    { node: 'SP_Balloon_Red', pos: [-5.35, 5.85, -4.65], s: 1.24, phase: 1.9 },
-    { node: 'SP_Balloon_Purple', pos: [7.15, 5.0, -3.45], s: 1.12, phase: 3.4 },
+    { node: 'SP_Balloon_Teal', pos: [-7.35, 4.75, -4.35], s: 0.96, phase: 0.0 },
+    { node: 'SP_Balloon_Red', pos: [-5.35, 5.85, -4.65], s: 1.22, phase: 1.9 },
+    { node: 'SP_Balloon_Purple', pos: [7.15, 5.0, -3.45], s: 1.10, phase: 3.4 },
   ];
   balloonSpecs.forEach((bs) => {
     const b = cloneGlbNode(spAssets.aerialFleet, bs.node, false);
     if (!b) return;
     b.position.set(...bs.pos);
     b.scale.setScalar(bs.s);
-    collectEmissiveEntries(b, spEmissives, 1.4, 3.4);
+    collectEmissiveEntries(b, spEmissives, 1.35, 3.2);
     aerialRoot.add(b);
-    bobbers.push({ obj: b, basePos: b.position.clone(), ampY: 0.26, freq: 0.58, phase: bs.phase, rotAmp: 0.04 });
+    bobbers.push({ obj: b, basePos: b.position.clone(), baseScale: bs.s, ampY: 0.25, freq: 0.58, phase: bs.phase, rotAmp: 0.038 });
   });
 
-  // 5C. 2 只关节扑翼发条机械鸟
   const birds = [];
   const birdSpecs = [
-    { pos: [-2.85, 6.05, -2.55], rotY: 0.68, s: 1.05, phase: 0.2 },
-    { pos: [5.45, 5.85, -3.2], rotY: -0.78, s: 0.88, phase: 2.4 },
+    { pos: [-2.85, 6.05, -2.55], rotY: 0.68, s: 1.02, phase: 0.2 },
+    { pos: [5.45, 5.85, -3.2], rotY: -0.78, s: 0.86, phase: 2.4 },
   ];
   birdSpecs.forEach((bs) => {
     const bird = cloneGlbNode(spAssets.aerialFleet, 'SP_MechBird_Root', false);
@@ -388,25 +359,24 @@ export function createSteampunkLayer(opts) {
     bird.position.set(...bs.pos);
     bird.rotation.y = bs.rotY;
     bird.scale.setScalar(bs.s);
-    collectEmissiveEntries(bird, spEmissives, 1.2, 3.0);
+    collectEmissiveEntries(bird, spEmissives, 1.1, 2.8);
     const wingL = bird.getObjectByName('SP_Bird_WingL');
     const wingR = bird.getObjectByName('SP_Bird_WingR');
     const backGear = bird.getObjectByName('SP_Bird_BackGear');
-    if (backGear) spinningGears.push({ obj: backGear, axis: 'y', speed: 2.2 });
+    if (backGear) spinningGears.push({ obj: backGear, axis: 'y', speed: 2.0 });
     aerialRoot.add(bird);
-    birds.push({ obj: bird, wingL, wingR, basePos: bird.position.clone(), phase: bs.phase, baseRotY: bs.rotY });
+    birds.push({ obj: bird, wingL, wingR, basePos: bird.position.clone(), baseScale: bs.s, phase: bs.phase, baseRotY: bs.rotY });
   });
 
-  // ==================== 6. 变形过渡鎏金火星与暖蒸汽脉冲粒子 ====================
-  const sparkCount = 96;
+  // ==================== 6. 变形过渡暖金星尘微光粒子 ====================
+  const sparkCount = 72;
   const sparkPos = new Float32Array(sparkCount * 3);
   const sparkVel = new Float32Array(sparkCount * 3);
-  const sparkLife = new Float32Array(sparkCount);
   const sparkGeo = new THREE.BufferGeometry();
   sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
   const sparkMat = new THREE.PointsMaterial({
-    color: 0xffd175,
-    size: 0.22,
+    color: 0xf4cd7c,
+    size: 0.19,
     transparent: true,
     opacity: 0,
     blending: THREE.AdditiveBlending,
@@ -420,17 +390,16 @@ export function createSteampunkLayer(opts) {
   let sparkActiveTimer = 0;
 
   const triggerSparks = () => {
-    sparkActiveTimer = 1.1;
+    sparkActiveTimer = 1.05;
     for (let i = 0; i < sparkCount; i++) {
       const a = Math.random() * Math.PI * 2;
-      const r = 0.6 + Math.random() * 5.2;
+      const r = 0.6 + Math.random() * 5.0;
       sparkPos[i * 3] = Math.cos(a) * r;
-      sparkPos[i * 3 + 1] = 0.2 + Math.random() * 2.4;
+      sparkPos[i * 3 + 1] = 0.3 + Math.random() * 2.5;
       sparkPos[i * 3 + 2] = Math.sin(a) * r * 0.72;
-      sparkVel[i * 3] = (Math.random() - 0.5) * 0.6;
-      sparkVel[i * 3 + 1] = 1.2 + Math.random() * 2.2;
-      sparkVel[i * 3 + 2] = (Math.random() - 0.5) * 0.6;
-      sparkLife[i] = 0.4 + Math.random() * 0.6;
+      sparkVel[i * 3] = (Math.random() - 0.5) * 0.45;
+      sparkVel[i * 3 + 1] = 0.9 + Math.random() * 1.8;
+      sparkVel[i * 3 + 2] = (Math.random() - 0.5) * 0.45;
     }
     sparkGeo.attributes.position.needsUpdate = true;
   };
@@ -443,14 +412,16 @@ export function createSteampunkLayer(opts) {
     available: true,
     getTrainChimneyAnchor: () => spChimneyAnchor,
     triggerMorphBurst: triggerSparks,
-    /** 着色器预热前短暂展示全部蒸汽朋克网格，避免首次点击风格切换时编译卡顿 */
+    /** 着色器预热前短暂展示全部蒸汽朋克网格，避免首次切换时编译卡顿 */
     setPrewarmVisible(on) {
       if (plazaLeft) plazaLeft.visible = on;
       if (plazaRight) plazaRight.visible = on;
       if (collarRoot) collarRoot.visible = on;
       if (orreryRoot) orreryRoot.visible = on;
+      if (pondBridge) pondBridge.visible = on;
       groundGroupItems.forEach((it) => (it.obj.visible = on));
       buildingItems.forEach((it) => (it.obj.visible = on));
+      marketGearPoles.forEach((it) => (it.obj.visible = on));
       if (spWindmill) spWindmill.visible = on;
       spUnits.forEach((u) => (u.obj.visible = on));
       aerialRoot.visible = on;
@@ -472,29 +443,36 @@ export function createSteampunkLayer(opts) {
       const isFlatOpen = openAngleDeg >= 166;
       const foldShow = openAngleDeg > 20;
 
-      // 进度发生明显变化时释放鎏金火花粒子强化机械重组仪式感
       if (Math.abs(progress - lastProgress) > 0.002) {
         if (sparkActiveTimer < 0.25) triggerSparks();
       }
       lastProgress = progress;
 
-      // 1. 中央双半圆黄铜阶环 & 树腰齿轮灯笼环
+      // 1. 01 圣诞树：两级外镶边 + 第 2 层纸松内收让位给嵌入灯笼画廊
       const coreE = easeOutMechanical(waves.core);
       const coreShow = foldShow && waves.core > 0.01;
       if (plazaLeft) {
         plazaLeft.visible = coreShow;
-        plazaLeft.scale.set(lerp(0.84, 1.0, coreE), Math.max(0.01, coreE), lerp(0.84, 1.0, coreE));
+        plazaLeft.scale.set(lerp(0.9, 1.0, coreE), Math.max(0.01, coreE), lerp(0.9, 1.0, coreE));
       }
       if (plazaRight) {
         plazaRight.visible = coreShow;
-        plazaRight.scale.set(lerp(0.84, 1.0, coreE), Math.max(0.01, coreE), lerp(0.84, 1.0, coreE));
+        plazaRight.scale.set(lerp(0.9, 1.0, coreE), Math.max(0.01, coreE), lerp(0.9, 1.0, coreE));
+      }
+      if (treeResult?.waistTier?.length) {
+        const wShrink = clamp(1 - waves.core * 1.15, 0, 1);
+        const wScale = lerp(0.38, 1.0, wShrink);
+        treeResult.waistTier.forEach((mesh) => {
+          mesh.visible = waves.core < 0.85;
+          mesh.scale.set(wScale, lerp(0.6, 1.0, wShrink), wScale);
+        });
       }
       if (collarRoot) {
         collarRoot.visible = coreShow;
-        collarRoot.scale.set(lerp(0.35, 1.0, coreE), lerp(0.25, 1.0, coreE), lerp(0.35, 1.0, coreE));
+        collarRoot.scale.set(lerp(0.35, 1.0, coreE), lerp(0.42, 1.0, coreE), lerp(0.35, 1.0, coreE));
       }
 
-      // 2. 树顶五角星退场 & 黄铜天体仪升起
+      // 2. 树顶五角星退场 & 纤细天体仪升起
       if (treeResult?.starGroup) {
         treeResult.starGroup.visible = waves.treeStarOut > 0.02;
         treeResult.starGroup.scale.setScalar(Math.max(0.01, waves.treeStarOut));
@@ -505,25 +483,37 @@ export function createSteampunkLayer(opts) {
       if (orreryRoot) {
         const oE = easeOutMechanical(waves.orrery);
         orreryRoot.visible = foldShow && waves.orrery > 0.01;
-        orreryRoot.scale.setScalar(Math.max(0.01, oE * 1.04));
-        orreryRoot.position.y = lerp(3.45, 4.02, clamp(oE, 0, 1.15));
+        orreryRoot.scale.setScalar(Math.max(0.01, oE * 1.02));
+        orreryRoot.position.y = lerp(3.62, 4.02, clamp(oE, 0, 1.08));
       }
       orreryRings.forEach((r) => {
         r.obj.rotation.y += dt * r.speed * (0.25 + speedFactor * 0.75);
       });
 
-      // 3. 地面齿轮群 + 冰湖黄铜拱桥 + 多臂路灯
+      // 3. 05 冰湖拱桥（过渡中段叠加柔和暖金蓝图余辉）+ 雪边 4 枚暗铜小齿轮
+      const bWave = waves.bridge ?? waves.ground;
+      if (pondBridge) {
+        const be = easeOutMechanical(bWave);
+        pondBridge.visible = foldShow && bWave > 0.01;
+        if (pondBridge.visible) {
+          pondBridge.scale.set(0.92 * Math.max(0.01, be), 0.92 * Math.max(0.01, clamp(bWave * 1.15, 0, 1)), 0.92 * Math.max(0.01, be));
+          pondBridge.position.y = 0.04 - (1 - clamp(bWave, 0, 1)) * 0.12;
+          const pulse = bWave > 0.1 && bWave < 0.9 ? Math.sin(bWave * Math.PI) * 0.55 : 0;
+          bridgeTintMats.forEach((bm) => (bm.emissiveIntensity = pulse));
+        }
+      }
+
       groundGroupItems.forEach((it) => {
         const localT = clamp((waves.ground - it.delay) / Math.max(0.08, 1 - it.delay), 0, 1);
         const e = easeOutMechanical(localT);
         it.obj.visible = foldShow && localT > 0.01;
         if (it.obj.visible) {
           it.obj.scale.setScalar(Math.max(0.005, it.baseScale * e));
-          it.obj.position.y = it.baseY - (1 - clamp(localT, 0, 1)) * 0.14;
+          it.obj.position.y = it.baseY - (1 - clamp(localT, 0, 1)) * 0.06;
         }
       });
 
-      // 4. 建筑套件（小屋铜管/钟表/齿轮、木马底座、市集齿轮灯柱）
+      // 4. 03 差异化小屋内嵌套件 & 06 木马外齿圈
       buildingItems.forEach((it) => {
         const localT = clamp((waves.buildings - it.delay) / Math.max(0.08, 1 - it.delay), 0, 1);
         const e = easeOutMechanical(localT);
@@ -536,7 +526,24 @@ export function createSteampunkLayer(opts) {
         }
       });
 
-      // 4B. 机械风车与原纸艺风车平滑交叉缩放
+      // 4B. 04 冬日市集：原 4 根木灯柱原位替换古铜齿轮灯柱
+      const mWave = waves.market ?? waves.buildings;
+      marketGearPoles.forEach((it, idx) => {
+        const localT = clamp((mWave - it.delay) / Math.max(0.1, 1 - it.delay), 0, 1);
+        const e = easeOutMechanical(localT);
+        it.obj.visible = foldShow && localT > 0.02;
+        if (it.obj.visible) {
+          it.obj.scale.set(1, Math.max(0.01, e), 1);
+        }
+        const wp = woodPoles[idx];
+        if (wp) {
+          const out = clamp(1 - localT * 1.35, 0, 1);
+          wp.visible = out > 0.02;
+          wp.scale.set(1, Math.max(0.01, out), 1);
+        }
+      });
+
+      // 4C. 06 原木蒸汽风车与原纸艺风车同位无缝交叉缩放
       if (windmillResult?.root && spWindmill) {
         const pOut = clamp(1 - waves.buildings * 1.25, 0, 1);
         windmillResult.root.visible = foldShow && pOut > 0.02;
@@ -548,7 +555,7 @@ export function createSteampunkLayer(opts) {
         if (spWindmillRotor) spWindmillRotor.rotation.z = -windmillAngle;
       }
 
-      // 5. 列车无缝交接（同轨同速同位；前照聚光灯全程复用纸艺机车容器上同一盏 SpotLight）
+      // 5. 02 列车同轨同位交接（共享纸艺机车容器同一盏 SpotLight）
       if (paperTrainResult?.setMorphScale) {
         paperTrainResult.setMorphScale(waves.trainPaper);
       }
@@ -584,21 +591,23 @@ export function createSteampunkLayer(opts) {
         r.position.z = 0.02 + Math.cos(spin) * 0.045;
       });
 
-      // 6. 旋转所有齿轮（腰环、地面齿轮群、小屋钟面与屋顶齿轮、木马外齿圈、市集齿轮灯柱）
+      // 6. 旋转所有齿轮
       const gSpeed = Math.max(0.15, speedFactor);
       spinningGears.forEach((g) => {
         g.obj.rotation[g.axis] += dt * g.speed * gSpeed;
       });
 
-      // 7. 空中编队（飞艇、3 热气球、2 机械鸟），仅书页充分展开时显现
+      // 7. 06 空中编队：高空缩放柔现 + 轻盈微降（baseY + 0.9 -> baseY），杜绝地面穿楼窜出
       const aerialAllowed = openAngleDeg > 140 && waves.aerial > 0.01;
       aerialRoot.visible = aerialAllowed;
       if (aerialAllowed) {
-        const ae = easeOutMechanical(waves.aerial);
+        const ae = clamp(waves.aerial, 0, 1);
+        const sEase = easeOutMechanical(ae);
         bobbers.forEach((b, idx) => {
           const drift = Math.sin(elapsed * b.freq + b.phase);
-          b.obj.position.y = lerp(b.basePos.y - 2.6, b.basePos.y, clamp(ae, 0, 1.12)) + drift * b.ampY;
-          b.obj.position.x = b.basePos.x + Math.sin(elapsed * 0.35 + idx * 1.7) * 0.24;
+          b.obj.scale.setScalar(Math.max(0.01, b.baseScale * sEase));
+          b.obj.position.y = lerp(b.basePos.y + 0.9, b.basePos.y, ae) + drift * b.ampY;
+          b.obj.position.x = b.basePos.x + Math.sin(elapsed * 0.35 + idx * 1.7) * 0.22;
           b.obj.rotation.z = Math.sin(elapsed * 0.55 + b.phase) * b.rotAmp;
         });
         airshipProps.forEach((p, idx) => {
@@ -608,23 +617,24 @@ export function createSteampunkLayer(opts) {
           const flap = Math.sin(elapsed * 5.8 + bd.phase) * 0.52;
           if (bd.wingL) bd.wingL.rotation.z = flap;
           if (bd.wingR) bd.wingR.rotation.z = -flap;
-          bd.obj.position.y = lerp(bd.basePos.y - 2.0, bd.basePos.y, clamp(ae, 0, 1.1)) + Math.sin(elapsed * 1.4 + bd.phase) * 0.22;
-          bd.obj.position.x = bd.basePos.x + Math.cos(elapsed * 0.45 + bd.phase) * 0.38;
-          bd.obj.rotation.y = bd.baseRotY + Math.sin(elapsed * 0.45 + bd.phase) * 0.16;
+          bd.obj.scale.setScalar(Math.max(0.01, bd.baseScale * sEase));
+          bd.obj.position.y = lerp(bd.basePos.y + 0.8, bd.basePos.y, ae) + Math.sin(elapsed * 1.4 + bd.phase) * 0.2;
+          bd.obj.position.x = bd.basePos.x + Math.cos(elapsed * 0.45 + bd.phase) * 0.36;
+          bd.obj.rotation.y = bd.baseRotY + Math.sin(elapsed * 0.45 + bd.phase) * 0.14;
         });
       }
 
-      // 8. 同步蒸汽朋克发光材质（随昼夜与过渡进度双调制）
+      // 8. 同步蒸汽朋克发光材质
       const glowMult = clamp(progress * 1.25, 0, 1);
       spEmissives.forEach((e) => {
         e.mat.emissiveIntensity = lerp(e.day, e.night, nightFactor) * Math.max(0.2, glowMult);
       });
 
-      // 9. 更新过渡鎏金火花粒子
+      // 9. 更新过渡暖金星尘粒子
       if (sparkActiveTimer > 0) {
         sparkActiveTimer = Math.max(0, sparkActiveTimer - dt);
         sparkPoints.visible = true;
-        sparkMat.opacity = Math.min(0.9, sparkActiveTimer * 1.1);
+        sparkMat.opacity = Math.min(0.85, sparkActiveTimer * 1.0);
         for (let i = 0; i < sparkCount; i++) {
           sparkPos[i * 3] += sparkVel[i * 3] * dt;
           sparkPos[i * 3 + 1] += sparkVel[i * 3 + 1] * dt;

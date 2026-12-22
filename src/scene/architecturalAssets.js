@@ -848,6 +848,7 @@ export function buildMarketAsset(rightParent, m, foldLinesOut, emissiveWindows, 
   rightParent.add(marketRoot);
 
   return {
+    woodPoles: [],
     update(elapsed, nightFactor, cheering) {
       villagers.forEach((v, idx) => {
         const amp = cheering ? 0.16 : 0.04;
@@ -1218,6 +1219,7 @@ export function buildAccordionTreePlazaAsset(
     { r: 0.58, h: 0.68, y: 3.4, mat: m.feltGreenLight },
     { r: 0.39, h: 0.6, y: 3.78, mat: m.feltGreen },
   ];
+  const waistTier = [];
   tiers.forEach((tier, idx) => {
     const geo = createAccordionConeGeo(tier.r, tier.h, 14, 0.74);
     const mesh = new THREE.Mesh(geo, tier.mat);
@@ -1235,6 +1237,11 @@ export function buildAccordionTreePlazaAsset(
     snowEdge.position.y = tier.y - tier.h * 0.45;
     snowEdge.rotation.y = idx * 0.22;
     treeSpinGroup.add(snowEdge);
+
+    // 记录第 2 层树冠（idx===1），供蒸汽朋克过渡时平滑内收让出树腰齿轮灯笼画廊空间
+    if (idx === 1) {
+      waistTier.push(mesh, snowEdge);
+    }
 
     const edges = new THREE.LineSegments(
       new THREE.EdgesGeometry(geo, 16),
@@ -1372,6 +1379,7 @@ export function buildAccordionTreePlazaAsset(
     treeSpinGroup,
     starGroup,
     topSnowCap,
+    waistTier,
     leftPlazaGroup,
     rightPlazaGroup,
     update(dt, elapsed, nightFactor, spinBoost, musicActive) {
