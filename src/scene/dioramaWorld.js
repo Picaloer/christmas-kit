@@ -298,6 +298,7 @@ export function createDioramaWorld(lib, foldLinesOut, anchors, glbAssets = null,
     EXPLODED_LAYERS,
     emissiveWindows,
     localLights,
+    glowHaloMap: lib.glowHaloMap,
     markEntity,
     markIgnore,
   });

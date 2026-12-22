@@ -70,6 +70,7 @@ export function createSteampunkLayer(opts) {
     EXPLODED_LAYERS,
     emissiveWindows,
     localLights,
+    glowHaloMap,
     markEntity,
     markIgnore,
   } = opts;
@@ -105,19 +106,48 @@ export function createSteampunkLayer(opts) {
 
   const treeSpinGroup = treeResult?.treeSpinGroup || treeResult?.treeWrap;
   const collarRoot = cloneGlbNode(spAssets.treeClockwork, 'SP_TreeCollar_Root', false);
+  const collarHalos = [];
+  const orreryHalos = [];
+  const snowColor = new THREE.Color(0xf5f2ea);
+  const goldTrimColor = new THREE.Color(0xd8a848);
+  const tmpTrimColor = new THREE.Color();
+
+  const addWarmHalo = (parent, x, y, z, scale, colorHex, bucket) => {
+    if (!glowHaloMap || !parent) return;
+    const spMat = new THREE.SpriteMaterial({
+      map: glowHaloMap,
+      color: colorHex,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const sp = new THREE.Sprite(spMat);
+    sp.position.set(x, y, z);
+    sp.scale.set(scale, scale, 1);
+    markIgnore(sp);
+    parent.add(sp);
+    bucket.push({ mat: spMat, baseScale: scale });
+  };
+
   if (collarRoot && treeSpinGroup) {
     collarRoot.position.set(0, 0.0, 0);
     collarRoot.visible = false;
     markIgnore(collarRoot);
-    collectEmissiveEntries(collarRoot, spEmissives, 1.35, 3.0);
-    // 2 层反向啮合中空大齿圈 + 4 枚内嵌行星小齿轮
+    collectEmissiveEntries(collarRoot, spEmissives, 1.55, 3.4);
+    // 2 层反向啮合中空大齿圈 + 6 枚内嵌咬合行星齿轮
     for (let i = 0; i < 2; i++) {
       const g = collarRoot.getObjectByName(`SP_Collar_Gear_${i}`);
       if (g) spinningGears.push({ obj: g, axis: 'y', speed: i === 0 ? 0.48 : -0.62 });
     }
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 6; i++) {
       const g = collarRoot.getObjectByName(`SP_Collar_SatGear_${i}`);
       if (g) spinningGears.push({ obj: g, axis: 'y', speed: i % 2 === 0 ? -1.25 : 1.25 });
+    }
+    // 为 4 盏树腰爱迪生提灯添加零光源开销的炽热暖金光晕（Three.js Y-up，对应 Blender r=1.04, z=1.08+0.34）
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.PI * 0.25;
+      addWarmHalo(collarRoot, Math.cos(a) * 1.04, 1.44, -Math.sin(a) * 1.04, 0.78, 0xffc663, collarHalos);
     }
     treeSpinGroup.add(collarRoot);
   }
@@ -125,16 +155,20 @@ export function createSteampunkLayer(opts) {
   const orreryRoot = cloneGlbNode(spAssets.treeClockwork, 'SP_Orrery_Root', false);
   const orreryRings = [];
   if (orreryRoot && treeSpinGroup) {
-    orreryRoot.position.set(0, 4.02, 0);
+    orreryRoot.position.set(0, 3.98, 0);
     orreryRoot.visible = false;
     markIgnore(orreryRoot);
-    collectEmissiveEntries(orreryRoot, spEmissives, 1.5, 3.4);
+    collectEmissiveEntries(orreryRoot, spEmissives, 1.65, 3.6);
     for (let i = 0; i < 3; i++) {
       const r = orreryRoot.getObjectByName(`SP_Orrery_Ring_${i}`);
       if (r) orreryRings.push({ obj: r, speed: i === 0 ? 0.72 : i === 1 ? -0.48 : 0.30 });
     }
     const sideGear = orreryRoot.getObjectByName('SP_Orrery_SideGear_0');
     if (sideGear) spinningGears.push({ obj: sideGear, axis: 'x', speed: 1.4 });
+    // 为中心圆月与金日挂载温暖星芒光晕
+    addWarmHalo(orreryRoot, 0, 0.76, 0, 1.18, 0xffe296, orreryHalos);
+    const sunNode = orreryRoot.getObjectByName('SP_Orrery_Sun');
+    if (sunNode) addWarmHalo(sunNode, 0, 0, 0, 0.92, 0xffba42, orreryHalos);
     treeSpinGroup.add(orreryRoot);
   }
 
@@ -471,8 +505,20 @@ export function createSteampunkLayer(opts) {
         collarRoot.visible = coreShow;
         collarRoot.scale.set(lerp(0.35, 1.0, coreE), lerp(0.42, 1.0, coreE), lerp(0.35, 1.0, coreE));
       }
+      // 树冠雪边平滑渐变至复古鎏金折边（呼应 01_steampunk_tree.jpg 一体工艺感）
+      if (treeResult?.treeTrimMat) {
+        const tm = treeResult.treeTrimMat;
+        tmpTrimColor.copy(snowColor).lerp(goldTrimColor, waves.core);
+        tm.color.copy(tmpTrimColor);
+        tm.metalness = lerp(0.0, 0.58, waves.core);
+        tm.roughness = lerp(0.92, 0.32, waves.core);
+      }
+      collarHalos.forEach((h, idx) => {
+        const flicker = 0.86 + Math.sin(elapsed * 5.2 + idx * 1.7) * 0.14;
+        h.mat.opacity = waves.core * 0.68 * flicker;
+      });
 
-      // 2. 树顶五角星退场 & 纤细天体仪升起
+      // 2. 树顶五角星退场 & 雕塑级天体仪升起
       if (treeResult?.starGroup) {
         treeResult.starGroup.visible = waves.treeStarOut > 0.02;
         treeResult.starGroup.scale.setScalar(Math.max(0.01, waves.treeStarOut));
@@ -483,9 +529,13 @@ export function createSteampunkLayer(opts) {
       if (orreryRoot) {
         const oE = easeOutMechanical(waves.orrery);
         orreryRoot.visible = foldShow && waves.orrery > 0.01;
-        orreryRoot.scale.setScalar(Math.max(0.01, oE * 1.02));
-        orreryRoot.position.y = lerp(3.62, 4.02, clamp(oE, 0, 1.08));
+        orreryRoot.scale.setScalar(Math.max(0.01, oE * 1.12));
+        orreryRoot.position.y = lerp(3.58, 3.98, clamp(oE, 0, 1.08));
       }
+      orreryHalos.forEach((h, idx) => {
+        const pulse = 0.9 + Math.sin(elapsed * 2.8 + idx * 2.1) * 0.1;
+        h.mat.opacity = waves.orrery * 0.72 * pulse;
+      });
       orreryRings.forEach((r) => {
         r.obj.rotation.y += dt * r.speed * (0.25 + speedFactor * 0.75);
       });

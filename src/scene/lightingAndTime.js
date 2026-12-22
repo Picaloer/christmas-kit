@@ -173,12 +173,14 @@ export function createLightingAndTime(scene, softDotMap) {
    * @param {number} [styleBlend=0] 蒸汽朋克风格光影权重 [0, 1]
    * @returns {number} 当前夜晚权重 [0, 1]
    */
-  const spSkyTop = new THREE.Color(0x0b1629);
-  const spSkyBottom = new THREE.Color(0x2d2a3d);
-  const spFog = new THREE.Color(0x162136);
-  const spKeyTint = new THREE.Color(0xffcf88);
+  const spSkyTop = new THREE.Color(0x050c1a);
+  const spSkyBottom = new THREE.Color(0x162742);
+  const spFog = new THREE.Color(0x0d1a2e);
+  const spKeyTint = new THREE.Color(0xffb45c);
+  const spHemiSky = new THREE.Color(0x3e6298);
+  const spHemiGround = new THREE.Color(0x6b3e1a);
   const paperFillColor = new THREE.Color(0xb6d4ee);
-  const spFillTint = new THREE.Color(0xffe2ba);
+  const spFillTint = new THREE.Color(0x5e8ec9);
 
   function applyHour(hour, world, styleBlend = 0) {
     const h = clamp(hour, 6, 24);
@@ -203,45 +205,50 @@ export function createLightingAndTime(scene, softDotMap) {
 
     tmpTop.copy(a.skyTop).lerp(b.skyTop, t);
     tmpBottom.copy(a.skyBottom).lerp(b.skyBottom, t);
-    // 蒸汽朋克风格下：星空穹顶自然融入深邃星夜靛蓝 + 暖琥珀地平线（仍保留昼夜四档差异）
-    tmpTop.lerp(spSkyTop, sb * 0.72);
-    tmpBottom.lerp(spSkyBottom, sb * 0.62);
+    // 蒸汽朋克风格下：电影级维多利亚煤气灯深蓝暮色与琥珀暖金高反差（默认午后档位亦一秒入戏）
+    tmpTop.lerp(spSkyTop, sb * 0.92);
+    tmpBottom.lerp(spSkyBottom, sb * 0.92);
     skyUniforms.uTopColor.value.copy(tmpTop);
     skyUniforms.uBottomColor.value.copy(tmpBottom);
 
-    fog.color.copy(a.fog).lerp(b.fog, t).lerp(spFog, sb * 0.65);
-    fog.density = lerp(a.fogDensity ?? 0.012, b.fogDensity ?? 0.012, t) * lerp(1.0, 0.85, sb);
+    fog.color.copy(a.fog).lerp(b.fog, t).lerp(spFog, sb * 0.85);
+    fog.density = lerp(a.fogDensity ?? 0.012, b.fogDensity ?? 0.012, t) * lerp(1.0, 0.92, sb);
     if (scene.background && scene.background.isColor) scene.background.copy(fog.color);
     else scene.background = fog.color.clone();
 
-    keyLight.color.copy(a.keyColor).lerp(b.keyColor, t).lerp(spKeyTint, sb * 0.45);
-    keyLight.intensity = lerp(a.keyIntensity, b.keyIntensity, t) * lerp(1.0, 1.08, sb);
+    keyLight.color.copy(a.keyColor).lerp(b.keyColor, t).lerp(spKeyTint, sb * 0.72);
+    const baseKeyI = lerp(a.keyIntensity, b.keyIntensity, t);
+    keyLight.intensity = lerp(baseKeyI, Math.min(baseKeyI, 1.36), sb * 0.82);
     keyLight.position.copy(a.keyPos).lerp(b.keyPos, t);
+    keyLight.position.y = lerp(keyLight.position.y, Math.min(keyLight.position.y, 8.6), sb * 0.65);
 
-    hemiLight.color.copy(a.hemiSky).lerp(b.hemiSky, t);
-    hemiLight.groundColor.copy(a.hemiGround).lerp(b.hemiGround, t);
-    hemiLight.intensity = lerp(a.hemiIntensity, b.hemiIntensity, t) * lerp(1.0, 1.12, sb);
+    hemiLight.color.copy(a.hemiSky).lerp(b.hemiSky, t).lerp(spHemiSky, sb * 0.72);
+    hemiLight.groundColor.copy(a.hemiGround).lerp(b.hemiGround, t).lerp(spHemiGround, sb * 0.72);
+    hemiLight.intensity = lerp(lerp(a.hemiIntensity, b.hemiIntensity, t), 0.62, sb * 0.78);
 
-    fillLight.color.copy(paperFillColor).lerp(spFillTint, sb * 0.55);
-    fillLight.intensity = lerp(a.fillIntensity, b.fillIntensity, t) * lerp(1.0, 1.25, sb);
+    fillLight.color.copy(paperFillColor).lerp(spFillTint, sb * 0.65);
+    fillLight.intensity = lerp(lerp(a.fillIntensity, b.fillIntensity, t), 0.42, sb * 0.78);
     currentNightFactor = lerp(a.nightFactor, b.nightFactor, t);
-    // 蒸汽朋克模式明显提升暖调环境反射，让黄铜、红铜与青铜呈现饱满温润的金属层次
-    scene.environmentIntensity = lerp(0.28, 0.14, currentNightFactor) + sb * lerp(0.42, 0.24, currentNightFactor);
+    // 联动灯火权重：切至蒸汽朋克时自动点亮暖窗、壁炉、市集灯串、树灯与火车前照聚光灯
+    const effectiveGlow = clamp(Math.max(currentNightFactor, sb * 0.78), 0, 1);
+
+    // 蒸汽朋克模式提升暖冷双色环境光反射，让黄铜、红铜与青铜呈现出饱和通透的金属光泽
+    scene.environmentIntensity = lerp(0.26, 0.14, currentNightFactor) + sb * lerp(0.46, 0.28, currentNightFactor);
 
     // 星空在黄昏至雪夜或蒸汽朋克模式下清晰闪烁
     const nightStars = clamp((currentNightFactor - 0.35) / 0.65, 0, 0.95);
-    starMat.opacity = Math.max(nightStars, sb * 0.88);
+    starMat.opacity = Math.max(nightStars, sb * 0.96);
 
-    // 同步点亮/调暗木屋窗户、路灯与圣诞树暖光点光源
+    // 同步点亮/调暗木屋窗户、路灯、圣诞树与火车暖光点光源
     if (world) {
       for (const w of world.emissiveWindows) {
-        w.mat.emissiveIntensity = lerp(w.day, w.night, currentNightFactor);
+        w.mat.emissiveIntensity = lerp(w.day, w.night, effectiveGlow);
       }
       for (const l of world.localLights) {
-        l.light.intensity = lerp(l.day, l.night, currentNightFactor);
+        l.light.intensity = lerp(l.day, l.night, effectiveGlow);
       }
     }
-    return currentNightFactor;
+    return effectiveGlow;
   }
 
   return {

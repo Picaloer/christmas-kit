@@ -1220,6 +1220,8 @@ export function buildAccordionTreePlazaAsset(
     { r: 0.39, h: 0.6, y: 3.78, mat: m.feltGreen },
   ];
   const waistTier = [];
+  // 独立克隆树冠折边材质：纸艺态为象牙白雪，蒸汽朋克态平滑渐变至复古鎏金折边（不污染地面雪地）
+  const treeTrimMat = m.paperSnow.clone();
   tiers.forEach((tier, idx) => {
     const geo = createAccordionConeGeo(tier.r, tier.h, 14, 0.74);
     const mesh = new THREE.Mesh(geo, tier.mat);
@@ -1229,10 +1231,10 @@ export function buildAccordionTreePlazaAsset(
     mesh.receiveShadow = true;
     treeSpinGroup.add(mesh);
 
-    // 饱满象牙白雪边裙摆（略微上翘圆润感）
+    // 饱满折边裙摆（纸艺白雪 ↔ 朋克鎏金）
     const snowEdge = new THREE.Mesh(
       createAccordionConeGeo(tier.r + 0.032, 0.155, 14, 0.77),
-      m.paperSnow
+      treeTrimMat
     );
     snowEdge.position.y = tier.y - tier.h * 0.45;
     snowEdge.rotation.y = idx * 0.22;
@@ -1380,6 +1382,7 @@ export function buildAccordionTreePlazaAsset(
     starGroup,
     topSnowCap,
     waistTier,
+    treeTrimMat,
     leftPlazaGroup,
     rightPlazaGroup,
     update(dt, elapsed, nightFactor, spinBoost, musicActive) {

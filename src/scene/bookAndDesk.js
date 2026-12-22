@@ -23,10 +23,9 @@ export function createBookAndDesk(lib, foldLinesOut) {
   const deskGroup = new THREE.Group();
   deskGroup.name = 'craft-desk';
 
-  // 1. 温暖圆弧柔边橡木工作台（扩大半径并提前渐隐，彻底柔化雪夜背景弧带）
-  const deskMesh = new THREE.Mesh(new THREE.CircleGeometry(42, 64), m.woodDesk);
-  deskMesh.rotation.x = -Math.PI * 0.5;
-  deskMesh.position.set(0, -0.42, -0.5);
+  // 1. 利落圆角矩形橡木工作台（后缘收在 z = -8.75，默认主视角顶部完整露出深邃星夜穹顶，对齐概念图构图）
+  const deskMesh = new THREE.Mesh(rbox(46, 0.56, 20.4, 0.12, 2), m.woodDesk);
+  deskMesh.position.set(0, -0.7, 1.45);
   deskMesh.receiveShadow = true;
   deskGroup.add(deskMesh);
 
