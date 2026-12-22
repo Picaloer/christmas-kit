@@ -6,62 +6,66 @@
 import * as THREE from 'three';
 import { clamp, lerp } from '../utils/math.js';
 
-/** 4 档昼夜光照关键帧定义（定格动画工作室暖调，摆脱平淡发灰感） */
+/** 4 档昼夜光照关键帧定义（定格动画深胡桃木影棚暖调，强化明暗层次与微缩抓地质感） */
 const KEYFRAMES = [
   {
-    hour: 6.0, // 清晨：玫瑰暖金晨雾与柔和长阴影
-    skyTop: new THREE.Color(0xc2cdda),
-    skyBottom: new THREE.Color(0xf6d5b2),
-    fog: new THREE.Color(0xe8ccb0),
-    keyColor: new THREE.Color(0xffd79a),
-    keyIntensity: 1.75,
-    keyPos: new THREE.Vector3(-12, 9.5, 8.5),
-    hemiSky: new THREE.Color(0xf6e4cb),
-    hemiGround: new THREE.Color(0x7c5f46),
-    hemiIntensity: 1.0,
-    fillIntensity: 0.48,
-    nightFactor: 0.2,
-  },
-  {
-    hour: 13.0, // 午后：受光奶油暖金 + 背光清澈冰蓝微阴影，还原定格摄影棚冷暖反差
-    skyTop: new THREE.Color(0x95b2c9),
-    skyBottom: new THREE.Color(0xe9dcc9),
-    fog: new THREE.Color(0xdccdb8),
-    keyColor: new THREE.Color(0xfff1d6),
-    keyIntensity: 1.82,
-    keyPos: new THREE.Vector3(9.5, 16, 11.5),
-    hemiSky: new THREE.Color(0xdce8f4),
-    hemiGround: new THREE.Color(0x705846),
-    hemiIntensity: 0.72,
-    fillIntensity: 0.44,
-    nightFactor: 0.05,
-  },
-  {
-    hour: 17.5, // 黄昏：琥珀紫霞斜阳，窗灯温柔点亮
-    skyTop: new THREE.Color(0x3a3052),
-    skyBottom: new THREE.Color(0xd87f48),
-    fog: new THREE.Color(0x64434b),
-    keyColor: new THREE.Color(0xff984a),
-    keyIntensity: 1.35,
-    keyPos: new THREE.Vector3(14, 7.2, 6.5),
-    hemiSky: new THREE.Color(0x7f5d6c),
-    hemiGround: new THREE.Color(0x3c2920),
-    hemiIntensity: 0.56,
+    hour: 6.0, // 清晨：柔和玫瑰琥珀晨光与温暖影棚远景
+    skyTop: new THREE.Color(0x523f48),
+    skyBottom: new THREE.Color(0x9e7458),
+    fog: new THREE.Color(0x7d5a46),
+    keyColor: new THREE.Color(0xffd092),
+    keyIntensity: 1.92,
+    keyPos: new THREE.Vector3(-12, 9.2, 8.5),
+    hemiSky: new THREE.Color(0xe8d5c2),
+    hemiGround: new THREE.Color(0x563c2b),
+    hemiIntensity: 0.58,
     fillIntensity: 0.28,
-    nightFactor: 0.7,
+    fogDensity: 0.009,
+    nightFactor: 0.22,
   },
   {
-    hour: 22.0, // 雪夜：通透深邃童话暮夜靛蓝 + 冷银月光 + 金珀暖窗强反差
-    skyTop: new THREE.Color(0x0c192c),
-    skyBottom: new THREE.Color(0x1b3048),
-    fog: new THREE.Color(0x16273b),
-    keyColor: new THREE.Color(0x96bded),
-    keyIntensity: 0.82,
-    keyPos: new THREE.Vector3(-8, 13, 9),
-    hemiSky: new THREE.Color(0x2f4d6e),
-    hemiGround: new THREE.Color(0x181412),
-    hemiIntensity: 0.38,
-    fillIntensity: 0.24,
+    hour: 13.0, // 午后：深暖胡桃木影棚背景 + 立体斜阳高反差（彻底告别浅灰发平感）
+    skyTop: new THREE.Color(0x322118),
+    skyBottom: new THREE.Color(0x5b3d2a),
+    fog: new THREE.Color(0x493122),
+    keyColor: new THREE.Color(0xffe1b5),
+    keyIntensity: 2.38,
+    keyPos: new THREE.Vector3(12.5, 11.6, 9.5),
+    hemiSky: new THREE.Color(0xc2d8ee),
+    hemiGround: new THREE.Color(0x4a3120),
+    hemiIntensity: 0.42,
+    fillIntensity: 0.22,
+    fogDensity: 0.0072,
+    nightFactor: 0.08,
+  },
+  {
+    hour: 17.5, // 黄昏：深琥珀紫霞斜阳，窗灯与路灯温柔点亮
+    skyTop: new THREE.Color(0x281e38),
+    skyBottom: new THREE.Color(0xb25f36),
+    fog: new THREE.Color(0x4d3038),
+    keyColor: new THREE.Color(0xff9244),
+    keyIntensity: 1.55,
+    keyPos: new THREE.Vector3(14, 6.8, 6.5),
+    hemiSky: new THREE.Color(0x6e4f62),
+    hemiGround: new THREE.Color(0x302018),
+    hemiIntensity: 0.36,
+    fillIntensity: 0.18,
+    fogDensity: 0.011,
+    nightFactor: 0.72,
+  },
+  {
+    hour: 22.0, // 雪夜：深邃童话午夜靛蓝 + 冷银月光 + 金珀暖窗/火车实时聚光强反差
+    skyTop: new THREE.Color(0x07101e),
+    skyBottom: new THREE.Color(0x13243b),
+    fog: new THREE.Color(0x0e1c2f),
+    keyColor: new THREE.Color(0x84b2ed),
+    keyIntensity: 0.66,
+    keyPos: new THREE.Vector3(-8.5, 12.5, 9),
+    hemiSky: new THREE.Color(0x254266),
+    hemiGround: new THREE.Color(0x140f0c),
+    hemiIntensity: 0.22,
+    fillIntensity: 0.13,
+    fogDensity: 0.014,
     nightFactor: 1.0,
   },
 ];
@@ -194,6 +198,7 @@ export function createLightingAndTime(scene, softDotMap) {
     skyUniforms.uBottomColor.value.copy(tmpBottom);
 
     fog.color.copy(a.fog).lerp(b.fog, t);
+    fog.density = lerp(a.fogDensity ?? 0.012, b.fogDensity ?? 0.012, t);
     scene.background = fog.color.clone();
 
     keyLight.color.copy(a.keyColor).lerp(b.keyColor, t);
@@ -206,6 +211,8 @@ export function createLightingAndTime(scene, softDotMap) {
 
     fillLight.intensity = lerp(a.fillIntensity, b.fillIntensity, t);
     currentNightFactor = lerp(a.nightFactor, b.nightFactor, t);
+    // 随昼夜动态压低 IBL 环境光，保留暗部绒面深度与雪夜暖光反差
+    scene.environmentIntensity = lerp(0.22, 0.10, currentNightFactor);
 
     // 星空仅在黄昏后期至雪夜渐现
     starMat.opacity = clamp((currentNightFactor - 0.35) / 0.65, 0, 0.95);

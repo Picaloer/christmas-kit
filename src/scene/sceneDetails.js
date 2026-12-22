@@ -251,23 +251,33 @@ function createRailCrossingSign(m, emissiveWindows) {
   return g;
 }
 
-/** 左下格：深胡桃木框复古 A 字黑板菜单立牌 */
+/** 左下格：深胡桃木框复古 A 字黑板菜单立牌（正面朝 +Z，带粉笔菜单简笔横线） */
 function createChalkSign(m) {
   const g = new THREE.Group();
-  for (const [rz, rx] of [
-    [0, -0.18],
-    [Math.PI, 0.18],
-  ]) {
-    const board = new THREE.Mesh(rbox(0.24, 0.35, 0.028, 0.008, 1), m.barkDark);
-    board.position.set(0, 0.175, rx > 0 ? 0.056 : -0.056);
-    board.rotation.set(rx, rz, 0);
-    board.castShadow = true;
-    g.add(board);
-  }
+  const frontBoard = new THREE.Mesh(rbox(0.24, 0.35, 0.026, 0.008, 1), m.barkDark);
+  frontBoard.position.set(0, 0.175, 0.048);
+  frontBoard.rotation.x = -0.18;
+  frontBoard.castShadow = true;
+  const backBoard = new THREE.Mesh(rbox(0.24, 0.35, 0.026, 0.008, 1), m.barkDark);
+  backBoard.position.set(0, 0.175, -0.048);
+  backBoard.rotation.x = 0.18;
+  backBoard.castShadow = true;
+  g.add(frontBoard, backBoard);
+
+  // 挂在正面木板局部坐标系下，确保黑板面与粉笔字完全平行贴合
   const face = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 0.24), m.twilightBlue);
-  face.position.set(0, 0.195, 0.074);
-  face.rotation.x = 0.18;
-  g.add(face);
+  face.position.set(0, 0.015, 0.016);
+  frontBoard.add(face);
+  for (const [ly, lw] of [
+    [0.065, 0.11],
+    [0.02, 0.13],
+    [-0.025, 0.095],
+    [-0.065, 0.12],
+  ]) {
+    const line = new THREE.Mesh(new THREE.PlaneGeometry(lw, 0.012), m.paperSnow);
+    line.position.set(0, ly, 0.002);
+    face.add(line);
+  }
   return g;
 }
 
@@ -425,67 +435,65 @@ function addCarouselBunting(parent, p0, p1, p2) {
 }
 
 /**
- * 构建全套 details_ref_v3.jpg 精细微缩场景细节层（严格按左右书页分离，零穿模）。
+ * 构建全套 details_ref_v3.jpg + market_layout_v4.jpg 精细微缩场景细节层。
+ * 所有坐标均对照真实建筑/广场/冰湖/铁轨包围盒做净空校验，杜绝穿插与不合理遮挡。
  */
 export function buildNanoBananaDetails(leftTerrain, rightTerrain, leftArch, rightArch, m, emissiveWindows, markIgnore) {
-  const pathMatA = makePathMat(m, 0xddd2c3);
-  const pathMatB = makePathMat(m, 0xcbbfaf);
+  const pathMatA = makePathMat(m, 0xc0b19e);
+  const pathMatB = makePathMat(m, 0xaa9a86);
 
-  // 1. 柔和暖灰紧凑错缝石砖步道（中央单条主路径 + 连接冰湖/市集/风车）
-  addStonePath(leftTerrain, [[-0.24, 1.45], [-0.26, 2.55], [-0.22, 3.72]], 0.42, 12, pathMatA, pathMatB, markIgnore);
-  addStonePath(rightTerrain, [[0.24, 1.45], [0.26, 2.55], [0.22, 3.72]], 0.42, 12, pathMatB, pathMatA, markIgnore);
-  addStonePath(leftTerrain, [[-1.62, 0.35], [-2.12, 0.72], [-2.52, 1.02]], 0.34, 7, pathMatA, pathMatB, markIgnore);
-  addStonePath(rightTerrain, [[1.6, 0.45], [2.08, 0.92], [2.52, 1.38]], 0.34, 7, pathMatB, pathMatA, markIgnore);
-  addStonePath(rightTerrain, [[4.7, -2.98], [5.45, -3.14], [6.18, -3.35]], 0.32, 7, pathMatA, pathMatB, markIgnore);
-  addStonePath(leftTerrain, [[-3.85, -3.05], [-4.9, -2.8], [-5.72, -2.55]], 0.32, 7, pathMatB, pathMatA, markIgnore);
+  // 1. 合理动线的暖灰石砖步道（起点严格在广场外缘 z=1.55，终点精准止于冰湖东沿与市集庭院西口，零穿插！）
+  // 主中轴石砖道（左/右两半紧贴书脊无缝衔接，通往铁轨前直道）
+  addStonePath(leftTerrain, [[-0.22, 1.56], [-0.22, 2.58], [-0.22, 3.62]], 0.42, 11, pathMatA, pathMatB, markIgnore);
+  addStonePath(rightTerrain, [[0.22, 1.56], [0.22, 2.58], [0.22, 3.62]], 0.42, 11, pathMatB, pathMatA, markIgnore);
+  // 向左分支：从主道 z=2.35 精准连至冰湖东侧外缘（x=-0.91 之外留 0.14 安全收口，不插护栏/冰湖）
+  addStonePath(leftTerrain, [[-0.46, 2.38], [-0.68, 2.38], [-0.88, 2.36]], 0.34, 4, pathMatA, pathMatB, markIgnore);
+  // 向右分支：从主道 z=2.68 平滑连至冬日市集开放中庭入口（x=1.82 外沿收口，绝不撞摊位！）
+  addStonePath(rightTerrain, [[0.46, 2.68], [1.14, 2.66], [1.82, 2.62]], 0.36, 7, pathMatB, pathMatA, markIgnore);
 
-  // 2. 羊毛毡红围巾小雪人
+  // 2. 羊毛毡红围巾小雪人（与小屋/广场/铁轨保持安全净空，全落地面 y=0.02）
   const smLeft = createSnowman(m, m.crimson);
-  smLeft.position.set(-2.15, 0.04, 0.05);
+  smLeft.position.set(-2.12, 0.02, -0.02);
   smLeft.rotation.y = 0.55;
   markIgnore(smLeft);
   leftArch.add(smLeft);
 
   const smRight = createSnowman(m, m.feltGreen);
-  smRight.position.set(3.2, 0.11, -3.55);
-  smRight.rotation.y = -0.35;
+  smRight.position.set(2.42, 0.02, -0.32);
+  smRight.rotation.y = -0.45;
   markIgnore(smRight);
   rightArch.add(smRight);
 
-  // 3. 复古弧形铁刀礼盒雪橇
+  // 3. 复古弧形铁刀礼盒雪橇（避开广场圆盘、市集与铁轨）
   const sleigh1 = createWoodSleigh(m);
-  sleigh1.position.set(1.25, 0.04, 1.02);
-  sleigh1.rotation.y = 0.72;
+  sleigh1.position.set(1.22, 0.02, 1.92);
+  sleigh1.rotation.y = 0.62;
   markIgnore(sleigh1);
   rightArch.add(sleigh1);
 
   const sleigh2 = createWoodSleigh(m);
-  sleigh2.position.set(2.55, 0.11, -3.35);
-  sleigh2.rotation.y = -0.45;
+  sleigh2.position.set(3.85, 0.02, 0.34);
+  sleigh2.rotation.y = -0.35;
   markIgnore(sleigh2);
   rightArch.add(sleigh2);
 
-  // 4. 独立劈柴架 + 双铁箍小橡木桶（小屋旁生活感道具，零穿墙）
+  // 4. 独立劈柴架 + 双铁箍小橡木桶（放在小屋前侧开阔处，绝不卡进墙缝或贴铁轨）
   const rackRight = createFirewoodRackAndBarrel(m);
-  rackRight.position.set(5.45, 0.11, -3.6);
+  rackRight.position.set(5.48, 0.02, -2.62);
   rackRight.rotation.y = -0.32;
   markIgnore(rackRight);
   rightArch.add(rackRight);
 
   const rackLeft = createFirewoodRackAndBarrel(m);
-  rackLeft.position.set(-2.78, 0.11, -3.72);
-  rackLeft.rotation.y = 0.22;
+  rackLeft.position.set(-2.22, 0.02, -2.96);
+  rackLeft.rotation.y = 0.16;
   markIgnore(rackLeft);
   leftArch.add(rackLeft);
 
-  // 5. 积雪尖叶冬青灌木丛（红浆果簇点缀）
+  // 5. 积雪尖叶冬青灌木丛（全部校验离开旋转木马/冰湖/风车/小屋/轨道安全净空）
   const leftShrubs = [
-    [-6.65, 0.02, -0.3, 1.05],
-    [-6.55, 0.02, 2.75, 0.92],
-    [-5.05, 0.02, 0.45, 0.85],
-    [-1.42, 0.02, 3.35, 0.78],
-    [-3.15, 0.1, -3.85, 0.9],
-    [-5.35, 0.08, -3.15, 0.88],
+    [-6.62, 0.02, 0.18, 0.85],
+    [-6.38, 0.02, -0.78, 0.76],
   ];
   for (const [x, y, z, s] of leftShrubs) {
     const sh = createSnowyShrub(m, s);
@@ -494,12 +502,9 @@ export function buildNanoBananaDetails(leftTerrain, rightTerrain, leftArch, righ
     leftArch.add(sh);
   }
   const rightShrubs = [
-    [6.65, 0.02, -0.25, 1.05],
-    [6.65, 0.02, 2.65, 0.9],
-    [3.12, 0.1, -3.95, 0.82],
-    [5.85, 0.1, -3.05, 0.88],
-    [6.2, 0.02, 0.95, 0.78],
-    [1.65, 0.02, 3.45, 0.76],
+    [6.62, 0.02, 0.22, 0.85],
+    [6.35, 0.02, -2.62, 0.82],
+    [1.32, 0.02, 3.42, 0.74],
   ];
   for (const [x, y, z, s] of rightShrubs) {
     const sh = createSnowyShrub(m, s);
@@ -508,53 +513,53 @@ export function buildNanoBananaDetails(leftTerrain, rightTerrain, leftArch, righ
     rightArch.add(sh);
   }
 
-  // 6. 双红灯红白斜条铁路道口警示牌（适当放大并置于主视角清晰可见处）
+  // 6. 双红灯红白斜条铁路道口警示牌（位于前直道弯口与左弯道外侧，醒目且不挡铁轨）
   const signR = createRailCrossingSign(m, emissiveWindows);
-  signR.position.set(4.95, 0.02, 4.78);
+  signR.position.set(5.16, 0.02, 4.84);
   signR.rotation.y = -0.3;
-  signR.scale.setScalar(1.22);
+  signR.scale.setScalar(1.2);
   markIgnore(signR);
   rightArch.add(signR);
 
   const signL = createRailCrossingSign(m, emissiveWindows);
-  signL.position.set(-6.18, 0.02, 2.42);
+  signL.position.set(-6.42, 0.02, 2.32);
   signL.rotation.y = 0.45;
   signL.scale.setScalar(1.12);
   markIgnore(signL);
   leftArch.add(signL);
 
-  // 7. 市集街角细节：复古 A 字黑板菜单 + 礼盒与热可可木板箱（拉开与村民站位避免轻蹭）
+  // 7. 市集 U 型开放庭院入口细节：复古 A 字黑板菜单 + 礼盒与热可可木板箱（严格在摊位前缘 z=3.42，零压边）
   const chalk = createChalkSign(m);
-  chalk.position.set(2.14, 0.06, 3.48);
-  chalk.rotation.y = 0.34;
+  chalk.position.set(3.44, 0.02, 3.46);
+  chalk.rotation.y = -0.18;
   markIgnore(chalk);
   rightArch.add(chalk);
 
   const crateGifts = createMarketCrate(m, 'gifts');
-  crateGifts.position.set(4.62, 0.05, 3.12);
-  crateGifts.rotation.y = -0.52;
+  crateGifts.position.set(2.46, 0.02, 3.44);
+  crateGifts.rotation.y = 0.35;
   markIgnore(crateGifts);
   rightArch.add(crateGifts);
 
   const crateCocoa = createMarketCrate(m, 'cocoa');
-  crateCocoa.position.set(2.62, 0.05, 3.52);
-  crateCocoa.rotation.y = 0.22;
+  crateCocoa.position.set(4.38, 0.02, 3.44);
+  crateCocoa.rotation.y = -0.32;
   markIgnore(crateCocoa);
   rightArch.add(crateCocoa);
 
-  // 8. 补位东侧观景木长椅（冰湖前已有自带长椅，避免重复撞脸）
-  const benchEast = createMiniBench(m);
-  benchEast.position.set(4.85, 0.04, -0.02);
-  benchEast.rotation.y = -0.55;
-  markIgnore(benchEast);
-  rightArch.add(benchEast);
+  // 8. 补位观景木长椅（移至远离铁轨的安全北侧雪地观景位，不再贴铁轨擦火车）
+  const benchNorth = createMiniBench(m);
+  benchNorth.position.set(4.12, 0.02, -2.35);
+  benchNorth.rotation.y = -0.22;
+  markIgnore(benchNorth);
+  rightArch.add(benchNorth);
 
-  // 9. 积雪灰岩石簇与补位小松树
+  // 9. 积雪灰岩石簇与补位小松树（全落 y=0.02，与主松树/小屋零重叠）
   const rocks = [
-    [leftArch, -5.65, 0.02, 4.72, 0.95],
+    [leftArch, -5.65, 0.02, 4.74, 0.92],
     [leftArch, -2.5, 0.02, 4.82, 0.8],
     [rightArch, 2.75, 0.02, 4.82, 0.88],
-    [rightArch, 6.25, 0.02, 4.65, 0.92],
+    [rightArch, 5.62, 0.02, 4.78, 0.86],
   ];
   for (const [parent, x, y, z, s] of rocks) {
     const rk = createSnowRockCluster(m, s);
@@ -564,10 +569,9 @@ export function buildNanoBananaDetails(leftTerrain, rightTerrain, leftArch, righ
   }
 
   const extraPines = [
-    [leftArch, -6.85, 0.04, -0.65, 0.6],
-    [leftArch, -5.8, 0.08, -4.42, 0.62],
-    [rightArch, 6.85, 0.04, -0.65, 0.58],
-    [rightArch, 5.75, 0.08, -4.42, 0.6],
+    [leftArch, -6.96, 0.02, -0.92, 0.56],
+    [leftArch, -5.85, 0.02, -4.42, 0.6],
+    [rightArch, 6.96, 0.02, -0.92, 0.56],
   ];
   for (const [parent, x, y, z, s] of extraPines) {
     const tp = createSmallPine(m, s);
@@ -577,11 +581,11 @@ export function buildNanoBananaDetails(leftTerrain, rightTerrain, leftArch, righ
     parent.add(tp);
   }
 
-  // 10. 旋转木马前方悬链彩色剪纸三角旗串
+  // 10. 旋转木马前方悬链彩色剪纸三角旗串（置于木马底座正前方，零穿插）
   addCarouselBunting(
     leftArch,
-    new THREE.Vector3(-5.15, 0.86, -3.55),
-    new THREE.Vector3(-4.15, 0.58, -3.05),
-    new THREE.Vector3(-3.12, 0.86, -3.55)
+    new THREE.Vector3(-5.05, 0.72, -2.84),
+    new THREE.Vector3(-4.15, 0.48, -2.58),
+    new THREE.Vector3(-3.25, 0.72, -2.84)
   );
 }

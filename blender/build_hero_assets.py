@@ -636,16 +636,14 @@ def build_hero_train(mats: dict) -> bpy.types.Collection:
 
 # ==================== 4. 冬日市集 (Hero_Market) ====================
 
-def _build_striped_awning_slope(name, width, depth, thick, loc, rot_x, stripe_mats, col, parent):
-    """用 7 条独立倒角立体织物条纹拼出双坡遮阳篷，彻底告别条纹贴图拉伸与模糊。"""
+def _build_striped_awning_slope(name, width, depth, thick, loc, rot_x, stripe_mats, col, parent, n_stripes=7):
+    """用多条独立倒角立体织物条纹拼出双坡遮阳篷，彻底告别条纹贴图拉伸与模糊。"""
     slope_grp = make_empty(name, loc, col, parent)
     slope_grp.rotation_euler = (rot_x, 0, 0)
-    n = 7
-    sw = width / n
-    for i in range(n):
+    sw = width / n_stripes
+    for i in range(n_stripes):
         cx = -width * 0.5 + (i + 0.5) * sw
         mat = stripe_mats[i % len(stripe_mats)]
-        # 紧贴拼接并加极小柔和倒角，远近看均锐利清晰且自带织物缝隙层次
         add_beveled_box(
             f"{name}_Strip_{i}",
             (sw + 0.002, depth, thick),
@@ -654,10 +652,36 @@ def _build_striped_awning_slope(name, width, depth, thick, loc, rot_x, stripe_ma
             mat,
             col,
             slope_grp,
-            bevel=0.012,
+            bevel=0.011,
             segs=2,
             smooth=False,
         )
+    return slope_grp
+
+
+def _build_patchwork_awning_slope(name, width, depth, thick, loc, rot_x, patch_mats, col, parent):
+    """为礼盒玩具铺构建 4×2 棋盘拼接毛毡遮阳篷（暖金/绯红/森绿交替，完全区别于条纹棚）。"""
+    slope_grp = make_empty(name, loc, col, parent)
+    slope_grp.rotation_euler = (rot_x, 0, 0)
+    cols, rows = 4, 2
+    cw, rd = width / cols, depth / rows
+    for r in range(rows):
+        for c in range(cols):
+            cx = -width * 0.5 + (c + 0.5) * cw
+            cy = -depth * 0.5 + (r + 0.5) * rd
+            mat = patch_mats[(c + r * 2) % len(patch_mats)]
+            add_beveled_box(
+                f"{name}_Patch_{r}_{c}",
+                (cw + 0.002, rd + 0.002, thick),
+                (cx, cy, 0),
+                (0, 0, 0),
+                mat,
+                col,
+                slope_grp,
+                bevel=0.012,
+                segs=2,
+                smooth=False,
+            )
     return slope_grp
 
 
@@ -715,81 +739,158 @@ def _create_striped_tent_roof(name, r_bottom, r_top, height, loc, stripe_mats, g
     return roof_grp
 
 
-def _build_market_stall(name, stripe_mats, lobe_mat, col, mats):
+def _build_stall_frame(name, col, mats, candy_posts=False):
+    """构建市集摊位基础木柜台、立柱与山墙桁架（4 座主题摊位共享干净底座，各自定制顶棚与商品）。"""
     sg = make_empty(name, (0, 0, 0), col)
-    # 搭接木板柜台 + 厚木台面
     add_beveled_box(f"{name}_Counter", (1.18, 0.58, 0.44), (0, 0, 0.22), (0, 0, 0), mats["wood_plank"], col, sg, bevel=0.024, segs=2)
-    add_beveled_box(f"{name}_Top", (1.26, 0.66, 0.064), (0, 0, 0.46), (0, 0, 0), mats["kraft"], col, sg, bevel=0.018, segs=2)
+    add_beveled_box(f"{name}_Top", (1.26, 0.66, 0.064), (0, 0, 0.46), (0, 0, 0), mats["wood_warm"], col, sg, bevel=0.018, segs=2)
     add_beveled_box(f"{name}_BackWall", (1.10, 0.05, 0.52), (0, 0.25, 0.72), (0, 0, 0), mats["wood_plank"], col, sg, bevel=0.01, segs=1)
 
-    # 双层木货架 + 马克杯/罐头/小礼盒
-    for sz in [0.64, 0.84]:
-        add_beveled_box(f"{name}_Shelf_{sz:.2f}", (1.04, 0.14, 0.036), (0, 0.18, sz), (0, 0, 0), mats["wood_dark"], col, sg, bevel=0.008, segs=1)
-        for j in [-1, 0, 1]:
-            if sz > 0.7:
-                jm = mats["gold"] if j == 0 else (mats["crimson"] if j < 0 else mats["felt_green"])
-                add_cyl(f"{name}_Jar_{sz:.2f}_{j}", 0.044, 0.044, 0.10, 10, (j * 0.28, 0.18, sz + 0.068), (0, 0, 0), jm, col, sg)
-            else:
-                bm = mats["crimson"] if j == 0 else (mats["kraft"] if j < 0 else mats["felt_green"])
-                add_beveled_box(f"{name}_Box_{j}", (0.11, 0.10, 0.10), (j * 0.28, 0.18, sz + 0.068), (0, 0, 0), bm, col, sg, bevel=0.012, segs=1)
-
-    # 4 根木立柱 + 山墙斜撑三角木桁架（对齐 V2 阿尔卑斯木屋摊位）
     for px, py in [(-0.53, -0.24), (0.53, -0.24), (-0.53, 0.24), (0.53, 0.24)]:
-        add_beveled_box(f"{name}_Post_{px}_{py}", (0.065, 0.065, 0.98), (px, py, 0.49), (0, 0, 0), mats["wood_dark"], col, sg, bevel=0.012, segs=1)
+        if candy_posts and py < 0:
+            # 烘焙坊前立柱改为红白相间拐杖糖造型（对齐参考图右后摊位）
+            for seg in range(7):
+                cm = mats["crimson"] if seg % 2 == 0 else mats["snow"]
+                add_cyl(f"{name}_Candy_{px}_{seg}", 0.036, 0.036, 0.145, 10, (px, py, 0.07 + seg * 0.14), (0, 0, 0), cm, col, sg)
+        else:
+            add_beveled_box(f"{name}_Post_{px}_{py}", (0.065, 0.065, 0.98), (px, py, 0.49), (0, 0, 0), mats["wood_dark"], col, sg, bevel=0.012, segs=1)
     for sx in [-0.53, 0.53]:
         add_beveled_box(f"{name}_Truss_{sx}", (0.05, 0.54, 0.05), (sx, 0, 0.96), (0, 0, 0), mats["wood_dark"], col, sg, bevel=0.01, segs=1)
         add_beveled_box(f"{name}_TrussKing_{sx}", (0.044, 0.044, 0.24), (sx, 0, 1.08), (0, 0, 0), mats["wood_dark"], col, sg, bevel=0.008, segs=1)
         for sign, rot_x in [(-1, -0.68), (1, 0.68)]:
             add_beveled_box(f"{name}_TrussBrace_{sx}_{sign}", (0.036, 0.036, 0.24), (sx, sign * 0.11, 1.06), (rot_x, 0, 0), mats["wood_dark"], col, sg, bevel=0.006, segs=1)
 
-    # 双坡人字顶高清立体织物条纹遮阳篷（零贴图模糊/拉伸）
-    _build_striped_awning_slope(f"{name}_Awning_F", 1.36, 0.58, 0.078, (0, -0.22, 1.07), 0.42, stripe_mats, col, sg)
-    _build_striped_awning_slope(f"{name}_Awning_B", 1.36, 0.54, 0.078, (0, 0.20, 1.07), -0.42, stripe_mats, col, sg)
-    add_beveled_box(f"{name}_RidgeCap", (1.38, 0.088, 0.068), (0, -0.01, 1.19), (0, 0, 0), mats["snow"], col, sg, bevel=0.024, segs=2)
-    create_snow_blanket_slope(f"{name}_SnowPatch", 0.56, 0.28, 0.06, (-0.32, 0.14, 1.12), (-0.42, 0, 0), mats["snow"], col, sg, 0.9)
-
-    # 前檐波浪圆瓣垂边（与上方 7 条立体织物棱条严格逐条同色对齐）
-    for idx_sc, sc in enumerate(range(-3, 4)):
-        lm = stripe_mats[idx_sc % len(stripe_mats)]
-        add_cyl(f"{name}_Lobe_{sc}", 0.095, 0.095, 0.036, 12, (sc * (1.36 / 7.0), -0.46, 0.91), (math.pi * 0.5, 0, 0), lm, col, sg)
-
-    # 屋脊双短支架稳固承托的高清节日花环雕花木牌（关闭平滑避免法线发暗）
-    for spx in [-0.14, 0.14]:
-        add_beveled_box(f"{name}_SignPost_{spx}", (0.028, 0.028, 0.14), (spx, -0.04, 1.22), (0, 0, 0), mats["wood_dark"], col, sg, bevel=0.005, segs=1)
-    add_beveled_box(f"{name}_SignBoard", (0.48, 0.038, 0.22), (0, -0.04, 1.32), (0, 0, 0), mats["sign"], col, sg, bevel=0.008, segs=1, smooth=False)
-
-    # 柜台前松枝彩灯花环 + 檐下暖光灯串
-    add_beveled_box(f"{name}_Garland", (1.16, 0.085, 0.095), (0, -0.31, 0.34), (0, 0, 0), mats["felt_green"], col, sg, bevel=0.036, segs=2)
-    for gx in [-0.38, -0.18, 0.0, 0.18, 0.38]:
+    # 柜台前松枝红蝴蝶结花环 + 檐下暖光灯串
+    add_beveled_box(f"{name}_Garland", (1.14, 0.08, 0.09), (0, -0.31, 0.34), (0, 0, 0), mats["felt_green"], col, sg, bevel=0.034, segs=2)
+    add_beveled_box(f"{name}_Bow", (0.11, 0.035, 0.065), (0, -0.365, 0.34), (0, 0, 0), mats["crimson"], col, sg, bevel=0.012, segs=1)
+    for gx in [-0.38, -0.18, 0.18, 0.38]:
         bm = mats["bulb_warm"] if abs(gx) == 0.18 else mats["crimson"]
-        add_sphere(f"{name}_Berry_{gx:.2f}", 0.032, (gx, -0.355, 0.34), (1, 1, 1), (0, 0, 0), bm, col, sg, 8, 6)
+        add_sphere(f"{name}_Berry_{gx:.2f}", 0.028, (gx, -0.355, 0.34), (1, 1, 1), (0, 0, 0), bm, col, sg, 8, 6)
     for b in range(-2, 3):
-        add_sphere(f"Market_Bulb_{name}_{b}", 0.04, (b * 0.24, -0.44, 0.87), (1, 1, 1), (0, 0, 0), mats["bulb_warm"], col, sg, 8, 6)
+        add_sphere(f"Market_Bulb_{name}_{b}", 0.038, (b * 0.24, -0.44, 0.87), (1, 1, 1), (0, 0, 0), mats["bulb_warm"], col, sg, 8, 6)
+    return sg
 
-    # 柜台小礼盒 + 热可可杯 + 银色热红酒壶 + 姜饼曲奇盘（对齐 V2 参考图左下格）
-    add_beveled_box(f"{name}_CGift1", (0.16, 0.15, 0.15), (-0.34, -0.02, 0.565), (0, 0, 0.15), mats["crimson"], col, sg, bevel=0.016, segs=1)
-    add_beveled_box(f"{name}_CGift1Rib", (0.17, 0.032, 0.16), (-0.34, -0.02, 0.565), (0, 0, 0.15), mats["gold"], col, sg, bevel=0.004, segs=1)
-    add_beveled_box(f"{name}_CGift2", (0.15, 0.15, 0.13), (-0.12, -0.05, 0.555), (0, 0, -0.2), mats["gold"], col, sg, bevel=0.016, segs=1)
-    add_cyl(f"{name}_WinePot", 0.062, 0.062, 0.11, 12, (0.10, -0.04, 0.545), (0, 0, 0), mats["silver"], col, sg)
-    add_cyl(f"{name}_CookiePlate", 0.088, 0.075, 0.02, 12, (0.30, -0.02, 0.502), (0, 0, 0), mats["snow"], col, sg)
-    for ci, (cx, cy) in enumerate([(0.27, -0.03), (0.33, -0.01), (0.30, 0.02)]):
-        add_cyl(f"{name}_Ginger_{ci}", 0.022, 0.022, 0.014, 8, (cx, cy, 0.518), (0, 0, 0), mats["wood_warm"], col, sg)
-    add_cyl(f"{name}_Mug1", 0.040, 0.048, 0.095, 10, (0.44, 0.02, 0.538), (0, 0, 0), mats["crimson"], col, sg)
-    # 前檐迷你彩色剪纸三角旗串
-    b_mats = [mats["crimson"], mats["gold"], mats["felt_green"], mats["snow"]]
-    for bi in range(5):
-        bx = -0.36 + bi * 0.18
-        bz = 0.80 - abs(bi - 2) * 0.022
-        add_cyl(f"{name}_Flag_{bi}", 0.055, 0.004, 0.10, 3, (bx, -0.26, bz), (math.pi, 0, 0), b_mats[bi % 4], col, sg)
+
+def _build_stall_cocoa(col, mats):
+    """摊位 1（左后）：热可可与热红酒饮品屋 — 细密红白条纹双坡篷 + 悬挂铜锅 + 陶土热可可杯。"""
+    name = "Market_Stall_Cocoa"
+    sg = _build_stall_frame(name, col, mats)
+    stripes = [mats["crimson"], mats["snow"]]
+    _build_striped_awning_slope(f"{name}_Awning_F", 1.36, 0.58, 0.072, (0, -0.22, 1.07), 0.42, stripes, col, sg, n_stripes=9)
+    _build_striped_awning_slope(f"{name}_Awning_B", 1.36, 0.54, 0.072, (0, 0.20, 1.07), -0.42, stripes, col, sg, n_stripes=9)
+    add_beveled_box(f"{name}_RidgeCap", (1.38, 0.088, 0.065), (0, -0.01, 1.19), (0, 0, 0), mats["snow"], col, sg, bevel=0.022, segs=2)
+    for i in range(9):
+        cx = -1.36 * 0.5 + (i + 0.5) * (1.36 / 9.0)
+        add_cyl(f"{name}_Lobe_{i}", 0.076, 0.076, 0.034, 10, (cx, -0.46, 0.91), (math.pi * 0.5, 0, 0), stripes[i % 2], col, sg)
+
+    # 檐下悬挂 3 只亮铜小平底锅（参考图左后神来之笔）
+    for pi, px in enumerate([-0.34, -0.14, 0.06]):
+        add_cyl(f"{name}_PanHandle_{pi}", 0.01, 0.01, 0.14, 6, (px, -0.34, 0.82), (0, 0, 0), mats["copper"], col, sg)
+        add_cyl(f"{name}_Pan_{pi}", 0.072, 0.068, 0.032, 12, (px, -0.34, 0.72), (math.pi * 0.5, 0, 0), mats["copper"], col, sg)
+    # 柜台大铜质热红酒锅 + 4 只带白奶泡陶土热可可杯 + 右柱小花环
+    add_sphere(f"{name}_Cauldron", 0.135, (-0.28, -0.04, 0.58), (1.05, 1.05, 0.82), (0, 0, 0), mats["copper"], col, sg, 14, 10)
+    add_torus(f"{name}_CauldronRim", 0.115, 0.018, 14, 6, (-0.28, -0.04, 0.67), (0, 0, 0), mats["gold"], col, sg)
+    for mi, (mx, my) in enumerate([(0.08, -0.06), (0.24, -0.04), (0.40, -0.05), (0.16, 0.08)]):
+        add_cyl(f"{name}_Mug_{mi}", 0.042, 0.048, 0.095, 10, (mx, my, 0.54), (0, 0, 0), mats["terracotta"], col, sg)
+        add_sphere(f"{name}_Foam_{mi}", 0.038, (mx, my, 0.595), (1.0, 1.0, 0.55), (0, 0, 0), mats["snow"], col, sg, 8, 6)
+    add_torus(f"{name}_SideWreath", 0.085, 0.026, 12, 6, (0.55, -0.26, 0.74), (math.pi * 0.5, 0, 0), mats["felt_green"], col, sg)
+    return sg
+
+
+def _build_stall_bakery(col, mats):
+    """摊位 2（右后）：姜饼与圣诞烘焙坊 — 森绿奶白宽条纹顶 + 拐杖糖立柱 + 姜饼人 + 树根蛋糕 + 玻璃罩点心台。"""
+    name = "Market_Stall_Bakery"
+    sg = _build_stall_frame(name, col, mats, candy_posts=True)
+    stripes = [mats["felt_green"], mats["snow"]]
+    _build_striped_awning_slope(f"{name}_Awning_F", 1.36, 0.58, 0.075, (0, -0.22, 1.07), 0.42, stripes, col, sg, n_stripes=7)
+    _build_striped_awning_slope(f"{name}_Awning_B", 1.36, 0.54, 0.075, (0, 0.20, 1.07), -0.42, stripes, col, sg, n_stripes=7)
+    add_beveled_box(f"{name}_RidgeCap", (1.38, 0.088, 0.065), (0, -0.01, 1.19), (0, 0, 0), mats["snow"], col, sg, bevel=0.022, segs=2)
+    for i in range(7):
+        cx = -1.36 * 0.5 + (i + 0.5) * (1.36 / 7.0)
+        add_cyl(f"{name}_Lobe_{i}", 0.095, 0.095, 0.035, 12, (cx, -0.46, 0.91), (math.pi * 0.5, 0, 0), stripes[i % 2], col, sg)
+
+    # 左侧斜放姜饼人木托盘（3 只立体姜饼小人）
+    add_beveled_box(f"{name}_Tray", (0.42, 0.26, 0.024), (-0.28, 0.02, 0.54), (0.35, 0, 0), mats["kraft"], col, sg, bevel=0.006, segs=1)
+    for gi, gx in enumerate([-0.40, -0.28, -0.16]):
+        add_beveled_box(f"{name}_GingerBody_{gi}", (0.065, 0.026, 0.09), (gx, 0.0, 0.60), (0.35, 0, 0), mats["ginger"], col, sg, bevel=0.01, segs=1)
+        add_sphere(f"{name}_GingerHead_{gi}", 0.032, (gx, 0.02, 0.66), (1, 0.65, 1), (0, 0, 0), mats["ginger"], col, sg, 8, 6)
+    # 中间巧克力圣诞树根蛋糕 + 奶油卷芯
+    add_cyl(f"{name}_YuleLog", 0.062, 0.062, 0.24, 12, (0.08, -0.04, 0.555), (0, math.pi * 0.5, 0.22), mats["chocolate"], col, sg)
+    add_sphere(f"{name}_YuleCream", 0.056, (0.08, -0.04, 0.61), (1.3, 0.6, 0.35), (0, 0, 0), mats["snow"], col, sg, 8, 6)
+    # 右侧 2 座高脚白瓷玻璃罩蛋糕台
+    for di, (dx, dy) in enumerate([(0.34, 0.04), (0.44, -0.10)]):
+        add_cyl(f"{name}_Stand_{di}", 0.075, 0.068, 0.025, 12, (dx, dy, 0.53), (0, 0, 0), mats["snow"], col, sg)
+        add_cyl(f"{name}_Cake_{di}", 0.055, 0.052, 0.065, 10, (dx, dy, 0.575), (0, 0, 0), mats["mustard"], col, sg)
+        add_sphere(f"{name}_Dome_{di}", 0.074, (dx, dy, 0.59), (1, 1, 1.05), (0, 0, 0), mats["glass_dome"], col, sg, 12, 8)
+    return sg
+
+
+def _build_stall_gifts(col, mats):
+    """摊位 3（左前）：手工礼盒与木偶玩具铺 — 暖金红绿棋盘拼接布篷 + 彩球花环 + 礼盒与迷你木马。"""
+    name = "Market_Stall_Gifts"
+    sg = _build_stall_frame(name, col, mats)
+    patches = [mats["felt_green"], mats["mustard"], mats["crimson"], mats["mustard"]]
+    _build_patchwork_awning_slope(f"{name}_Awning_F", 1.36, 0.58, 0.074, (0, -0.22, 1.07), 0.42, patches, col, sg)
+    _build_patchwork_awning_slope(f"{name}_Awning_B", 1.36, 0.54, 0.074, (0, 0.20, 1.07), -0.42, patches, col, sg)
+    add_beveled_box(f"{name}_RidgeCap", (1.38, 0.082, 0.058), (0, -0.01, 1.19), (0, 0, 0), mats["wood_dark"], col, sg, bevel=0.018, segs=1)
+    # 屋脊节日雕花木牌
+    for spx in [-0.14, 0.14]:
+        add_beveled_box(f"{name}_SignPost_{spx}", (0.026, 0.026, 0.13), (spx, -0.04, 1.22), (0, 0, 0), mats["wood_dark"], col, sg, bevel=0.005, segs=1)
+    add_beveled_box(f"{name}_SignBoard", (0.48, 0.036, 0.21), (0, -0.04, 1.31), (0, 0, 0), mats["sign"], col, sg, bevel=0.008, segs=1, smooth=False)
+
+    # 两柱挂迷你圣诞花环 + 柜台错落金丝带礼盒堆 + 迷你木摇马
+    for sx in [-0.53, 0.53]:
+        add_torus(f"{name}_PostWreath_{sx}", 0.072, 0.024, 12, 6, (sx, -0.27, 0.74), (math.pi * 0.5, 0, 0), mats["felt_green"], col, sg)
+    gifts = [
+        (-0.36, -0.04, 0.57, (0.18, 0.17, 0.16), 0.12, "crimson", "gold"),
+        (-0.14, 0.02, 0.56, (0.16, 0.15, 0.14), -0.18, "felt_green", "gold"),
+        (-0.24, 0.04, 0.71, (0.13, 0.12, 0.13), 0.28, "mustard", "crimson"),
+        (0.08, -0.05, 0.555, (0.14, 0.14, 0.13), 0.06, "crimson", "snow"),
+    ]
+    for gi, (gx, gy, gz, sz, rot, bm, rm) in enumerate(gifts):
+        add_beveled_box(f"{name}_Gift_{gi}", sz, (gx, gy, gz), (0, 0, rot), mats[bm], col, sg, bevel=0.015, segs=1)
+        add_beveled_box(f"{name}_GiftRib_{gi}", (sz[0] + 0.012, 0.028, sz[2] + 0.01), (gx, gy, gz), (0, 0, rot), mats[rm], col, sg, bevel=0.004, segs=1)
+    # 迷你木摇马摆件
+    add_beveled_box(f"{name}_ToyRocker", (0.22, 0.036, 0.026), (0.34, -0.02, 0.51), (0, 0, -0.2), mats["wood_dark"], col, sg, bevel=0.008, segs=1)
+    add_beveled_box(f"{name}_ToyHorse", (0.14, 0.052, 0.12), (0.34, -0.02, 0.59), (0, 0, -0.2), mats["wood_warm"], col, sg, bevel=0.016, segs=1)
+    add_beveled_box(f"{name}_ToyHead", (0.06, 0.046, 0.09), (0.41, -0.03, 0.67), (0, 0.35, -0.2), mats["wood_warm"], col, sg, bevel=0.012, segs=1)
+    return sg
+
+
+def _build_stall_florist(col, mats):
+    """摊位 4（右前）：圣诞花环与松枝花艺摊 — 深棕鱼鳞木瓦雪檐顶 + 背墙 3 个松枝花环 + 盆栽圣诞树与红蜡烛。"""
+    name = "Market_Stall_Florist"
+    sg = _build_stall_frame(name, col, mats)
+    # 区别于纯布棚：采用深棕鱼鳞木瓦屋顶 + 厚积雪雪毯（完美呼应参考图右下摊位！）
+    add_beveled_box(f"{name}_Shingle_F", (1.38, 0.60, 0.075), (0, -0.22, 1.07), (0.44, 0, 0), mats["shingle"], col, sg, bevel=0.016, segs=2, smooth=False)
+    add_beveled_box(f"{name}_Shingle_B", (1.38, 0.56, 0.075), (0, 0.20, 1.07), (-0.44, 0, 0), mats["shingle"], col, sg, bevel=0.016, segs=2, smooth=False)
+    create_snow_blanket_slope(f"{name}_SnowTop", 1.34, 0.38, 0.085, (0, 0.02, 1.18), (0.32, 0, 0), mats["snow"], col, sg, 1.2)
+    add_cyl(f"{name}_RidgeSnow", 0.072, 0.072, 1.38, 10, (0, -0.01, 1.21), (0, math.pi * 0.5, 0), mats["snow"], col, sg)
+
+    # 背墙并排悬挂 3 个饱满红果松枝圣诞花环
+    for wi, wx in enumerate([-0.32, 0.0, 0.32]):
+        add_torus(f"{name}_WallWreath_{wi}", 0.11, 0.038, 14, 8, (wx, 0.21, 0.72), (math.pi * 0.5, 0, 0), mats["felt_green"], col, sg)
+        add_beveled_box(f"{name}_WreathBow_{wi}", (0.08, 0.028, 0.048), (wx, 0.175, 0.82), (0, 0, 0), mats["crimson"], col, sg, bevel=0.008, segs=1)
+        for bi in range(4):
+            ba = bi * math.pi * 0.5 + 0.4
+            add_sphere(f"{name}_WBerry_{wi}_{bi}", 0.018, (wx + math.cos(ba) * 0.11, 0.18, 0.72 + math.sin(ba) * 0.11), (1, 1, 1), (0, 0, 0), mats["crimson"], col, sg, 6, 5)
+    # 柜台 2 盆陶土迷你圣诞树 + 3 支发光红蜡烛
+    for ti, tx in enumerate([-0.38, 0.36]):
+        add_cyl(f"{name}_Pot_{ti}", 0.06, 0.048, 0.09, 10, (tx, -0.04, 0.54), (0, 0, 0), mats["terracotta"], col, sg)
+        add_cyl(f"{name}_Tree1_{ti}", 0.10, 0.02, 0.18, 8, (tx, -0.04, 0.66), (0, 0, 0), mats["felt_green"], col, sg)
+        add_cyl(f"{name}_Tree2_{ti}", 0.075, 0.01, 0.14, 8, (tx, -0.04, 0.76), (0, 0, 0), mats["felt_green_light"], col, sg)
+    for ci, (cx, ch) in enumerate([(-0.10, 0.12), (-0.02, 0.16), (0.14, 0.11)]):
+        add_cyl(f"{name}_Candle_{ci}", 0.028, 0.028, ch, 10, (cx, -0.06, 0.495 + ch * 0.5), (0, 0, 0), mats["crimson"], col, sg)
+        add_sphere(f"{name}_CFlame_{ci}", 0.02, (cx, -0.06, 0.505 + ch), (1, 1, 1.4), (0, 0, 0), mats["bulb_warm"], col, sg, 8, 6)
     return sg
 
 
 def build_hero_market(mats: dict) -> bpy.types.Collection:
     col = ensure_collection("Hero_Market")
-    red_stripes = [mats["crimson"], mats["snow"], mats["felt_green"], mats["snow"]]
-    green_stripes = [mats["felt_green"], mats["snow"]]
-    _build_market_stall("Market_Stall_Red", red_stripes, mats["crimson"], col, mats)
-    _build_market_stall("Market_Stall_Green", green_stripes, mats["felt_green"], col, mats)
+    _build_stall_cocoa(col, mats)
+    _build_stall_bakery(col, mats)
+    _build_stall_gifts(col, mats)
+    _build_stall_florist(col, mats)
     create_felt_person("Market_Villager_0", mats["crimson"], mats["snow"], mats["felt_green"], mats["skin_felt"], mats["iron"], mats["snow"], col, None, False, 0)
     create_felt_person("Market_Villager_1", mats["felt_green"], mats["crimson"], mats["mustard"], mats["skin_felt"], mats["iron"], mats["snow"], col, None, False, 1)
     create_felt_person("Market_Villager_2", mats["navy"], mats["snow"], mats["crimson"], mats["skin_felt"], mats["iron"], mats["snow"], col, None, False, 2)
@@ -1027,11 +1128,13 @@ def render_studio_previews(mats: dict):
     bpy.data.objects["Train_Coach_Green"].location = (6.02, 4.50, 0)
     bpy.data.objects["Train_Coach_Green"].rotation_euler = (0, 0, -0.58)
 
-    bpy.data.objects["Market_Stall_Red"].location = (-4.6, -2.5, 0)
-    bpy.data.objects["Market_Stall_Green"].location = (-3.0, -2.5, 0)
-    bpy.data.objects["Market_Villager_0"].location = (-4.2, -3.3, 0)
-    bpy.data.objects["Market_Villager_1"].location = (-3.2, -3.2, 0)
-    bpy.data.objects["Market_Villager_2"].location = (-5.3, -3.1, 0)
+    bpy.data.objects["Market_Stall_Cocoa"].location = (-5.2, -1.8, 0)
+    bpy.data.objects["Market_Stall_Bakery"].location = (-3.7, -1.8, 0)
+    bpy.data.objects["Market_Stall_Gifts"].location = (-5.4, -3.1, 0)
+    bpy.data.objects["Market_Stall_Florist"].location = (-3.5, -3.1, 0)
+    bpy.data.objects["Market_Villager_0"].location = (-4.5, -2.5, 0)
+    bpy.data.objects["Market_Villager_1"].location = (-4.0, -3.5, 0)
+    bpy.data.objects["Market_Villager_2"].location = (-4.8, -3.5, 0)
 
     bpy.data.objects["Pond_Base"].location = (0.0, -2.5, 0)
     bpy.data.objects["Skater_0"].location = (-0.7, -2.5, 0.145)

@@ -506,57 +506,9 @@ function buildSplitTrackMeshes(leftParent, rightParent, m, curve) {
   buildRailSegments(rightSamples, rightParent);
 }
 
-/** Layer 2A: 左右书页严格限界的叠纸雪坡与蓬松棉花雪岸（还原 Cover V2.1） */
+/** Layer 2A: 书页边缘柔和蓬松棉花雪团（已彻底移除后方生硬白色台阶板，建筑直接稳稳落于书页雪地） */
 function buildSnowTerrain(leftParent, rightParent, m, rng) {
-  // 后方双层阶梯剪纸雪坡（严格限制在各页安全边界以内）
-  const makeSteppedRidge = (pts, height, mat) => {
-    const shape = new THREE.Shape();
-    pts.forEach(([x, y], i) => {
-      if (i === 0) shape.moveTo(x, -y);
-      else shape.lineTo(x, -y);
-    });
-    shape.closePath();
-    const geo = new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.04, bevelSegments: 2 });
-    geo.rotateX(-Math.PI * 0.5);
-    const mesh = new THREE.Mesh(geo, mat);
-    // 向上抬高 bevelThickness，确保底面严格 >= 0，翻书时绝不穿出书背！
-    mesh.position.y = 0.025;
-    mesh.receiveShadow = true;
-    mesh.castShadow = true;
-    return mesh;
-  };
-
-  // 左页阶梯雪坡（前缘平滑覆盖左侧小屋底脚，避免小屋骑在台阶边缘露白缝，且退让后弯道铁轨）
-  const leftRidge = makeSteppedRidge(
-    [
-      [-SAFE_MAX_X, -1.62],
-      [-5.15, -1.85],
-      [-3.8, -2.8],
-      [-0.35, -3.1],
-      [-0.35, -SAFE_MAX_Z],
-      [-SAFE_MAX_X, -SAFE_MAX_Z],
-    ],
-    0.07,
-    m.paperSnow
-  );
-  leftParent.add(leftRidge);
-
-  // 右页阶梯雪坡（平滑覆盖右侧小屋与风车底脚）
-  const rightRidge = makeSteppedRidge(
-    [
-      [0.35, -3.1],
-      [3.8, -2.8],
-      [5.25, -2.2],
-      [SAFE_MAX_X, -1.95],
-      [SAFE_MAX_X, -SAFE_MAX_Z],
-      [0.35, -SAFE_MAX_Z],
-    ],
-    0.07,
-    m.paperSnow
-  );
-  rightParent.add(rightRidge);
-
-  // 沿书页四周边缘点缀蓬松棉花团（移除贴近小屋底部的白块，避免误看成建筑底部色块）
+  // 沿书页四周边缘点缀蓬松棉花团（严格避开建筑底脚与前直道火车包络）
   const leftCottonSpots = [
     [-6.95, 0.9], [-6.85, 2.7], [-6.6, 4.35], [-4.55, 4.82], [-1.35, 4.8],
   ];

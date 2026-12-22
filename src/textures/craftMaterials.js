@@ -153,29 +153,29 @@ export function createCraftMaterialLibrary() {
     }, 501, 3, 3, true)
   );
 
-  // 6. 木质工作台纹理（柔和天然橡木纤维，消除远景周期性条码感）
+  // 6. 木质工作台纹理（深暖胡桃木手工桌面，对齐参考图工作室影调，令白色立体书跃然突出）
   const woodMap = track(
     makeTexture(512, (ctx, s, rng) => {
-      ctx.fillStyle = '#9E7652';
+      ctx.fillStyle = '#6A452A';
       ctx.fillRect(0, 0, s, s);
-      // 柔和宽幅木色明暗带
-      for (let i = 0; i < 18; i++) {
+      // 宽幅深浅胡桃木板色差带
+      for (let i = 0; i < 22; i++) {
         const y = rng() * s;
-        const h = 24 + rng() * 58;
-        ctx.fillStyle = rng() > 0.5 ? 'rgba(202,160,116,0.08)' : 'rgba(92,62,38,0.08)';
+        const h = 20 + rng() * 54;
+        ctx.fillStyle = rng() > 0.48 ? 'rgba(146,98,60,0.12)' : 'rgba(46,27,15,0.16)';
         ctx.fillRect(0, y, s, h);
       }
-      // 细碎自然木纤维纹
+      // 细密暖棕胡桃木纤维纹
       for (let y = 0; y < s; y += 2) {
-        const wave = Math.sin(y * 0.028 + rng() * 0.15) * 6 + Math.cos(y * 0.09) * 3;
-        const tone = Math.floor(clampByte(150 + wave + (rng() - 0.5) * 10));
-        ctx.fillStyle = `rgba(${tone},${Math.floor(tone * 0.75)},${Math.floor(tone * 0.52)},0.32)`;
+        const wave = Math.sin(y * 0.032 + rng() * 0.18) * 8 + Math.cos(y * 0.11) * 4;
+        const tone = Math.floor(clampByte(102 + wave + (rng() - 0.5) * 14));
+        ctx.fillStyle = `rgba(${tone},${Math.floor(tone * 0.67)},${Math.floor(tone * 0.42)},0.40)`;
         ctx.fillRect(0, y, s, 2);
       }
-      // 极淡柔和木板拼缝，避免刺眼横黑线
-      ctx.fillStyle = 'rgba(58,36,20,0.10)';
-      ctx.fillRect(0, Math.floor(s * 0.34), s, 1.5);
-      ctx.fillRect(0, Math.floor(s * 0.68), s, 1.5);
+      // 细微高光木丝与柔和木板拼缝
+      ctx.fillStyle = 'rgba(34,19,10,0.18)';
+      ctx.fillRect(0, Math.floor(s * 0.34), s, 2);
+      ctx.fillRect(0, Math.floor(s * 0.68), s, 2);
     }, 601, 2, 2, true)
   );
 
@@ -275,31 +275,94 @@ export function createCraftMaterialLibrary() {
     }, 1101, 1, 1, true)
   );
 
-  // 12. 书页顶面纹理（带书脊折痕渐变与淡雅手作压痕线）
+  // 12. 书页顶面纹理（512px 高清手作棉纸雪地：柔和冷蓝雪影起伏、建筑环境光遮蔽与书脊折痕）
   const makePageTopMap = (side) =>
     track(
-      makeTexture(256, (ctx, s, rng) => {
-        ctx.fillStyle = '#F3ECE0';
+      makeTexture(512, (ctx, s, rng) => {
+        // 温润象牙雪纸底色 + 四周轻微冷灰蓝雪影 vignette
+        const bgGrad = ctx.createRadialGradient(s * (side === 'left' ? 0.62 : 0.38), s * 0.52, s * 0.08, s * 0.5, s * 0.5, s * 0.72);
+        bgGrad.addColorStop(0, '#F6F1E8');
+        bgGrad.addColorStop(0.65, '#ECE5DA');
+        bgGrad.addColorStop(1, '#DFD7CC');
+        ctx.fillStyle = bgGrad;
         ctx.fillRect(0, 0, s, s);
-        // 细腻亚麻纤维点
-        for (let i = 0; i < 1800; i++) {
-          const alpha = 0.02 + rng() * 0.04;
-          ctx.fillStyle = rng() > 0.5 ? `rgba(140,120,96,${alpha})` : `rgba(255,252,246,${alpha})`;
-          ctx.fillRect(rng() * s, rng() * s, 2, 1.5);
+
+        // 柔和低频水彩雪坡微暗斑（打破平直白板感）
+        for (let i = 0; i < 28; i++) {
+          const rx = rng() * s;
+          const ry = rng() * s;
+          const rr = 38 + rng() * 90;
+          const g = ctx.createRadialGradient(rx, ry, 2, rx, ry, rr);
+          g.addColorStop(0, rng() > 0.45 ? 'rgba(176,192,208,0.11)' : 'rgba(255,253,248,0.18)');
+          g.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = g;
+          ctx.fillRect(rx - rr, ry - rr, rr * 2, rr * 2);
         }
-        // 中缝折痕柔和阴影渐变
-        const gx = side === 'left' ? ctx.createLinearGradient(s, 0, s - 64, 0) : ctx.createLinearGradient(0, 0, 64, 0);
-        gx.addColorStop(0, 'rgba(92,70,48,0.24)');
-        gx.addColorStop(0.35, 'rgba(110,86,62,0.09)');
+
+        // 细腻棉纸纤维肌理
+        for (let i = 0; i < 4200; i++) {
+          const alpha = 0.025 + rng() * 0.045;
+          ctx.fillStyle = rng() > 0.5 ? `rgba(128,112,92,${alpha})` : `rgba(255,253,249,${alpha})`;
+          ctx.fillRect(rng() * s, rng() * s, 2.2, 1.6);
+        }
+
+        // 中缝书脊压痕渐变阴影
+        const gx = side === 'left' ? ctx.createLinearGradient(s, 0, s - 110, 0) : ctx.createLinearGradient(0, 0, 110, 0);
+        gx.addColorStop(0, 'rgba(84,64,44,0.32)');
+        gx.addColorStop(0.28, 'rgba(104,82,60,0.13)');
         gx.addColorStop(1, 'rgba(243,236,224,0)');
         ctx.fillStyle = gx;
         ctx.fillRect(0, 0, s, s);
-        // 外沿微暖包边线
-        ctx.strokeStyle = 'rgba(166,142,112,0.26)';
+
+        // 精致压痕外框
+        ctx.strokeStyle = 'rgba(156,132,104,0.28)';
         ctx.lineWidth = 4;
-        ctx.strokeRect(8, 8, s - 16, s - 16);
+        ctx.strokeRect(12, 12, s - 24, s - 24);
       }, side === 'left' ? 1201 : 1202, 1, 1, true)
     );
+
+  // 12B. 冬日市集暖灰小石砖庭院贴图（清晰石砖肌理与深灰砖缝，全景下也能一眼凝聚 4 座摊位）
+  const marketCourtyardMap = track(
+    makeTexture(512, (ctx, s, rng) => {
+      ctx.fillStyle = '#7D7266';
+      ctx.fillRect(0, 0, s, s);
+      const rows = 16;
+      const rh = s / rows;
+      for (let r = 0; r < rows; r++) {
+        let x = -(r % 2) * 20;
+        while (x < s) {
+          const bw = 34 + Math.floor(rng() * 18);
+          const tone = Math.floor((rng() - 0.5) * 30);
+          const warm = Math.floor((rng() - 0.5) * 10);
+          ctx.fillStyle = `rgb(${clampByte(184 + tone + warm)},${clampByte(173 + tone)},${clampByte(158 + tone - warm)})`;
+          ctx.fillRect(x + 2, r * rh + 2, bw - 4, rh - 4);
+          // 石块顶边微亮倒角，增强微缩质感
+          ctx.fillStyle = 'rgba(255,250,242,0.16)';
+          ctx.fillRect(x + 3, r * rh + 2, bw - 6, 2);
+          x += bw;
+        }
+      }
+      // 庭院外缘柔和积雪晕染（自然衔接周围雪地）
+      const rim = ctx.createRadialGradient(s * 0.5, s * 0.5, s * 0.31, s * 0.5, s * 0.5, s * 0.52);
+      rim.addColorStop(0, 'rgba(244,238,230,0)');
+      rim.addColorStop(0.76, 'rgba(244,238,230,0.06)');
+      rim.addColorStop(1, 'rgba(244,238,230,0.82)');
+      ctx.fillStyle = rim;
+      ctx.fillRect(0, 0, s, s);
+    }, 1210, 1, 1, true)
+  );
+
+  const marketCourtyardAlpha = track(
+    makeTexture(256, (ctx, s) => {
+      const grad = ctx.createRadialGradient(s * 0.5, s * 0.5, s * 0.26, s * 0.5, s * 0.5, s * 0.49);
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.76, '#ffffff');
+      grad.addColorStop(0.92, '#777777');
+      grad.addColorStop(1, '#000000');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, s, s);
+    }, 1211, 1, 1, false)
+  );
 
   // 13. 中心广场放射石砖牛皮纸贴图
   const plazaStoneMap = track(
@@ -344,13 +407,13 @@ export function createCraftMaterialLibrary() {
     }, 1401, 1, 1, true)
   );
 
-  // 15. 地面柔和接触 AO 阴影贴图（消除微缩建筑浮在纸面上的塑料感）
+  // 15. 地面柔和接触 AO 阴影贴图（强化实感抓地暗角，消除微缩建筑浮在纸面上的塑料感）
   const contactShadowMap = track(
     makeTexture(128, (ctx, s) => {
       const grad = ctx.createRadialGradient(s / 2, s / 2, 4, s / 2, s / 2, s * 0.48);
-      grad.addColorStop(0, 'rgba(35,28,22,0.42)');
-      grad.addColorStop(0.55, 'rgba(42,33,26,0.18)');
-      grad.addColorStop(1, 'rgba(42,33,26,0)');
+      grad.addColorStop(0, 'rgba(26,18,14,0.68)');
+      grad.addColorStop(0.52, 'rgba(34,25,19,0.32)');
+      grad.addColorStop(1, 'rgba(34,25,19,0)');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, s, s);
     }, 1501, 1, 1, true)
@@ -869,7 +932,7 @@ export function createCraftMaterialLibrary() {
       polygonOffset: true,
       polygonOffsetFactor: -1,
       polygonOffsetUnits: -1,
-      opacity: 0.72,
+      opacity: 0.86,
     }),
     marketSign: new THREE.MeshStandardMaterial({
       map: marketSignMap,
@@ -917,6 +980,18 @@ export function createCraftMaterialLibrary() {
       bumpScale: 0.026,
       roughness: 0.9,
       metalness: 0.0,
+    }),
+    marketCourtyard: new THREE.MeshStandardMaterial({
+      map: marketCourtyardMap,
+      alphaMap: marketCourtyardAlpha,
+      bumpMap: paperBump,
+      bumpScale: 0.02,
+      transparent: true,
+      roughness: 0.92,
+      metalness: 0.0,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
     }),
     carouselFrieze: new THREE.MeshStandardMaterial({
       map: carouselFriezeMap,

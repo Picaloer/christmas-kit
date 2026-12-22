@@ -44,6 +44,20 @@ function normalizeGlbMaterials(root, maxAnisotropy = 8) {
       mat.opacity = 0.52;
       mat.side = THREE.DoubleSide;
       mat.depthWrite = false;
+    } else if (mName.includes('GlassDome')) {
+      // 烘焙坊透明点心玻璃罩
+      obj.material = new THREE.MeshPhysicalMaterial({
+        name: mat.name,
+        color: 0xf4f9ff,
+        transparent: true,
+        opacity: 0.34,
+        roughness: 0.08,
+        metalness: 0.04,
+        clearcoat: 1.0,
+        depthWrite: false,
+      });
+      obj.castShadow = false;
+      return;
     } else if (mName.includes('IcePond')) {
       // 降低 RoomEnvironment 白棚过度反射，还原清澈湛蓝冰湖贴图与柔和冰镜高光
       const iceMat = new THREE.MeshPhysicalMaterial({
@@ -72,19 +86,22 @@ function normalizeGlbMaterials(root, maxAnisotropy = 8) {
     }
     if (mName.includes('GoldBrass') || mName.includes('Brass')) {
       mat.metalness = 0.82;
-      mat.roughness = 0.28;
+      mat.roughness = 0.26;
+    } else if (mName.includes('CopperWarm')) {
+      mat.metalness = 0.88;
+      mat.roughness = 0.22;
     }
     // 适度收敛凹凸强度，避免核显驱动在极端斜角产生 NaN 法线闪黑块
     if (mat.bumpMap && typeof mat.bumpScale === 'number' && mat.bumpScale > 0.03) {
       mat.bumpScale = 0.03;
     }
-    // 防止白天发光窗/灯珠在 ACES + Bloom 下过曝发白，夜间由 lightingAndTime 动态拉高
+    // 白天也保留温润暖黄窗火与灯珠温度（避免呆板熄灯感），夜间再拉高辉光
     if (mName.includes('WindowGlow')) {
-      mat.emissiveIntensity = 0.35;
+      mat.emissiveIntensity = 0.68;
     } else if (mName.includes('Bulb')) {
-      mat.emissiveIntensity = 0.45;
+      mat.emissiveIntensity = 0.72;
     } else if (mName.includes('Flame')) {
-      mat.emissiveIntensity = 1.6;
+      mat.emissiveIntensity = 1.8;
     }
   });
 }
@@ -104,7 +121,7 @@ export async function loadHeroGlbAssets(baseUrl = './assets/models/', maxAnisotr
   try {
     const loaded = await Promise.all(
       entries.map(async ([key, filename]) => {
-        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=11`);
+        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=12`);
         normalizeGlbMaterials(gltf.scene, maxAnisotropy);
         return [key, gltf.scene];
       })

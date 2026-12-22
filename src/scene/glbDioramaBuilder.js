@@ -102,8 +102,8 @@ export function buildCottagesGlb(
 
   specs.forEach((sp, idx) => {
     const root = new THREE.Group();
-    // 精确压实至后方雪坡顶面（0.115）并微嵌 0.01，彻底消除小屋底部悬空缝隙与白块感
-    root.position.set(sp.x, 0.105, sp.z);
+    // 删除白色台阶板后直接稳稳落于书页雪地表面 y=0.02，消除底部白色色块与悬空缝隙
+    root.position.set(sp.x, 0.02, sp.z);
     root.rotation.y = sp.rot;
     root.scale.setScalar(sp.scale);
     markEntity(root, sp.interactive ? 'cottage-03' : `cottage-${idx}`, 'cottage', ['terrain'], 0.06);
@@ -112,7 +112,7 @@ export function buildCottagesGlb(
     const model = cloneGlbNode(glbAssets.cottage, 'Cottage_Root', true);
     if (model) {
       root.add(model);
-      registerEmissives(model, emissiveWindows, 0.34, 2.5, 0.28, 2.5);
+      registerEmissives(model, emissiveWindows, 0.68, 2.55, 0.65, 2.6);
 
       const roofPivot = model.getObjectByName('Cottage_RoofPivot');
       const tipParent = model.getObjectByName('Cottage_RoofLocal') || roofPivot || model;
@@ -168,17 +168,25 @@ export function buildCottagesGlb(
   };
 }
 
-/** 4 座木屋风条纹冬日市集摊位 + 6 位精细羊毛毡村民 */
+/** 4 座差异化主题冬日市集摊位（对齐 market_layout_v4.jpg：U 型暖灰石砖庭院 + 背后灯串木柱 + 面向摊位村民） */
 export function buildMarketGlb(rightParent, m, glbAssets, foldLinesOut, emissiveWindows, localLights, tagLandmark, markEntity, markIgnore) {
   const marketRoot = new THREE.Group();
-  marketRoot.position.set(3.25, 0.06, 2.25);
+  marketRoot.position.set(3.42, 0.02, 2.24);
 
-  // 4 座摊位全部面向主视角或微斜迎客，进一步舒展间距避免村民贴脸遮挡
+  // 1. 统一暖灰小石砖市集庭院地垫（置于 y=0.006 低于摊位接触 AO，确保摊位投影紧贴石砖）
+  const courtyard = new THREE.Mesh(new THREE.PlaneGeometry(3.25, 2.65), m.marketCourtyard);
+  courtyard.rotation.x = -Math.PI * 0.5;
+  courtyard.position.set(0, 0.006, 0.05);
+  courtyard.receiveShadow = true;
+  markIgnore(courtyard);
+  marketRoot.add(courtyard);
+
+  // 2. 对称有序的 U 型开放排布：4 座摊位外观/顶棚/商品完全不同，全部面向中庭与主视角
   const stalls = [
-    { x: -1.04, z: -0.52, rot: 0.36, red: true },
-    { x: 0.68, z: -0.86, rot: -0.24, red: false },
-    { x: -0.34, z: 0.64, rot: 0.28, red: false },
-    { x: 1.04, z: 0.28, rot: -0.58, red: true },
+    { x: -0.66, z: -0.78, rot: 0.22, node: 'Market_Stall_Cocoa' },   // 左后：红白细条纹热可可铜锅屋
+    { x: 0.68, z: -0.78, rot: -0.22, node: 'Market_Stall_Bakery' },  // 右后：森绿宽条纹拐杖糖姜饼坊
+    { x: -0.96, z: 0.34, rot: 0.56, node: 'Market_Stall_Gifts' },    // 左前：金红绿棋盘拼接礼盒玩具铺
+    { x: 0.98, z: 0.34, rot: -0.56, node: 'Market_Stall_Florist' },  // 右前：鱼鳞木瓦雪顶圣诞花环花艺摊
   ];
 
   const stringBulbMats = [];
@@ -186,11 +194,11 @@ export function buildMarketGlb(rightParent, m, glbAssets, foldLinesOut, emissive
     const sg = new THREE.Group();
     sg.position.set(st.x, 0, st.z);
     sg.rotation.y = st.rot;
-    sg.scale.setScalar(0.7);
+    sg.scale.setScalar(0.65);
     markEntity(sg, `market-stall-${stIdx}`, 'market', ['terrain'], 0.05);
-    addContactAO(sg, m, 1.56, 1.0, 0.008, markIgnore);
+    addContactAO(sg, m, 1.56, 1.0, 0.015, markIgnore);
 
-    const model = cloneGlbNode(glbAssets.market, st.red ? 'Market_Stall_Red' : 'Market_Stall_Green', true);
+    const model = cloneGlbNode(glbAssets.market, st.node, true);
     if (model) {
       sg.add(model);
       model.traverse((obj) => {
@@ -198,7 +206,7 @@ export function buildMarketGlb(rightParent, m, glbAssets, foldLinesOut, emissive
         const mn = obj.material.name || '';
         if (mn.includes('Bulb')) {
           stringBulbMats.push(obj.material);
-          emissiveWindows.push({ mat: obj.material, day: 0.25, night: 2.3 });
+          emissiveWindows.push({ mat: obj.material, day: 0.72, night: 2.5 });
         }
       });
     }
@@ -213,49 +221,76 @@ export function buildMarketGlb(rightParent, m, glbAssets, foldLinesOut, emissive
     marketRoot.add(sg);
   });
 
-  // 双排悬链彩色剪纸三角旗串
+  // 3. 背后 4 根木立柱牵引的半环暖光灯串 + 彩色剪纸三角旗串（呼应参考图背景舞台感）
+  const poleCoords = [
+    [-1.42, 0.52],
+    [-1.12, -1.04],
+    [1.14, -1.04],
+    [1.42, 0.52],
+  ];
+  const poleTops = poleCoords.map(([px, pz]) => {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 1.05, 6), m.barkDark);
+    pole.position.set(px, 0.525, pz);
+    pole.castShadow = true;
+    markIgnore(pole);
+    marketRoot.add(pole);
+    return new THREE.Vector3(px, 1.02, pz);
+  });
+
   const buntingColors = [0x9e4a3b, 0xd9a04b, 0x3d6a53, 0xf5efeb];
-  const makeBunting = (p0, p1, p2) => {
+  const bulbMat = m.lanternBulb.clone();
+  stringBulbMats.push(bulbMat);
+  emissiveWindows.push({ mat: bulbMat, day: 0.75, night: 2.6 });
+
+  for (let s = 0; s < poleTops.length - 1; s++) {
+    const p0 = poleTops[s];
+    const p2 = poleTops[s + 1];
+    const p1 = new THREE.Vector3((p0.x + p2.x) * 0.5, 0.84, (p0.z + p2.z) * 0.5);
     const curve = new THREE.CatmullRomCurve3([p0, p1, p2]);
-    marketRoot.add(
-      new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(16)), new THREE.LineBasicMaterial({ color: 0x6c4830 }))
-    );
+    const cord = new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(16)), new THREE.LineBasicMaterial({ color: 0x6c4830 }));
+    markIgnore(cord);
+    marketRoot.add(cord);
     for (let i = 1; i <= 5; i++) {
       const p = curve.getPoint(i / 6);
       const flag = new THREE.Mesh(
-        new THREE.ConeGeometry(0.068, 0.14, 3),
-        new THREE.MeshStandardMaterial({ color: buntingColors[i % buntingColors.length], roughness: 0.85 })
+        new THREE.ConeGeometry(0.052, 0.11, 3),
+        new THREE.MeshStandardMaterial({ color: buntingColors[(i + s) % buntingColors.length], roughness: 0.88 })
       );
-      flag.position.set(p.x, p.y - 0.06, p.z);
+      flag.position.set(p.x, p.y - 0.05, p.z);
       flag.rotation.z = Math.PI;
+      markIgnore(flag);
       marketRoot.add(flag);
+      if (i % 2 === 1) {
+        const b = new THREE.Mesh(new THREE.SphereGeometry(0.026, 6, 5), bulbMat);
+        b.position.set(p.x, p.y - 0.015, p.z);
+        markIgnore(b);
+        marketRoot.add(b);
+      }
     }
-  };
-  makeBunting(new THREE.Vector3(-1.02, 0.74, -0.38), new THREE.Vector3(-0.18, 0.56, -0.56), new THREE.Vector3(0.68, 0.74, -0.72));
-  makeBunting(new THREE.Vector3(-0.98, 0.74, -0.32), new THREE.Vector3(-0.68, 0.55, 0.14), new THREE.Vector3(-0.32, 0.74, 0.54));
+  }
 
+  // 4. 5 位羊毛毡村民有序面向各自摊位逛街选购（绝不扎堆贴脸）
   const villagers = [];
-  const vCoords = [
-    [-0.14, -0.14],
-    [0.34, -0.06],
-    [-1.22, 0.38],
-    [0.82, -0.14],
-    [-0.36, 1.02],
-    [0.38, 1.02],
+  const vSpecs = [
+    { x: -0.42, z: -0.24, rot: Math.PI + 0.2 },   // 面向左后热可可屋
+    { x: 0.34, z: -0.26, rot: Math.PI - 0.25 },   // 面向右后烘焙坊
+    { x: -0.52, z: 0.62, rot: -1.1 },             // 面向左前礼盒铺
+    { x: 0.56, z: 0.58, rot: 1.1 },               // 面向右前花艺摊
+    { x: -0.04, z: 0.24, rot: 2.9 },              // 漫步于中庭石砖中央
   ];
-  vCoords.forEach(([vx, vz], i) => {
+  vSpecs.forEach((vs, i) => {
     const v = cloneGlbNode(glbAssets.market, `Market_Villager_${i % 3}`);
     if (!v) return;
-    v.position.set(vx, 0, vz);
-    v.rotation.y = i * 1.05;
+    v.position.set(vs.x, 0.01, vs.z);
+    v.rotation.y = vs.rot;
     marketRoot.add(v);
     villagers.push(v);
   });
 
-  const pt = new THREE.PointLight(0xffb85c, 0.0, 5.2, 1.7);
-  pt.position.set(0, 1.32, 0);
+  const pt = new THREE.PointLight(0xffbe64, 0.5, 5.4, 1.6);
+  pt.position.set(0, 1.35, 0);
   marketRoot.add(pt);
-  localLights.push({ light: pt, day: 0.0, night: 2.3 });
+  localLights.push({ light: pt, day: 0.5, night: 2.8 });
 
   tagLandmark(marketRoot, 'market');
   rightParent.add(marketRoot);
@@ -263,10 +298,10 @@ export function buildMarketGlb(rightParent, m, glbAssets, foldLinesOut, emissive
   return {
     update(elapsed, nightFactor, cheering) {
       villagers.forEach((v, idx) => {
-        const amp = cheering ? 0.16 : 0.04;
+        const amp = cheering ? 0.16 : 0.035;
         const speed = cheering ? 9.5 : 2.1;
         v.rotation.z = Math.sin(elapsed * speed + idx * 1.4) * amp;
-        v.position.y = cheering ? Math.abs(Math.sin(elapsed * 8 + idx)) * 0.09 : 0;
+        v.position.y = 0.01 + (cheering ? Math.abs(Math.sin(elapsed * 8 + idx)) * 0.09 : 0);
       });
       if (cheering) {
         stringBulbMats.forEach((bm, idx) => {
@@ -274,7 +309,7 @@ export function buildMarketGlb(rightParent, m, glbAssets, foldLinesOut, emissive
         });
       } else {
         stringBulbMats.forEach((bm) => {
-          bm.emissiveIntensity = lerp(0.28, 2.3, nightFactor);
+          bm.emissiveIntensity = lerp(0.72, 2.5, nightFactor);
         });
       }
     },
@@ -284,7 +319,7 @@ export function buildMarketGlb(rightParent, m, glbAssets, foldLinesOut, emissive
 /** 八角烫金旋转木马（Blender 雕塑奔马 + 双排 16 颗跑马灯 + Frieze 金框画板） */
 export function buildCarouselGlb(leftParent, m, glbAssets, foldLinesOut, tagLandmark, markEntity, markIgnore) {
   const root = new THREE.Group();
-  root.position.set(-4.15, 0.105, -4.08);
+  root.position.set(-4.15, 0.02, -4.08);
   root.scale.setScalar(0.65);
   markEntity(root, 'carousel', 'carousel', ['terrain'], 0.08);
   addContactAO(root, m, 3.0, 3.0, 0.008, markIgnore);
@@ -538,14 +573,22 @@ export function buildToyTrainGlb(
   chimneyAnchor.position.set(0, 0.96, 0.43);
   engine.add(chimneyAnchor);
 
-  const headPt = new THREE.PointLight(0xffd27a, 0.2, 4.2, 1.8);
-  headPt.position.set(0, 0.56, 1.0);
-  const beamCone = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.85, 16, 1, true), m.headlampBeam);
-  beamCone.rotation.x = -Math.PI * 0.5;
-  beamCone.position.set(0, 0.46, 1.48);
-  markIgnore(beamCone);
-  engine.add(headPt, beamCone);
-  localLights.push({ light: headPt, day: 0.0, night: 2.5 });
+  // 真实实时前照聚光灯 SpotLight（随火车转向沿轨道前方实时照亮雪地、铁轨与沿途建筑，替代假白色圆锥）
+  const headSpot = new THREE.SpotLight(0xffda8c, 0.8, 10.5, Math.PI * 0.24, 0.58, 1.35);
+  headSpot.position.set(0, 0.56, 0.62);
+  const headTarget = new THREE.Object3D();
+  headTarget.position.set(0, 0.02, 4.2);
+  engine.add(headSpot, headTarget);
+  headSpot.target = headTarget;
+  localLights.push({ light: headSpot, day: 0.9, night: 22.0 });
+
+  // 灯口近距暖光补光，照亮车头黄铜护罩与排障器
+  const headPt = new THREE.PointLight(0xffd27a, 0.15, 2.4, 1.8);
+  headPt.position.set(0, 0.56, 0.78);
+  engine.add(headPt);
+  localLights.push({ light: headPt, day: 0.15, night: 2.2 });
+  void m;
+  void markIgnore;
   tagLandmark(engine, 'train');
 
   const tender = new THREE.Group();
@@ -584,7 +627,10 @@ export function buildToyTrainGlb(
     chimneyAnchor,
     currentPos,
     update(progress, elapsed, speedMult, isFlatOpen, openAngleDeg, explodedAmt, nightFactor = 0) {
-      m.headlampBeam.opacity = isFlatOpen ? lerp(0.0, 0.2, nightFactor) : 0.0;
+      // 翻书合拢时关闭实时前照聚光灯，避免照亮合拢书壳内部
+      headSpot.visible = isFlatOpen;
+      headPt.visible = isFlatOpen;
+      void nightFactor;
       units.forEach((u, idx) => {
         const t = (((progress - u.offset / trackLen) % 1) + 1) % 1;
         const pos = curve.getPointAt(t);
