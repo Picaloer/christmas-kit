@@ -209,7 +209,8 @@ export function createLightingAndTime(scene, softDotMap) {
 
     fog.color.copy(a.fog).lerp(b.fog, t).lerp(spFog, sb * 0.65);
     fog.density = lerp(a.fogDensity ?? 0.012, b.fogDensity ?? 0.012, t) * lerp(1.0, 0.85, sb);
-    scene.background = fog.color.clone();
+    if (scene.background && scene.background.isColor) scene.background.copy(fog.color);
+    else scene.background = fog.color.clone();
 
     keyLight.color.copy(a.keyColor).lerp(b.keyColor, t).lerp(spKeyTint, sb * 0.45);
     keyLight.intensity = lerp(a.keyIntensity, b.keyIntensity, t) * lerp(1.0, 1.08, sb);

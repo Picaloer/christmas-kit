@@ -25,9 +25,9 @@ function registerEmissives(root, emissiveWindows, winDay = 0.32, winNight = 2.4,
   });
 }
 
-/** 通用：从 hero_props.glb 取出六角玻璃提灯路灯（仅保留自发光灯珠与辉光，避免额外点光源开销） */
+/** 通用：从 hero_props.glb 取出六角玻璃提灯路灯（共享材质，零额外点光源开销） */
 function spawnGlbLamp(glbProps, emissiveWindows, localLights) {
-  const g = cloneGlbNode(glbProps, 'Prop_Lamp', true) || new THREE.Group();
+  const g = cloneGlbNode(glbProps, 'Prop_Lamp', false) || new THREE.Group();
   registerEmissives(g, emissiveWindows, 0.45, 2.75, 0.4, 2.9);
   void localLights;
   return g;
@@ -107,7 +107,7 @@ export function buildCottagesGlb(
     markEntity(root, sp.interactive ? 'cottage-03' : `cottage-${idx}`, 'cottage', ['terrain'], 0.06);
     addContactAO(root, m, 2.35, 1.98, 0.01, markIgnore);
 
-    const model = cloneGlbNode(glbAssets.cottage, 'Cottage_Root', true);
+    const model = cloneGlbNode(glbAssets.cottage, 'Cottage_Root', sp.interactive);
     let roofLocal = null;
     if (model) {
       root.add(model);

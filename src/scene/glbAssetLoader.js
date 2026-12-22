@@ -98,6 +98,95 @@ function prepareGeoForMerge(srcGeo, matrix) {
 }
 
 /**
+ * 通用静态程序化子树合批器：将指定容器中不带 noBatch/clipEntity/landmarkId 的静态子 Mesh
+ * 按材质 + 阴影属性合并为一个 Draw Call，彻底消除几百个石砖/松树/雪人/桌面小零件 Draw Call。
+ * 注意：仅在所有静态零件装配完毕、动态组件挂载之前调用。
+ */
+export function batchStaticGroup(root, skipSet = new Set()) {
+  root.updateMatrixWorld(true);
+  const invRoot = root.matrixWorld.clone().invert();
+  const buckets = new Map();
+
+  const shouldSkipNode = (node) => {
+    if (!node || node === root) return false;
+    if (skipSet.has(node)) return true;
+    // 允许静态松树（pine-*）参与合批，大幅减少重复树层 Draw Call
+    const isStaticPine = typeof node.name === 'string' && node.name.startsWith('pine-');
+    if (node.userData?.noBatch || node.userData?.landmarkId) return true;
+    if (node.userData?.clipEntity && !isStaticPine) return true;
+    if (node.isInstancedMesh) return true;
+    if (node.isLine || node.isLineSegments || node.isPoints || node.isSprite || node.isLight) return true;
+    return false;
+  };
+
+  const walk = (node) => {
+    for (const child of [...node.children]) {
+      if (shouldSkipNode(child)) continue;
+      if (child.isMesh && !Array.isArray(child.material) && child.material && child.geometry) {
+        // 含子节点（例如挂载了 foldLines 线框）的 Mesh 不直接移除，跳过以保证安全
+        if (child.children && child.children.length > 0) {
+          walk(child);
+          continue;
+        }
+        const relMat = new THREE.Matrix4().multiplyMatrices(invRoot, child.matrixWorld);
+        const key = `${child.material.uuid}|${child.castShadow ? 1 : 0}|${child.receiveShadow ? 1 : 0}`;
+        let bucket = buckets.get(key);
+        if (!bucket) {
+          bucket = {
+            mat: child.material,
+            castShadow: child.castShadow,
+            receiveShadow: child.receiveShadow,
+            items: [],
+          };
+          buckets.set(key, bucket);
+        }
+        bucket.items.push({ mesh: child, relMat });
+      } else {
+        walk(child);
+      }
+    }
+  };
+  walk(root);
+
+  for (const bucket of buckets.values()) {
+    if (bucket.items.length < 2) continue;
+    const geos = [];
+    for (const it of bucket.items) {
+      const g = prepareGeoForMerge(it.mesh.geometry, it.relMat);
+      if (g) geos.push(g);
+    }
+    if (geos.length < 2) {
+      geos.forEach((g) => g.dispose());
+      continue;
+    }
+    const merged = mergeGeometries(geos, false);
+    geos.forEach((g) => g.dispose());
+    if (!merged) continue;
+
+    const mergedMesh = new THREE.Mesh(merged, bucket.mat);
+    mergedMesh.name = `${root.name || 'Static'}_Batch`;
+    mergedMesh.castShadow = bucket.castShadow;
+    mergedMesh.receiveShadow = bucket.receiveShadow;
+    mergedMesh.userData.clipIgnore = true;
+    root.add(mergedMesh);
+
+    for (const it of bucket.items) {
+      if (it.mesh.parent) it.mesh.parent.remove(it.mesh);
+    }
+  }
+
+  // 清理合批后产生的空 Group，减轻每帧 updateMatrixWorld 遍历压力
+  const prune = (node) => {
+    for (const child of [...node.children]) {
+      if (shouldSkipNode(child) || child.isMesh) continue;
+      prune(child);
+      if (child.children.length === 0) node.remove(child);
+    }
+  };
+  prune(root);
+}
+
+/**
  * 递归按材质合批受保护节点内的全部静态子 Mesh，彻底消除成百上千个独立铆钉/木条 Draw Call。
  * 规则：只在每个“合批作用域节点”（自身受保护或是根节点）内部收集不穿越其他受保护节点的静态 Mesh。
  * @param {THREE.Object3D} root GLB 根场景
@@ -246,8 +335,8 @@ function normalizeGlbMaterials(root, maxAnisotropy = 8, opts = {}) {
       obj.castShadow = false;
       return;
     } else if (mName.includes('IcePond')) {
-      // 降低 RoomEnvironment 白棚过度反射，还原清澈湛蓝冰湖贴图与柔和冰镜高光
-      const iceMat = new THREE.MeshPhysicalMaterial({
+      // 使用轻量高质感 MeshStandardMaterial 替代 MeshPhysicalMaterial，减少重着色器变体与采样开销
+      const iceMat = new THREE.MeshStandardMaterial({
         name: mat.name,
         color: 0xaad8f0,
         emissive: new THREE.Color(0x1f526e),
@@ -255,13 +344,9 @@ function normalizeGlbMaterials(root, maxAnisotropy = 8, opts = {}) {
         map: mat.map || null,
         bumpMap: mat.bumpMap || null,
         bumpScale: 0.005,
-        roughness: 0.22,
-        metalness: 0.02,
-        clearcoat: 0.48,
-        clearcoatRoughness: 0.14,
-        ior: 1.31,
-        reflectivity: 0.55,
-        envMapIntensity: 0.45,
+        roughness: 0.2,
+        metalness: 0.06,
+        envMapIntensity: 0.55,
       });
       obj.material = iceMat;
       obj.castShadow = false;

@@ -54,16 +54,12 @@ const TiltShiftVignetteShader = {
 
         if (radiusPx >= 0.35) {
           vec2 texel = radiusPx / max(uResolution, vec2(1.0));
-          // 精简为 9 tap 柔和圆盘模糊，降 30% 核显采样压力
-          vec3 sum = base * 0.24;
-          sum += safeSample(vUv + vec2( 1.0,  0.0) * texel) * 0.10;
-          sum += safeSample(vUv + vec2(-1.0,  0.0) * texel) * 0.10;
-          sum += safeSample(vUv + vec2( 0.0,  1.0) * texel) * 0.10;
-          sum += safeSample(vUv + vec2( 0.0, -1.0) * texel) * 0.10;
-          sum += safeSample(vUv + vec2( 0.72,  0.72) * texel) * 0.09;
-          sum += safeSample(vUv + vec2(-0.72,  0.72) * texel) * 0.09;
-          sum += safeSample(vUv + vec2( 0.72, -0.72) * texel) * 0.09;
-          sum += safeSample(vUv + vec2(-0.72, -0.72) * texel) * 0.09;
+          // 轻量化 5 tap 十字软模糊（比 9 tap 再省 ~44% 核显纹理采样开销）
+          vec3 sum = base * 0.36;
+          sum += safeSample(vUv + vec2( 1.0,  0.0) * texel) * 0.16;
+          sum += safeSample(vUv + vec2(-1.0,  0.0) * texel) * 0.16;
+          sum += safeSample(vUv + vec2( 0.0,  1.0) * texel) * 0.16;
+          sum += safeSample(vUv + vec2( 0.0, -1.0) * texel) * 0.16;
           color = sum;
         }
       }
@@ -90,8 +86,8 @@ export function createPostFX(renderer, scene, camera) {
   });
   const composer = new EffectComposer(renderer, rt);
   const renderPass = new RenderPass(scene, camera);
-  // 半分辨率泛光大幅降低核显填充率开销（约省 75%），同时保持柔和光晕
-  const bloomPass = new UnrealBloomPass(new THREE.Vector2(640, 360), 0.2, 0.4, 1.18);
+  // 1/4 分辨率泛光大幅降低核显填充率开销（约省 90%+ 相对于全屏），光晕依然柔和自然
+  const bloomPass = new UnrealBloomPass(new THREE.Vector2(320, 180), 0.2, 0.42, 1.18);
   const tiltShiftPass = new ShaderPass(TiltShiftVignetteShader);
   const outputPass = new OutputPass();
 
@@ -101,6 +97,7 @@ export function createPostFX(renderer, scene, camera) {
   composer.addPass(outputPass);
 
   let enabledAmount = 0;
+  let nightBloom = 0;
 
   return {
     /** 设置移轴景深强度 [0, 1] */
@@ -110,18 +107,23 @@ export function createPostFX(renderer, scene, camera) {
     },
     /** 根据夜晚权重动态微调暖光辉光与柔和暗角，白昼克制清晰、雪夜浓郁温暖 */
     setBloomForNight(nightFactor) {
-      const nf = Math.max(0, Math.min(1, nightFactor));
-      bloomPass.strength = 0.08 + nf * 0.24;
-      tiltShiftPass.uniforms.uVignette.value = 0.14 + nf * 0.14;
+      nightBloom = Math.max(0, Math.min(1, nightFactor));
+      bloomPass.strength = 0.08 + nightBloom * 0.24;
+      tiltShiftPass.uniforms.uVignette.value = 0.14 + nightBloom * 0.14;
     },
     /** 响应画布尺寸变化 */
     resize(width, height, dpr) {
       composer.setPixelRatio(dpr);
       composer.setSize(width, height);
-      bloomPass.setSize(Math.max(1, Math.floor(width * 0.5)), Math.max(1, Math.floor(height * 0.5)));
+      bloomPass.setSize(Math.max(1, Math.floor(width * 0.25)), Math.max(1, Math.floor(height * 0.25)));
       tiltShiftPass.uniforms.uResolution.value.set(width * dpr, height * dpr);
     },
+    /** 当未开启移轴模糊且处于低辉光白昼时，直出主渲染器，彻底跳过 ~12 次离屏 HalfFloat 后处理 Pass */
     render() {
+      if (enabledAmount <= 0.005 && nightBloom < 0.22) {
+        renderer.render(scene, camera);
+        return;
+      }
       composer.render();
     },
     dispose() {

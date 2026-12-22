@@ -1263,54 +1263,83 @@ export function buildAccordionTreePlazaAsset(
   beadInst.instanceMatrix.needsUpdate = true;
   treeSpinGroup.add(beadInst);
 
-  // 36 颗呼吸彩灯 + 暖光光晕精灵 + 18 颗带金帽的红金圣诞球
+  // 36 颗呼吸彩灯（按 4 色合批为 4 个 InstancedMesh）+ 18 颗带金帽圣诞球（3 个 InstancedMesh）
   const fairyColors = [0xffd166, 0xff7b6b, 0xfff3c4, 0x80d8ff];
+  const fairyMats = fairyColors.map((col, ci) => {
+    const cMat = new THREE.MeshStandardMaterial({
+      color: col,
+      emissive: col,
+      emissiveIntensity: 0.9,
+      roughness: 0.2,
+    });
+    treeFairyMats.push({ mat: cMat, phase: ci * 1.4 });
+    return cMat;
+  });
+  const sharedBulbGeo = new THREE.SphereGeometry(0.06, 7, 6);
+  const bulbGroups = [[], [], [], []];
   const haloSprites = [];
   for (let i = 0; i < 36; i++) {
     const t = i / 35;
     const angle = t * Math.PI * 9.5 + 0.6;
     const y = 0.72 + t * 3.1;
     const r = lerp(1.42, 0.28, t) + 0.03;
-    const cMat = new THREE.MeshStandardMaterial({
-      color: fairyColors[i % fairyColors.length],
-      emissive: fairyColors[i % fairyColors.length],
-      emissiveIntensity: 0.9,
-      roughness: 0.2,
-    });
-    treeFairyMats.push({ mat: cMat, phase: i * 0.55 });
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), cMat);
-    bulb.position.set(Math.cos(angle) * r, y, Math.sin(angle) * r);
-    treeSpinGroup.add(bulb);
-    if (i % 3 === 0) {
+    const ci = i % fairyColors.length;
+    const px = Math.cos(angle) * r;
+    const pz = Math.sin(angle) * r;
+    bulbGroups[ci].push([px, y, pz]);
+    if (i % 6 === 0) {
       const spMat = new THREE.SpriteMaterial({
         map: glowHaloMap,
-        color: fairyColors[i % fairyColors.length],
+        color: fairyColors[ci],
         transparent: true,
-        opacity: 0.2,
+        opacity: 0.22,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       });
       const sp = new THREE.Sprite(spMat);
-      sp.scale.set(0.38, 0.38, 1);
-      sp.position.copy(bulb.position);
+      sp.scale.set(0.42, 0.42, 1);
+      sp.position.set(px, y, pz);
       markIgnore(sp);
       treeSpinGroup.add(sp);
       haloSprites.push({ mat: spMat, phase: i * 0.55 });
     }
   }
+  bulbGroups.forEach((pts, ci) => {
+    const inst = new THREE.InstancedMesh(sharedBulbGeo, fairyMats[ci], pts.length);
+    pts.forEach(([px, py, pz], idx) => {
+      dummy.position.set(px, py, pz);
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      inst.setMatrixAt(idx, dummy.matrix);
+    });
+    inst.instanceMatrix.needsUpdate = true;
+    treeSpinGroup.add(inst);
+  });
 
+  const ballGeo = new THREE.SphereGeometry(0.095, 8, 8);
+  const capGeo = new THREE.CylinderGeometry(0.032, 0.032, 0.038, 6);
+  const redBalls = new THREE.InstancedMesh(ballGeo, m.crimson, 9);
+  const goldBalls = new THREE.InstancedMesh(ballGeo, m.goldFoil, 9);
+  const ballCaps = new THREE.InstancedMesh(capGeo, m.brass, 18);
   for (let i = 0; i < 18; i++) {
     const t = (i + 0.4) / 18;
     const ang = i * 2.15;
     const y = 0.88 + t * 2.65;
     const r = lerp(1.38, 0.42, t);
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 10), i % 2 === 0 ? m.crimson : m.goldFoil);
-    ball.position.set(Math.cos(ang) * r, y, Math.sin(ang) * r);
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.038, 6), m.brass);
-    cap.position.y = 0.1;
-    ball.add(cap);
-    treeSpinGroup.add(ball);
+    const bx = Math.cos(ang) * r;
+    const bz = Math.sin(ang) * r;
+    dummy.position.set(bx, y, bz);
+    dummy.scale.setScalar(1);
+    dummy.updateMatrix();
+    (i % 2 === 0 ? redBalls : goldBalls).setMatrixAt(Math.floor(i / 2), dummy.matrix);
+    dummy.position.set(bx, y + 0.1, bz);
+    dummy.updateMatrix();
+    ballCaps.setMatrixAt(i, dummy.matrix);
   }
+  redBalls.instanceMatrix.needsUpdate = true;
+  goldBalls.instanceMatrix.needsUpdate = true;
+  ballCaps.instanceMatrix.needsUpdate = true;
+  treeSpinGroup.add(redBalls, goldBalls, ballCaps);
 
   const topSnowCap = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.28, 10), m.paperSnow);
   topSnowCap.position.y = 4.02;

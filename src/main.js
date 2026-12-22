@@ -8,7 +8,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { createCraftMaterialLibrary } from './textures/craftMaterials.js';
 import { createBookAndDesk, BOOK_HALF_W, BOOK_DEPTH } from './scene/bookAndDesk.js';
 import { createDioramaWorld } from './scene/dioramaWorld.js';
-import { loadHeroGlbAssets, loadSteampunkGlbAssets } from './scene/glbAssetLoader.js';
+import { loadHeroGlbAssets, loadSteampunkGlbAssets, batchStaticGroup } from './scene/glbAssetLoader.js';
 import { getMorphPhaseLabel } from './scene/themeRegistry.js';
 import { createLightingAndTime } from './scene/lightingAndTime.js';
 import { createPostFX } from './scene/postfx.js';
@@ -43,9 +43,12 @@ async function bootstrap() {
     antialias: true,
     powerPreference: 'default',
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.15));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.0));
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  // 按需/节流刷新阴影贴图，避免静态建筑每帧全量重绘阴影导致核显严重掉帧
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.94;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -99,9 +102,11 @@ async function bootstrap() {
   scene.add(book.deskGroup);
   scene.add(book.bookRoot);
   scene.add(world.worldRoot);
+  // 合并桌面静态道具（剪刀/蜡笔/雪花/铅笔/毛线球/碎纸片），压低桌面 Draw Call
+  batchStaticGroup(book.deskGroup);
 
-  // 默认开启轻柔微缩移轴景深（18%）与昼夜联动辉光
-  postfx.setTiltShift(0.18);
+  // 默认关闭移轴模糊（保留面板滑块按需开启），白昼直出主渲染器大幅提升核显帧率
+  postfx.setTiltShift(0.0);
 
   // 挂载浏览器端穿模调试器（URL 带 ?clipping=1 或控制台调用 window.__clippingKit.run()）
   const clipViz = createClippingVisualizer(scene);
@@ -676,6 +681,8 @@ async function bootstrap() {
 
   // 7. 视口尺寸自适应
   let lastIsMobile = window.innerWidth <= 1120;
+  let cachedViewW = 1280;
+  let cachedViewH = 720;
   function handleResize() {
     const isMobile = window.innerWidth <= 1120;
     // 从桌面端缩至移动/平板断点时自动收起抽屉，避免遮挡画布
@@ -686,8 +693,10 @@ async function bootstrap() {
     const rect = el.viewport.getBoundingClientRect();
     const w = Math.max(1, Math.floor(rect.width));
     const h = Math.max(1, Math.floor(rect.height));
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.15);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.0);
     const aspect = w / h;
+    cachedViewW = w;
+    cachedViewH = h;
     camera.aspect = aspect;
     // 移动端竖屏自动拓宽视场角，保证左右小屋/风车/木马完整入画
     camera.fov = aspect < 0.75 ? 56 : aspect < 1.0 ? 48 : 36;
@@ -707,11 +716,7 @@ async function bootstrap() {
   let lastHudSync = 0;
 
   function updateProjections() {
-    const rect = el.viewport.getBoundingClientRect();
-    const w = rect.width;
-    const h = rect.height;
-
-    // 投影爆炸拆解 6 大结构层级标签（Sheet [02/10]）
+    // 仅在开启分层爆炸拆解时才投影层级标签，彻底消灭每帧 getBoundingClientRect() 强制同步布局重排！
     const exShow = world.state.explodedAmount > 0.25;
     for (const item of el.explodedLabelEls) {
       item.el.hidden = !exShow;
@@ -723,9 +728,8 @@ async function bootstrap() {
       );
       projVec.project(camera);
       if (projVec.z > -1 && projVec.z < 1) {
-        // 将标签水平/垂直钳制在安全区内，彻底避免左右或顶部文字被视口裁切
-        const sx = clamp((projVec.x * 0.5 + 0.5) * w, 86, w - 86);
-        const sy = clamp((-projVec.y * 0.5 + 0.5) * h, 26, h - 26);
+        const sx = clamp((projVec.x * 0.5 + 0.5) * cachedViewW, 86, cachedViewW - 86);
+        const sy = clamp((-projVec.y * 0.5 + 0.5) * cachedViewH, 26, cachedViewH - 26);
         item.el.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) translate(-50%, -50%)`;
       } else {
         item.el.hidden = true;
@@ -763,6 +767,7 @@ async function bootstrap() {
     }
   });
 
+  let shadowFrameTick = 0;
   function animate(nowMs = 0) {
     rafId = null;
     if (pageHidden) return;
@@ -830,13 +835,22 @@ async function bootstrap() {
         ui.syncThemeUI(mp, getMorphPhaseLabel(mp));
       }
     }
+    // 阴影贴图按需节流刷新：翻书/过渡时每 3 帧，常规运行每 6 帧刷新（砍掉 83% 阴影重绘开销！）
+    shadowFrameTick++;
+    const shadowInterval = bookAnim.active || world.state.themeAnimActive ? 3 : 6;
+    if (shadowFrameTick >= shadowInterval) {
+      shadowFrameTick = 0;
+      renderer.shadowMap.needsUpdate = true;
+    }
     postfx.render();
     updateProjections();
 
-    // 空间音量距离衰减与声波可视化
-    const dist = camera.position.distanceTo(controls.target);
-    audio.updateSpatial(dist);
-    audio.drawWaveform(el.waveform, elapsed);
+    // 空间音量距离衰减与声波可视化（静音时跳过 2D Canvas 每帧重绘）
+    if (audio.state.enabled) {
+      const dist = camera.position.distanceTo(controls.target);
+      audio.updateSpatial(dist);
+      audio.drawWaveform(el.waveform, elapsed);
+    }
 
     if (elapsed - lastHudSync > 0.08) {
       lastHudSync = elapsed;

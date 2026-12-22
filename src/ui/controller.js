@@ -279,9 +279,9 @@ export function buildAppUI(rootEl) {
               <label class="slider-row">
                 <div class="slider-meta">
                   <span>微缩移轴景深</span>
-                  <span class="slider-val" id="val-dof">18%</span>
+                  <span class="slider-val" id="val-dof">0%</span>
                 </div>
-                <input type="range" id="slider-dof" min="0" max="100" step="1" value="18" />
+                <input type="range" id="slider-dof" min="0" max="100" step="1" value="0" />
               </label>
             </section>
 

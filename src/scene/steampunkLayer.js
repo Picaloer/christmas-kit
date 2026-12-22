@@ -109,7 +109,7 @@ export function createSteampunkLayer(opts) {
   }
 
   const treeSpinGroup = treeResult?.treeSpinGroup || treeResult?.treeWrap;
-  const collarRoot = cloneGlbNode(spAssets.treeClockwork, 'SP_TreeCollar_Root', true);
+  const collarRoot = cloneGlbNode(spAssets.treeClockwork, 'SP_TreeCollar_Root', false);
   if (collarRoot && treeSpinGroup) {
     collarRoot.position.set(0, 0.0, 0);
     collarRoot.visible = false;
@@ -127,7 +127,7 @@ export function createSteampunkLayer(opts) {
     treeSpinGroup.add(collarRoot);
   }
 
-  const orreryRoot = cloneGlbNode(spAssets.treeClockwork, 'SP_Orrery_Root', true);
+  const orreryRoot = cloneGlbNode(spAssets.treeClockwork, 'SP_Orrery_Root', false);
   const orreryRings = [];
   if (orreryRoot && treeSpinGroup) {
     orreryRoot.position.set(0, 4.02, 0);
@@ -194,7 +194,7 @@ export function createSteampunkLayer(opts) {
     { x: 2.02, z: -0.15, rot: -0.8 },
   ];
   spLampSpots.forEach((ls, idx) => {
-    const lamp = cloneGlbNode(spAssets.bridgeGears, 'SP_Lamp_Steampunk', true);
+    const lamp = cloneGlbNode(spAssets.bridgeGears, 'SP_Lamp_Steampunk', false);
     if (!lamp) return;
     lamp.position.set(ls.x, 0.02, ls.z);
     lamp.rotation.y = ls.rot;
@@ -258,7 +258,7 @@ export function createSteampunkLayer(opts) {
   }
 
   // 3C. 蒸汽朋克机械风车（与原纸风车同位无缝交叉切换）
-  const spWindmill = cloneGlbNode(spAssets.carouselWindmill, 'SP_Windmill_Root', true);
+  const spWindmill = cloneGlbNode(spAssets.carouselWindmill, 'SP_Windmill_Root', false);
   let spWindmillRotor = null;
   if (spWindmill) {
     spWindmill.position.set(6.55, 0.02, -3.95);
@@ -274,7 +274,7 @@ export function createSteampunkLayer(opts) {
   // 3D. 市集 2 根齿轮顶机械灯柱（放在市集左右前外侧）
   if (marketResult?.marketRoot) {
     for (const [px, pz] of [[-1.62, 0.62], [1.62, 0.62]]) {
-      const mp = cloneGlbNode(spAssets.bridgeGears, 'SP_Market_GearPole', true);
+      const mp = cloneGlbNode(spAssets.bridgeGears, 'SP_Market_GearPole', false);
       if (!mp) continue;
       mp.position.set(px, 0, pz);
       mp.visible = false;
@@ -290,7 +290,7 @@ export function createSteampunkLayer(opts) {
   // ==================== 4. 蒸汽朋克黄铜列车编组（同轨同位无缝接管） ====================
   const spEngine = new THREE.Group();
   spEngine.visible = false;
-  const engMesh = cloneGlbNode(spAssets.train, 'SP_Train_Engine', true);
+  const engMesh = cloneGlbNode(spAssets.train, 'SP_Train_Engine', false);
   const spWheels = [];
   const spRods = [];
   if (engMesh) {
@@ -317,7 +317,7 @@ export function createSteampunkLayer(opts) {
   const spCoaches = ['SP_Train_Coach_0', 'SP_Train_Coach_1'].map((name) => {
     const c = new THREE.Group();
     c.visible = false;
-    const cm = cloneGlbNode(spAssets.train, name, true);
+    const cm = cloneGlbNode(spAssets.train, name, false);
     if (cm) {
       c.add(cm);
       collectEmissiveEntries(cm, spEmissives, 0.7, 2.5);
@@ -345,7 +345,7 @@ export function createSteampunkLayer(opts) {
   fxRoot.add(aerialRoot);
 
   // 5A. 维多利亚飞艇
-  const airship = cloneGlbNode(spAssets.aerialFleet, 'SP_Airship_Root', true);
+  const airship = cloneGlbNode(spAssets.aerialFleet, 'SP_Airship_Root', false);
   const airshipProps = [];
   if (airship) {
     airship.scale.setScalar(1.08);
@@ -367,7 +367,7 @@ export function createSteampunkLayer(opts) {
     { node: 'SP_Balloon_Purple', pos: [7.15, 5.0, -3.45], s: 1.12, phase: 3.4 },
   ];
   balloonSpecs.forEach((bs) => {
-    const b = cloneGlbNode(spAssets.aerialFleet, bs.node, true);
+    const b = cloneGlbNode(spAssets.aerialFleet, bs.node, false);
     if (!b) return;
     b.position.set(...bs.pos);
     b.scale.setScalar(bs.s);
@@ -383,7 +383,7 @@ export function createSteampunkLayer(opts) {
     { pos: [5.45, 5.85, -3.2], rotY: -0.78, s: 0.88, phase: 2.4 },
   ];
   birdSpecs.forEach((bs) => {
-    const bird = cloneGlbNode(spAssets.aerialFleet, 'SP_MechBird_Root', true);
+    const bird = cloneGlbNode(spAssets.aerialFleet, 'SP_MechBird_Root', false);
     if (!bird) return;
     bird.position.set(...bs.pos);
     bird.rotation.y = bs.rotY;

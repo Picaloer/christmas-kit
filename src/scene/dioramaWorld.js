@@ -41,6 +41,7 @@ import {
 } from './glbDioramaBuilder.js';
 import { buildNanoBananaDetails } from './sceneDetails.js';
 import { createSteampunkLayer } from './steampunkLayer.js';
+import { batchStaticGroup } from './glbAssetLoader.js';
 
 /** 书页内安全边界，防止任何雪堆/铁轨/树木超出纸页边缘 */
 const SAFE_MAX_X = BOOK_HALF_W - 0.34;
@@ -266,6 +267,16 @@ export function createDioramaWorld(lib, foldLinesOut, anchors, glbAssets = null,
   const smokeSystem = buildPaperSmoke(fxRoot, m, chimneyTips, trainResult.chimneyAnchor, markIgnore);
   const ringSystem = buildSelectionAndAudioRings(fxRoot, m, markIgnore);
   const snowSystem = buildSnowAndConfetti(fxRoot, rng, lib.softDotMap, markIgnore);
+
+  // ==================== 静态程序化零件批量合批（在蒸汽朋克动态件挂载前执行） ====================
+  // 彻底合并铁轨钢轨/石砖步道/雪人/雪橇/冬青/道口牌/黑板/松树/风车静态塔身等数百个零碎 Mesh！
+  batchStaticGroup(leftTerrain);
+  batchStaticGroup(rightTerrain);
+  batchStaticGroup(leftArch);
+  batchStaticGroup(rightArch);
+  if (windmillResult?.root) {
+    batchStaticGroup(windmillResult.root, new Set(windmillResult.root.children.filter((c) => c.type === 'Group')));
+  }
 
   // ==================== 风格转换层：蒸汽朋克机械奇境 ====================
   const steampunkLayer = createSteampunkLayer({
@@ -537,26 +548,42 @@ function buildSplitTrackMeshes(leftParent, rightParent, m, curve) {
     else if (p.x >= 0.06) rightSamples.push(pair);
   }
 
-  // 枕木与道砟按 x 正负分流到左/右书页组（中缝极窄带挂至右页，确保平铺时前侧铁轨视觉连贯不断开）
+  // 枕木与道砟按左右书页改用 InstancedMesh 合批（172 个独立 Mesh 降至 4 个 Draw Call！）
+  const leftMatricesB = [];
+  const rightMatricesB = [];
+  const leftMatricesS = [];
+  const rightMatricesS = [];
+  const dummy = new THREE.Object3D();
   for (let i = 0; i < sleeperCount; i++) {
     const t = i / sleeperCount;
     const pos = curve.getPointAt(t);
     const tan = curve.getTangentAt(t).normalize();
-    const holder = pos.x < -0.02 ? leftParent : rightParent;
+    const isLeft = pos.x < -0.02;
 
-    const ballast = new THREE.Mesh(ballastGeo, m.kraft);
-    ballast.position.set(pos.x, 0.015, pos.z);
-    ballast.lookAt(pos.x + tan.x, 0.015, pos.z + tan.z);
-    ballast.receiveShadow = true;
-    holder.add(ballast);
+    dummy.position.set(pos.x, 0.015, pos.z);
+    dummy.lookAt(pos.x + tan.x, 0.015, pos.z + tan.z);
+    dummy.updateMatrix();
+    (isLeft ? leftMatricesB : rightMatricesB).push(dummy.matrix.clone());
 
-    const sleeper = new THREE.Mesh(sleeperGeo, m.barkDark);
-    sleeper.position.set(pos.x, 0.036, pos.z);
-    sleeper.lookAt(pos.x + tan.x, 0.036, pos.z + tan.z);
-    sleeper.castShadow = true;
-    sleeper.receiveShadow = true;
-    holder.add(sleeper);
+    dummy.position.set(pos.x, 0.036, pos.z);
+    dummy.lookAt(pos.x + tan.x, 0.036, pos.z + tan.z);
+    dummy.updateMatrix();
+    (isLeft ? leftMatricesS : rightMatricesS).push(dummy.matrix.clone());
   }
+  const addInstBatch = (parent, geo, mat, matrices, castShadow) => {
+    if (matrices.length === 0) return;
+    const inst = new THREE.InstancedMesh(geo, mat, matrices.length);
+    for (let i = 0; i < matrices.length; i++) inst.setMatrixAt(i, matrices[i]);
+    inst.instanceMatrix.needsUpdate = true;
+    inst.castShadow = castShadow;
+    inst.receiveShadow = true;
+    inst.userData.clipIgnore = true;
+    parent.add(inst);
+  };
+  addInstBatch(leftParent, ballastGeo, m.kraft, leftMatricesB, false);
+  addInstBatch(rightParent, ballastGeo, m.kraft, rightMatricesB, false);
+  addInstBatch(leftParent, sleeperGeo, m.barkDark, leftMatricesS, false);
+  addInstBatch(rightParent, sleeperGeo, m.barkDark, rightMatricesS, false);
 
   // 将连续的同侧采样点打包成开曲线钢轨管线（避免跨中缝拉直线）
   const buildRailSegments = (samples, targetParent) => {
@@ -830,7 +857,8 @@ function buildSkaters(leftKinetic, m, tagLandmark, markEntity) {
 /** Layer 6A: 柔化渐隐的棉花纸烟与蒸汽火车烟粒 */
 function buildPaperSmoke(parent, m, chimneyTips, trainAnchor, markIgnore) {
   const puffs = [];
-  const geo = new THREE.IcosahedronGeometry(0.15, 2);
+  // 降细分至 1（80 面替代 180 面）并精简至 16+16 团，视觉几乎无差且省 70% 烟粒面数
+  const geo = new THREE.IcosahedronGeometry(0.15, 1);
 
   const makePuff = (isTrain) => {
     const puffMat = new THREE.MeshStandardMaterial({
@@ -857,8 +885,8 @@ function buildPaperSmoke(parent, m, chimneyTips, trainAnchor, markIgnore) {
     };
   };
   void m;
-  for (let i = 0; i < 24; i++) puffs.push(makePuff(false));
-  for (let i = 0; i < 24; i++) puffs.push(makePuff(true));
+  for (let i = 0; i < 16; i++) puffs.push(makePuff(false));
+  for (let i = 0; i < 16; i++) puffs.push(makePuff(true));
 
   const tmpPos = new THREE.Vector3();
   let houseTimer = 0;
