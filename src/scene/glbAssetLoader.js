@@ -356,22 +356,35 @@ function normalizeGlbMaterials(root, maxAnisotropy = 8, opts = {}) {
       mat.roughness = 0.94;
       mat.metalness = 0.0;
     }
+    // 兜底修复遗留灰度高度图被 Blender glTF 误导为切线空间 normalMap 的问题（常见于 hero_*.glb）
+    if (mat.normalMap) {
+      const nmName = mat.normalMap.name || mat.normalMap.source?.data?.name || '';
+      if (/Bump/i.test(nmName) || (!mName.includes('Mat_SP_') && mat.normalMap)) {
+        mat.bumpMap = mat.normalMap;
+        mat.normalMap = null;
+        mat.bumpScale = 0.012;
+        mat.needsUpdate = true;
+      } else if (mName.includes('Mat_SP_') && mat.normalScale) {
+        mat.normalScale.set(0.28, 0.28);
+      }
+    }
+
     if (mName.includes('Mat_SP_BrassBright')) {
-      mat.metalness = 0.8;
+      mat.metalness = 0.68;
       mat.roughness = 0.28;
-      mat.envMapIntensity = 1.08;
+      mat.envMapIntensity = 1.35;
     } else if (mName.includes('Mat_SP_Brass') || mName.includes('GoldBrass') || mName.includes('Brass')) {
-      mat.metalness = 0.76;
+      mat.metalness = 0.64;
       mat.roughness = 0.34;
-      if (mName.includes('Mat_SP_')) mat.envMapIntensity = 1.02;
+      if (mName.includes('Mat_SP_')) mat.envMapIntensity = 1.28;
     } else if (mName.includes('Mat_SP_Copper') || mName.includes('CopperWarm')) {
-      mat.metalness = 0.78;
-      mat.roughness = 0.32;
-      if (mName.includes('Mat_SP_')) mat.envMapIntensity = 1.02;
-    } else if (mName.includes('Mat_SP_Bronze') || mName.includes('Mat_SP_Iron')) {
       mat.metalness = 0.66;
-      mat.roughness = 0.42;
-      mat.envMapIntensity = 0.92;
+      mat.roughness = 0.32;
+      if (mName.includes('Mat_SP_')) mat.envMapIntensity = 1.28;
+    } else if (mName.includes('Mat_SP_Bronze') || mName.includes('Mat_SP_Iron')) {
+      mat.metalness = 0.52;
+      mat.roughness = 0.4;
+      mat.envMapIntensity = 1.18;
     }
     // 适度收敛凹凸强度，避免核显驱动在极端斜角产生 NaN 法线闪黑块
     if (mat.bumpMap && typeof mat.bumpScale === 'number' && mat.bumpScale > 0.03) {
@@ -414,7 +427,7 @@ export async function loadHeroGlbAssets(baseUrl = './assets/models/', maxAnisotr
   try {
     const loaded = await Promise.all(
       entries.map(async ([key, filename]) => {
-        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=18`);
+        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=19`);
         normalizeGlbMaterials(gltf.scene, maxAnisotropy, { defaultCastShadow: true });
         optimizeGlbSubtree(gltf.scene);
         return [key, gltf.scene];
@@ -442,7 +455,7 @@ export async function loadSteampunkGlbAssets(baseUrl = './assets/models/', maxAn
   try {
     const loaded = await Promise.all(
       entries.map(async ([key, filename]) => {
-        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=18`);
+        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=19`);
         // 细碎装饰套件/空中编队默认关闭投影以大幅减轻 Shadow Map 通路开销；列车与风车保留立体投影
         const castShadow = key === 'train' || key === 'carouselWindmill';
         normalizeGlbMaterials(gltf.scene, maxAnisotropy, { defaultCastShadow: castShadow });

@@ -79,6 +79,8 @@ def make_textured_material(
     metallic: float = 0.0,
     bump_strength: float = 0.08,
     bump_image: bpy.types.Image | None = None,
+    normal_image: bpy.types.Image | None = None,
+    normal_strength: float = 0.35,
     uv_scale: tuple[float, float] = (1.0, 1.0),
     emission_strength: float = 0.0,
     emission_color: tuple[float, float, float, float] | None = None,
@@ -108,7 +110,17 @@ def make_textured_material(
 
     nt.links.new(tex_node.outputs["Color"], bsdf.inputs["Base Color"])
 
-    if bump_image is not None and bump_strength > 0:
+    if normal_image is not None and normal_strength > 0:
+        # 使用标准 glTF 切线空间 NormalMap，杜绝 Blender 把灰度 Bump 误导成坏法线
+        ntex = nt.nodes.new("ShaderNodeTexImage")
+        ntex.image = normal_image
+        ntex.extension = "REPEAT"
+        nmap = nt.nodes.new("ShaderNodeNormalMap")
+        nmap.space = "TANGENT"
+        nmap.inputs["Strength"].default_value = normal_strength
+        nt.links.new(ntex.outputs["Color"], nmap.inputs["Color"])
+        nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
+    elif bump_image is not None and bump_strength > 0:
         btex = nt.nodes.new("ShaderNodeTexImage")
         btex.image = bump_image
         btex.extension = "REPEAT"

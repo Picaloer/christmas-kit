@@ -53,12 +53,26 @@ async function bootstrap() {
   renderer.toneMappingExposure = 0.94;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-  // 2. 创建 3D 场景、程序化工作室环境反射与透视相机（收紧 near/far 提高深度精度减少闪黑块）
+  // 2. 创建 3D 场景、程序化暖调工作室环境反射（为黄铜/红铜提供饱满暖金高光）与透视相机
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
-  const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  const envScene = new RoomEnvironment();
+  const warmTopPanel = new THREE.Mesh(
+    new THREE.PlaneGeometry(18, 18),
+    new THREE.MeshBasicMaterial({ color: 0xffe0a8, side: THREE.DoubleSide })
+  );
+  warmTopPanel.position.set(0, 12, 6);
+  warmTopPanel.lookAt(0, 0, 0);
+  const warmSidePanel = new THREE.Mesh(
+    new THREE.PlaneGeometry(14, 10),
+    new THREE.MeshBasicMaterial({ color: 0xffc978, side: THREE.DoubleSide })
+  );
+  warmSidePanel.position.set(12, 5, 4);
+  warmSidePanel.lookAt(0, 0, 0);
+  envScene.add(warmTopPanel, warmSidePanel);
+  const envTex = pmrem.fromScene(envScene, 0.04).texture;
   scene.environment = envTex;
-  scene.environmentIntensity = 0.26;
+  scene.environmentIntensity = 0.28;
   pmrem.dispose();
   const camera = new THREE.PerspectiveCamera(36, 16 / 9, 0.5, 85);
   camera.position.copy(DEFAULT_CAM_POS);

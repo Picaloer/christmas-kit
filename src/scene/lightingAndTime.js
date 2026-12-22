@@ -87,8 +87,8 @@ export function createLightingAndTime(scene, softDotMap) {
   keyLight.shadow.camera.right = d;
   keyLight.shadow.camera.top = d;
   keyLight.shadow.camera.bottom = -d;
-  keyLight.shadow.bias = -0.0006;
-  keyLight.shadow.normalBias = 0.03;
+  keyLight.shadow.bias = -0.0009;
+  keyLight.shadow.normalBias = 0.045;
   scene.add(keyLight);
 
   // 2. 半球环境光（模拟天空漫反射与木桌面暖色反弹光，避免背光面死黑）
@@ -177,6 +177,8 @@ export function createLightingAndTime(scene, softDotMap) {
   const spSkyBottom = new THREE.Color(0x2d2a3d);
   const spFog = new THREE.Color(0x162136);
   const spKeyTint = new THREE.Color(0xffcf88);
+  const paperFillColor = new THREE.Color(0xb6d4ee);
+  const spFillTint = new THREE.Color(0xffe2ba);
 
   function applyHour(hour, world, styleBlend = 0) {
     const h = clamp(hour, 6, 24);
@@ -220,10 +222,11 @@ export function createLightingAndTime(scene, softDotMap) {
     hemiLight.groundColor.copy(a.hemiGround).lerp(b.hemiGround, t);
     hemiLight.intensity = lerp(a.hemiIntensity, b.hemiIntensity, t) * lerp(1.0, 1.12, sb);
 
-    fillLight.intensity = lerp(a.fillIntensity, b.fillIntensity, t) * lerp(1.0, 1.2, sb);
+    fillLight.color.copy(paperFillColor).lerp(spFillTint, sb * 0.55);
+    fillLight.intensity = lerp(a.fillIntensity, b.fillIntensity, t) * lerp(1.0, 1.25, sb);
     currentNightFactor = lerp(a.nightFactor, b.nightFactor, t);
-    // 蒸汽朋克模式适度提升环境光反射，让拉丝黄铜与锤纹红铜呈现温润锐利的高光层次
-    scene.environmentIntensity = lerp(0.22, 0.1, currentNightFactor) + sb * lerp(0.22, 0.16, currentNightFactor);
+    // 蒸汽朋克模式明显提升暖调环境反射，让黄铜、红铜与青铜呈现饱满温润的金属层次
+    scene.environmentIntensity = lerp(0.28, 0.14, currentNightFactor) + sb * lerp(0.42, 0.24, currentNightFactor);
 
     // 星空在黄昏至雪夜或蒸汽朋克模式下清晰闪烁
     const nightStars = clamp((currentNightFactor - 0.35) / 0.65, 0, 0.95);
