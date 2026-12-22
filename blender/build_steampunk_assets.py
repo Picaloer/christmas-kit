@@ -18,6 +18,7 @@ if SCRIPT_DIR not in sys.path:
     sys.path.insert(0, SCRIPT_DIR)
 
 from common_materials import ensure_collection, add_beveled_box, export_collection_glb
+from bake_ao import bake_collection_orm
 from steampunk.materials import build_steampunk_materials
 from steampunk.build_tree_clockwork import build_tree_clockwork
 from steampunk.build_train import build_steampunk_train
@@ -149,14 +150,15 @@ def main():
 
     os.makedirs(MODELS_DIR, exist_ok=True)
     exports = [
-        ("SP_TreeClockwork", "sp_tree_clockwork.glb"),
-        ("SP_Train", "sp_train.glb"),
-        ("SP_BridgeGears", "sp_bridge_gears.glb"),
-        ("SP_CottageKit", "sp_cottage_kit.glb"),
-        ("SP_CarouselWindmill", "sp_carousel_windmill.glb"),
-        ("SP_AerialFleet", "sp_aerial_fleet.glb"),
+        ("SP_TreeClockwork", "sp_tree_clockwork.glb", 1024, 0.45),
+        ("SP_Train", "sp_train.glb", 1024, 0.50),
+        ("SP_BridgeGears", "sp_bridge_gears.glb", 512, 0.45),
+        ("SP_CottageKit", "sp_cottage_kit.glb", 512, 0.40),
+        ("SP_CarouselWindmill", "sp_carousel_windmill.glb", 512, 0.55),
+        ("SP_AerialFleet", "sp_aerial_fleet.glb", 512, 0.55),
     ]
-    for col_name, fname in exports:
+    for col_name, fname, ao_res, ao_dist in exports:
+        bake_collection_orm(col_name, resolution=ao_res, ao_distance=ao_dist)
         export_collection_glb(col_name, os.path.join(MODELS_DIR, fname))
 
     render_previews(mats)

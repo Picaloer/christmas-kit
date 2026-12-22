@@ -811,7 +811,7 @@ def export_collection_glb(col_name: str, filepath: str):
         export_apply=True,
         export_materials="EXPORT",
         export_image_format="JPEG",
-        export_image_quality=85,
+        export_image_quality=88,
         export_texcoords=True,
         export_draco_mesh_compression_enable=False,
         export_cameras=False,

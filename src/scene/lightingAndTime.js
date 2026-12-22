@@ -29,7 +29,7 @@ const KEYFRAMES = [
     skyBottom: new THREE.Color(0x5b3d2a),
     fog: new THREE.Color(0x493122),
     keyColor: new THREE.Color(0xffe1b5),
-    keyIntensity: 2.38,
+    keyIntensity: 2.05,
     keyPos: new THREE.Vector3(12.5, 11.6, 9.5),
     hemiSky: new THREE.Color(0xc2d8ee),
     hemiGround: new THREE.Color(0x4a3120),
@@ -73,13 +73,20 @@ const KEYFRAMES = [
 /**
  * 初始化昼夜灯光、渐变天空穹顶与雪夜星辰层。
  * @param {THREE.Scene} scene Three.js 场景
+ * @param {THREE.Texture} softDotMap 软点贴图
+ * @param {{ isMobile?: boolean }} [opts] 设备分级配置
  */
-export function createLightingAndTime(scene, softDotMap) {
-  // 1. 主方向光（1024 软阴影 + 紧贴立体书视锥，兼顾清晰度与核显性能）
+export function createLightingAndTime(scene, softDotMap, opts = {}) {
+  const isMobile = Boolean(opts.isMobile);
+  // 1. 主方向光（桌面端 2048 柔阴影 + 移动端 1024 轻量阴影）
   const keyLight = new THREE.DirectionalLight(0xfff5e4, 2.0);
   keyLight.position.set(10, 16, 11);
   keyLight.castShadow = true;
-  keyLight.shadow.mapSize.set(1024, 1024);
+  const shadowSize = isMobile ? 1024 : 2048;
+  keyLight.shadow.mapSize.set(shadowSize, shadowSize);
+  if (!isMobile) {
+    keyLight.shadow.radius = 2.4;
+  }
   keyLight.shadow.camera.near = 2;
   keyLight.shadow.camera.far = 36;
   const d = 9.8;
@@ -218,22 +225,23 @@ export function createLightingAndTime(scene, softDotMap) {
 
     keyLight.color.copy(a.keyColor).lerp(b.keyColor, t).lerp(spKeyTint, sb * 0.72);
     const baseKeyI = lerp(a.keyIntensity, b.keyIntensity, t);
-    keyLight.intensity = lerp(baseKeyI, Math.min(baseKeyI, 1.36), sb * 0.82);
+    keyLight.intensity = lerp(baseKeyI, Math.min(baseKeyI, 1.28), sb * 0.82);
     keyLight.position.copy(a.keyPos).lerp(b.keyPos, t);
     keyLight.position.y = lerp(keyLight.position.y, Math.min(keyLight.position.y, 8.6), sb * 0.65);
 
     hemiLight.color.copy(a.hemiSky).lerp(b.hemiSky, t).lerp(spHemiSky, sb * 0.72);
     hemiLight.groundColor.copy(a.hemiGround).lerp(b.hemiGround, t).lerp(spHemiGround, sb * 0.72);
-    hemiLight.intensity = lerp(lerp(a.hemiIntensity, b.hemiIntensity, t), 0.62, sb * 0.78);
+    hemiLight.intensity = lerp(lerp(a.hemiIntensity, b.hemiIntensity, t), 0.32, sb * 0.80);
 
     fillLight.color.copy(paperFillColor).lerp(spFillTint, sb * 0.65);
-    fillLight.intensity = lerp(lerp(a.fillIntensity, b.fillIntensity, t), 0.42, sb * 0.78);
+    fillLight.intensity = lerp(lerp(a.fillIntensity, b.fillIntensity, t), 0.22, sb * 0.80);
     currentNightFactor = lerp(a.nightFactor, b.nightFactor, t);
     // 联动灯火权重：切至蒸汽朋克时自动点亮暖窗、壁炉、市集灯串、树灯与火车前照聚光灯
     const effectiveGlow = clamp(Math.max(currentNightFactor, sb * 0.78), 0, 1);
 
-    // 蒸汽朋克模式提升暖冷双色环境光反射，让黄铜、红铜与青铜呈现出饱和通透的金属光泽
-    scene.environmentIntensity = lerp(0.26, 0.14, currentNightFactor) + sb * lerp(0.46, 0.28, currentNightFactor);
+    // 搭配高动态 Cycles 摄影棚 HDRI（mean=0.82, max=5.47）：压低全局漫反射 IBL 防雪地过曝起雾，
+    // 让黄铜/红铜/青铜依靠各自更高的 envMapIntensity 呈现饱满深邃的金属高光反射
+    scene.environmentIntensity = lerp(0.24, 0.14, currentNightFactor) + sb * lerp(0.18, 0.12, currentNightFactor);
 
     // 星空在黄昏至雪夜或蒸汽朋克模式下清晰闪烁
     const nightStars = clamp((currentNightFactor - 0.35) / 0.65, 0, 0.95);

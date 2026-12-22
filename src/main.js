@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { createCraftMaterialLibrary } from './textures/craftMaterials.js';
 import { createBookAndDesk, BOOK_HALF_W, BOOK_DEPTH } from './scene/bookAndDesk.js';
 import { createDioramaWorld } from './scene/dioramaWorld.js';
@@ -37,23 +38,27 @@ async function bootstrap() {
   const ui = buildAppUI(rootEl);
   const { el } = ui;
 
-  // 1. 初始化 WebGL 渲染器（开启抗锯齿、PCF 软阴影、ACES 色调映射，并限制像素比减轻核显负担）
+  // 1. 设备分级与 WebGL 渲染器初始化（桌面端高清晰度 + 柔阴影 + AgX；移动端保持轻量防黑屏）
+  const isMobileDevice =
+    /Android|iPhone|iPad|iPod|Mobile|MicroMessenger|WeChat/i.test(navigator.userAgent || '') ||
+    Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  const maxDpr = isMobileDevice ? 1.0 : 1.75;
   const renderer = new THREE.WebGLRenderer({
     canvas: el.canvas,
     antialias: true,
     powerPreference: 'default',
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.0));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.type = isMobileDevice ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
   // 按需/节流刷新阴影贴图，避免静态建筑每帧全量重绘阴影导致核显严重掉帧
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMapping = THREE.AgXToneMapping;
   renderer.toneMappingExposure = 0.94;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-  // 2. 创建 3D 场景、程序化冷暖双色工作室环境反射（暖金柔光板 + 深靛蓝冷调轮廓板）与透视相机
+  // 2. 创建 3D 场景、兜底环境反射与透视相机（离线 Cycles 棚拍 HDRI 加载成功后平滑替换）
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new RoomEnvironment();
@@ -76,10 +81,9 @@ async function bootstrap() {
   coolRimPanel.position.set(-12, 6, -6);
   coolRimPanel.lookAt(0, 0, 0);
   envScene.add(warmTopPanel, warmSidePanel, coolRimPanel);
-  const envTex = pmrem.fromScene(envScene, 0.04).texture;
-  scene.environment = envTex;
+  const fallbackEnvRT = pmrem.fromScene(envScene, 0.04);
+  scene.environment = fallbackEnvRT.texture;
   scene.environmentIntensity = 0.26;
-  pmrem.dispose();
   const camera = new THREE.PerspectiveCamera(36, 16 / 9, 0.5, 85);
   camera.position.copy(DEFAULT_CAM_POS);
 
@@ -99,14 +103,30 @@ async function bootstrap() {
   const foldLines = [];
   const matLib = createCraftMaterialLibrary();
   const book = createBookAndDesk(matLib, foldLines);
-  const isMobileDevice =
-    /Android|iPhone|iPad|iPod|Mobile|MicroMessenger|WeChat/i.test(navigator.userAgent || '') ||
-    Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
   const maxAniso = isMobileDevice ? 2 : Math.min(8, renderer.capabilities.getMaxAnisotropy() || 4);
-  const [glbAssets, steampunkAssets] = await Promise.all([
+  const loadStudioEnv = async () => {
+    if (window.location.protocol === 'file:') return null;
+    try {
+      const hdrTex = await new RGBELoader().loadAsync('./assets/env/victorian_studio.hdr?v=23');
+      hdrTex.mapping = THREE.EquirectangularReflectionMapping;
+      const studioRT = pmrem.fromEquirectangular(hdrTex);
+      hdrTex.dispose();
+      return studioRT;
+    } catch (err) {
+      logger.warn('棚拍 HDRI 加载失败，继续使用程序化环境反射', { error: err?.message || String(err) });
+      return null;
+    }
+  };
+  const [glbAssets, steampunkAssets, studioEnvRT] = await Promise.all([
     loadHeroGlbAssets('./assets/models/', maxAniso),
     loadSteampunkGlbAssets('./assets/models/', maxAniso),
+    loadStudioEnv(),
   ]);
+  if (studioEnvRT) {
+    scene.environment = studioEnvRT.texture;
+    fallbackEnvRT.dispose();
+  }
+  pmrem.dispose();
   const world = createDioramaWorld(
     matLib,
     foldLines,
@@ -118,7 +138,7 @@ async function bootstrap() {
     glbAssets,
     steampunkAssets
   );
-  const lighting = createLightingAndTime(scene, matLib.softDotMap);
+  const lighting = createLightingAndTime(scene, matLib.softDotMap, { isMobile: isMobileDevice });
   const postfx = createPostFX(renderer, scene, camera);
   const audio = createSoundscapeEngine();
 
@@ -716,7 +736,7 @@ async function bootstrap() {
     const rect = el.viewport.getBoundingClientRect();
     const w = Math.max(1, Math.floor(rect.width));
     const h = Math.max(1, Math.floor(rect.height));
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.0);
+    const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     const aspect = w / h;
     cachedViewW = w;
     cachedViewH = h;

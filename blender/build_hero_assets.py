@@ -19,6 +19,7 @@ MODELS_DIR = os.path.join(PROJECT_ROOT, "assets", "models")
 if SCRIPT_DIR not in sys.path:
     sys.path.insert(0, SCRIPT_DIR)
 
+from bake_ao import bake_collection_orm
 from common_materials import (
     build_material_library,
     ensure_collection,
@@ -1185,15 +1186,16 @@ def main():
     # 先在各资产处于原点 (0,0,0) 的干净状态下导出 7 个 .glb！
     os.makedirs(MODELS_DIR, exist_ok=True)
     exports = [
-        ("Hero_Tree", "hero_tree.glb"),
-        ("Hero_Props", "hero_props.glb"),
-        ("Hero_Cottage", "hero_cottage.glb"),
-        ("Hero_Train", "hero_train.glb"),
-        ("Hero_Market", "hero_market.glb"),
-        ("Hero_Pond", "hero_pond.glb"),
-        ("Hero_Carousel_Windmill", "hero_carousel_windmill.glb"),
+        ("Hero_Tree", "hero_tree.glb", 512, 0.45),
+        ("Hero_Props", "hero_props.glb", 512, 0.40),
+        ("Hero_Cottage", "hero_cottage.glb", 1024, 0.55),
+        ("Hero_Train", "hero_train.glb", 1024, 0.48),
+        ("Hero_Market", "hero_market.glb", 1024, 0.55),
+        ("Hero_Pond", "hero_pond.glb", 512, 0.50),
+        ("Hero_Carousel_Windmill", "hero_carousel_windmill.glb", 512, 0.55),
     ]
-    for col_name, fname in exports:
+    for col_name, fname, ao_res, ao_dist in exports:
+        bake_collection_orm(col_name, resolution=ao_res, ao_distance=ao_dist)
         export_collection_glb(col_name, os.path.join(MODELS_DIR, fname))
 
     # 再摆成 3×2 摄影棚阵并保存 .blend + 渲染 Cycles 对比图

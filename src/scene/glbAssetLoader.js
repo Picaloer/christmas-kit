@@ -71,10 +71,10 @@ function isProtectedNode(name) {
 }
 
 /**
- * 将 BufferGeometry 统一转换为仅包含 position / normal / uv 的非索引几何体，
- * 以便安全传给 mergeGeometries（缺失 uv 时自动补零，缺失 normal 时计算顶点法线）。
+ * 将 BufferGeometry 统一转换为仅包含 position / normal / uv（以及可选 uv1）的非索引几何体，
+ * 以便安全传给 mergeGeometries（缺失 uv 时自动补零，保留第二套 BakedORM UV 时补齐 uv1 防止合并返回 null）。
  */
-function prepareGeoForMerge(srcGeo, matrix) {
+function prepareGeoForMerge(srcGeo, matrix, keepUv1 = false) {
   let g = srcGeo.index ? srcGeo.toNonIndexed() : srcGeo.clone();
   g.applyMatrix4(matrix);
   if (!g.attributes.position) {
@@ -85,14 +85,17 @@ function prepareGeoForMerge(srcGeo, matrix) {
     g.computeVertexNormals();
   }
   const count = g.attributes.position.count;
-  // 统一为 position / normal / uv 三属性集合，避免属性不一致导致 mergeGeometries 返回 null
+  // 统一为 position / normal / uv（以及可选 uv1）属性集合，避免属性不一致导致 mergeGeometries 返回 null
   for (const key of Object.keys(g.attributes)) {
-    if (key !== 'position' && key !== 'normal' && key !== 'uv') {
+    if (key !== 'position' && key !== 'normal' && key !== 'uv' && !(keepUv1 && key === 'uv1')) {
       g.deleteAttribute(key);
     }
   }
   if (!g.attributes.uv) {
     g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(count * 2), 2));
+  }
+  if (keepUv1 && !g.attributes.uv1) {
+    g.setAttribute('uv1', g.attributes.uv.clone());
   }
   return g;
 }
@@ -150,9 +153,10 @@ export function batchStaticGroup(root, skipSet = new Set()) {
 
   for (const bucket of buckets.values()) {
     if (bucket.items.length < 2) continue;
+    const bucketHasUv1 = bucket.items.some((it) => Boolean(it.mesh.geometry?.attributes?.uv1));
     const geos = [];
     for (const it of bucket.items) {
-      const g = prepareGeoForMerge(it.mesh.geometry, it.relMat);
+      const g = prepareGeoForMerge(it.mesh.geometry, it.relMat, bucketHasUv1);
       if (g) geos.push(g);
     }
     if (geos.length < 2) {
@@ -238,9 +242,10 @@ export function optimizeGlbSubtree(root) {
     // 仅合并同材质数量 >= 2 的静态 Mesh，单 Mesh 保持原样以减少开销
     for (const bucket of groups.values()) {
       if (bucket.items.length < 2) continue;
+      const bucketHasUv1 = bucket.items.some((it) => Boolean(it.mesh.geometry?.attributes?.uv1));
       const geos = [];
       for (const it of bucket.items) {
-        const g = prepareGeoForMerge(it.mesh.geometry, it.relMat);
+        const g = prepareGeoForMerge(it.mesh.geometry, it.relMat, bucketHasUv1);
         if (g) geos.push(g);
       }
       if (geos.length < 2) {
@@ -293,13 +298,16 @@ function normalizeGlbMaterials(root, maxAnisotropy = 8, opts = {}) {
     if (!mat) return;
     const mName = mat.name || '';
 
-    // 统一提升斜视角贴图各向异性过滤清晰度，彻底消除屋顶/画板/冰面/钟盘发糊
-    for (const key of ['map', 'normalMap', 'bumpMap', 'roughnessMap', 'metalnessMap', 'emissiveMap']) {
+    // 统一提升斜视角贴图各向异性过滤清晰度，彻底消除屋顶/画板/冰面/钟盘/BakedORM 发糊
+    for (const key of ['map', 'normalMap', 'bumpMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap']) {
       const tex = mat[key];
       if (tex && tex.isTexture) {
         tex.anisotropy = maxAnisotropy;
         tex.needsUpdate = true;
       }
+    }
+    if (mat.aoMap) {
+      mat.aoMapIntensity = mName.includes('Mat_SP_') ? 1.25 : 1.12;
     }
 
     if (mName.includes('SailCloth')) {
@@ -370,21 +378,21 @@ function normalizeGlbMaterials(root, maxAnisotropy = 8, opts = {}) {
     }
 
     if (mName.includes('Mat_SP_BrassBright')) {
-      mat.metalness = 0.7;
-      mat.roughness = 0.24;
-      mat.envMapIntensity = 1.4;
+      mat.metalness = 0.78;
+      mat.roughness = mat.roughnessMap ? 0.26 : 0.22;
+      mat.envMapIntensity = 2.25;
     } else if (mName.includes('Mat_SP_Brass') || mName.includes('GoldBrass') || mName.includes('Brass')) {
-      mat.metalness = 0.66;
-      mat.roughness = 0.3;
-      if (mName.includes('Mat_SP_')) mat.envMapIntensity = 1.32;
+      mat.metalness = 0.74;
+      mat.roughness = mat.roughnessMap ? 0.32 : 0.28;
+      if (mName.includes('Mat_SP_')) mat.envMapIntensity = 2.05;
     } else if (mName.includes('Mat_SP_Copper') || mName.includes('CopperWarm')) {
-      mat.metalness = 0.68;
-      mat.roughness = 0.28;
-      if (mName.includes('Mat_SP_')) mat.envMapIntensity = 1.32;
+      mat.metalness = 0.76;
+      mat.roughness = mat.roughnessMap ? 0.30 : 0.26;
+      if (mName.includes('Mat_SP_')) mat.envMapIntensity = 2.05;
     } else if (mName.includes('Mat_SP_Bronze') || mName.includes('Mat_SP_Iron')) {
-      mat.metalness = 0.54;
-      mat.roughness = 0.38;
-      mat.envMapIntensity = 1.22;
+      mat.metalness = 0.62;
+      mat.roughness = mat.roughnessMap ? 0.42 : 0.36;
+      mat.envMapIntensity = 1.85;
     }
     // 适度收敛凹凸强度，避免核显驱动在极端斜角产生 NaN 法线闪黑块
     if (mat.bumpMap && typeof mat.bumpScale === 'number' && mat.bumpScale > 0.03) {
@@ -427,7 +435,7 @@ export async function loadHeroGlbAssets(baseUrl = './assets/models/', maxAnisotr
   try {
     const loaded = await Promise.all(
       entries.map(async ([key, filename]) => {
-        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=22`);
+        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=23`);
         normalizeGlbMaterials(gltf.scene, maxAnisotropy, { defaultCastShadow: true });
         optimizeGlbSubtree(gltf.scene);
         return [key, gltf.scene];
@@ -455,7 +463,7 @@ export async function loadSteampunkGlbAssets(baseUrl = './assets/models/', maxAn
   try {
     const loaded = await Promise.all(
       entries.map(async ([key, filename]) => {
-        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=22`);
+        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=23`);
         // 细碎装饰套件/空中编队默认关闭投影以大幅减轻 Shadow Map 通路开销；列车与风车保留立体投影
         const castShadow = key === 'train' || key === 'carouselWindmill';
         normalizeGlbMaterials(gltf.scene, maxAnisotropy, { defaultCastShadow: castShadow });
