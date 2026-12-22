@@ -20,8 +20,9 @@
   --text-primary: #1f2a33;
   --text-secondary: #635b51;
 
-  /* 字体栈（Geist + 系统中文字体回退） */
-  --font: "Geist", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  /* 字体栈（绘本衬线标题 + 清爽中文无衬线正文回退） */
+  --font: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-display: "Georgia", "Songti SC", "STSong", "Noto Serif SC", serif;
 
   /* 4px 栅格间距 */
   --s-1: 4px;
@@ -89,6 +90,71 @@ input {
   height: 100%;
   padding: var(--s-2) var(--s-3) var(--s-3);
   gap: var(--s-2);
+  background: var(--bg-ivory);
+  color: var(--text-primary);
+  transition: background 0.35s ease, color 0.35s ease;
+}
+
+/* 雪夜暮色纸艺深色主题：消除“白相框里镶黑夜画布”的割裂感 */
+.app-shell[data-theme="night"] {
+  --bg-ivory: #0f1722;
+  --surface-paper: #172332;
+  --surface-soft: #1f2e40;
+  --kraft-base: #2a3c50;
+  --card-bg: #203042;
+  --twilight-indigo: #f0e8da;
+  --text-primary: #edf1f5;
+  --text-secondary: #9fb0c2;
+  --shadow-paper: 0 10px 28px rgba(0, 0, 0, 0.45);
+  --shadow-soft: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+
+.app-shell[data-theme="night"] .viewport-frame {
+  background: #0d1725;
+}
+
+.app-shell[data-theme="night"] .hotspot-pin,
+.app-shell[data-theme="night"] .compass-btn,
+.app-shell[data-theme="night"] .hud-readout,
+.app-shell[data-theme="night"] .viewport-hud-br,
+.app-shell[data-theme="night"] .tour-bar,
+.app-shell[data-theme="night"] .story-card {
+  background: rgba(24, 36, 51, 0.92);
+  color: #f0e8da;
+}
+
+.app-shell[data-theme="night"] .hotspot-pin:hover,
+.app-shell[data-theme="night"] .hotspot-pin.is-hovered,
+.app-shell[data-theme="night"] .hotspot-pin.is-selected {
+  background: var(--amber-glow);
+  color: #162230;
+}
+
+.app-shell[data-theme="night"] .landmark-code {
+  background: rgba(255, 255, 255, 0.14);
+  color: #f0e8da;
+}
+
+.app-shell[data-theme="night"] .landmark-item.is-active {
+  background: var(--amber-glow);
+  color: #162230;
+}
+
+.app-shell[data-theme="night"] .landmark-item.is-active .landmark-code {
+  background: rgba(22, 34, 48, 0.18);
+  color: #162230;
+}
+
+.app-shell[data-theme="night"] .toggle-switch {
+  background: #35475c;
+}
+
+.app-shell[data-theme="night"] .topbar,
+.app-shell[data-theme="night"] .sidebar-left,
+.app-shell[data-theme="night"] .sidebar-right,
+.app-shell[data-theme="night"] .bottom-dock,
+.app-shell[data-theme="night"] .ctrl-section {
+  transition: background 0.35s ease, color 0.35s ease;
 }
 
 /* 顶部导航栏 (56px) */
@@ -116,9 +182,11 @@ input {
   display: flex;
   align-items: center;
   gap: var(--s-2);
+  font-family: var(--font-display);
   font-weight: 700;
   font-size: 16px;
   line-height: 24px;
+  letter-spacing: 0.02em;
   color: var(--twilight-indigo);
   white-space: nowrap;
 }
@@ -196,9 +264,9 @@ input {
   gap: var(--s-3);
 }
 
-/* 左侧手作导览栏 */
+/* 左侧手作导览栏（适度收窄为 3D 主舞台释放呼吸空间） */
 .sidebar-left {
-  width: 236px;
+  width: 212px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
@@ -554,10 +622,12 @@ input {
 
 .story-card.dock-left {
   left: var(--s-4);
+  transform-origin: left center;
 }
 
 .story-card.dock-right {
-  right: 60px;
+  right: 64px;
+  transform-origin: right center;
 }
 
 .story-card[hidden] {
@@ -575,8 +645,23 @@ input {
   }
 }
 
+@keyframes origamiUnfoldRight {
+  0% {
+    opacity: 0;
+    transform: perspective(700px) rotateY(58deg) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(700px) rotateY(0deg) scale(1);
+  }
+}
+
 .story-card.is-unfolding {
   animation: origamiUnfold 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.story-card.dock-right.is-unfolding {
+  animation: origamiUnfoldRight 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .card-tape {
@@ -633,7 +718,8 @@ input {
 
 .card-title {
   margin: 0 0 var(--s-2);
-  font-size: 16px;
+  font-family: var(--font-display);
+  font-size: 17px;
   line-height: 24px;
   font-weight: 700;
   color: var(--twilight-indigo);
@@ -866,7 +952,7 @@ input {
 
 /* ==================== 右侧手作控制面板 ==================== */
 .sidebar-right {
-  width: 284px;
+  width: 258px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
@@ -878,10 +964,28 @@ input {
 .control-scroll {
   flex: 1;
   overflow-y: auto;
-  padding: var(--s-4);
+  padding: var(--s-3);
   display: flex;
   flex-direction: column;
-  gap: var(--s-4);
+  gap: var(--s-3);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(130, 108, 84, 0.35) transparent;
+}
+
+.control-scroll::-webkit-scrollbar,
+.sidebar-left::-webkit-scrollbar {
+  width: 5px;
+}
+
+.control-scroll::-webkit-scrollbar-thumb,
+.sidebar-left::-webkit-scrollbar-thumb {
+  background: rgba(130, 108, 84, 0.35);
+  border-radius: 999px;
+}
+
+.control-scroll::-webkit-scrollbar-track,
+.sidebar-left::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 .ctrl-section {

@@ -8,6 +8,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { createCraftMaterialLibrary } from './textures/craftMaterials.js';
 import { createBookAndDesk, BOOK_HALF_W, BOOK_DEPTH } from './scene/bookAndDesk.js';
 import { createDioramaWorld } from './scene/dioramaWorld.js';
+import { loadHeroGlbAssets } from './scene/glbAssetLoader.js';
 import { createLightingAndTime } from './scene/lightingAndTime.js';
 import { createPostFX } from './scene/postfx.js';
 import { createSoundscapeEngine } from './audio/soundscape.js';
@@ -18,43 +19,44 @@ import { logger } from './utils/logger.js';
 import { buildAppUI } from './ui/controller.js';
 import { icon } from './ui/icons.js';
 
-// 相机缩放距离与 UI 1.0x~10.0x 的映射范围（Sheet [06/10]）
+// 相机距离边界与 UI 1.0x~10.0x 缩放倍率映射基准（令默认全景 ≈ 1.4x，不截断爆炸视图退镜）
 const CAM_MAX_DIST = 34.0;
 const CAM_MIN_DIST = 4.6;
+const ZOOM_BASE_DIST = 24.0;
 // 正面微俯对称主视角（严格对齐封面设计总稿 V2.1）
 const DEFAULT_CAM_POS = new THREE.Vector3(0.4, 11.4, 21.8);
 const DEFAULT_TARGET = new THREE.Vector3(0, 1.35, 0.25);
 const EXPLODED_CAM_POS = new THREE.Vector3(2.8, 15.2, 26.8);
 const EXPLODED_TARGET = new THREE.Vector3(0, 2.9, 0.0);
 
-function bootstrap() {
+async function bootstrap() {
   const rootEl = document.getElementById('app');
   if (!rootEl) return;
 
   const ui = buildAppUI(rootEl);
   const { el } = ui;
 
-  // 1. 初始化 WebGL 渲染器（开启抗锯齿、PCF 软阴影与电影级 ACES 色调映射）
+  // 1. 初始化 WebGL 渲染器（开启抗锯齿、PCF 软阴影、ACES 色调映射，并限制像素比减轻核显负担）
   const renderer = new THREE.WebGLRenderer({
     canvas: el.canvas,
     antialias: true,
-    powerPreference: 'high-performance',
+    powerPreference: 'default',
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.94;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-  // 2. 创建 3D 场景、程序化工作室环境反射与透视相机
+  // 2. 创建 3D 场景、程序化工作室环境反射与透视相机（收紧 near/far 提高深度精度减少闪黑块）
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environment = envTex;
   scene.environmentIntensity = 0.26;
   pmrem.dispose();
-  const camera = new THREE.PerspectiveCamera(36, 16 / 9, 0.2, 120);
+  const camera = new THREE.PerspectiveCamera(36, 16 / 9, 0.5, 85);
   camera.position.copy(DEFAULT_CAM_POS);
 
   // 3. 轨道控制器（严格限制俯仰角与目标边界，防止视角穿入桌面下方）
@@ -69,15 +71,22 @@ function bootstrap() {
   controls.autoRotateSpeed = 0.85;
   controls.update();
 
-  // 4. 构建手作材质库、工作台立体书、微缩纸艺世界、昼夜光照与移轴景深管线
+  // 4. 构建手作材质库、工作台立体书、异步加载 Blender 高精 GLB 英雄资产、构建微缩世界与后处理管线
   const foldLines = [];
   const matLib = createCraftMaterialLibrary();
   const book = createBookAndDesk(matLib, foldLines);
-  const world = createDioramaWorld(matLib, foldLines, {
-    leftPageSurface: book.leftPageSurface,
-    rightPageSurface: book.rightPageSurface,
-    spineCenterGroup: book.spineCenterGroup,
-  });
+  const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 4);
+  const glbAssets = await loadHeroGlbAssets('./assets/models/', maxAniso);
+  const world = createDioramaWorld(
+    matLib,
+    foldLines,
+    {
+      leftPageSurface: book.leftPageSurface,
+      rightPageSurface: book.rightPageSurface,
+      spineCenterGroup: book.spineCenterGroup,
+    },
+    glbAssets
+  );
   const lighting = createLightingAndTime(scene, matLib.softDotMap);
   const postfx = createPostFX(renderer, scene, camera);
   const audio = createSoundscapeEngine();
@@ -137,7 +146,7 @@ function bootstrap() {
   /** 将相机距离线性换算为 1.0x~10.0x 缩放倍率 */
   function getZoomFactor() {
     const dist = camera.position.distanceTo(controls.target);
-    const t = clamp((CAM_MAX_DIST - dist) / (CAM_MAX_DIST - CAM_MIN_DIST), 0, 1);
+    const t = clamp((ZOOM_BASE_DIST - dist) / (ZOOM_BASE_DIST - CAM_MIN_DIST), 0, 1);
     return 1 + t * 9;
   }
 
@@ -145,7 +154,7 @@ function bootstrap() {
   function setZoomFactor(factor) {
     const f = clamp(factor, 1, 10);
     const t = (f - 1) / 9;
-    const dist = lerp(CAM_MAX_DIST, CAM_MIN_DIST, t);
+    const dist = lerp(ZOOM_BASE_DIST, CAM_MIN_DIST, t);
     const dir = new THREE.Vector3().subVectors(camera.position, controls.target).normalize();
     camera.position.copy(controls.target).addScaledVector(dir, dist);
     controls.update();
@@ -621,7 +630,7 @@ function bootstrap() {
     const rect = el.viewport.getBoundingClientRect();
     const w = Math.max(1, Math.floor(rect.width));
     const h = Math.max(1, Math.floor(rect.height));
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.35);
     const aspect = w / h;
     camera.aspect = aspect;
     // 移动端竖屏自动拓宽视场角，保证左右小屋/风车/木马完整入画
@@ -667,7 +676,9 @@ function bootstrap() {
       const sx = (projVec.x * 0.5 + 0.5) * w;
       const sy = (-projVec.y * 0.5 + 0.5) * h;
       const inBounds = sx > 52 && sx < w - 52 && sy > 28 && sy < h - 28;
-      btn.hidden = !(inFront && inBounds);
+      // 避让右下角竖向缩放 HUD 控件条，防止热点标签压字重叠
+      const hitsBottomRightHud = sx > w - 102 && sy > h - 188;
+      btn.hidden = !(inFront && inBounds && !hitsBottomRightHud);
       if (!btn.hidden) {
         btn.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) translate(-50%, -100%)`;
       }
@@ -695,9 +706,48 @@ function bootstrap() {
     }
   }
 
-  function animate() {
-    requestAnimationFrame(animate);
-    const dt = Math.min(clock.getDelta(), 0.05);
+  let rafId = null;
+  let pageHidden = document.hidden;
+  let lastRenderTime = 0;
+  let isInteracting = false;
+  controls.addEventListener('start', () => {
+    isInteracting = true;
+  });
+  controls.addEventListener('end', () => {
+    isInteracting = false;
+  });
+
+  function scheduleNextFrame() {
+    if (pageHidden || rafId !== null) return;
+    rafId = requestAnimationFrame(animate);
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    pageHidden = document.hidden;
+    if (pageHidden) {
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    } else {
+      // 重置时钟增量，避免后台恢复后出现大 dt 动画跳变
+      clock.getDelta();
+      scheduleNextFrame();
+    }
+  });
+
+  function animate(nowMs = 0) {
+    rafId = null;
+    if (pageHidden) return;
+    scheduleNextFrame();
+
+    // 节能帧率控制：交互/翻书/运镜/环绕时满帧，常规静置观赏按 ~30 FPS 渲染降低核显占用
+    const needsFullRate = isInteracting || bookAnim.active || Boolean(camAnim) || controls.autoRotate;
+    if (!needsFullRate && nowMs - lastRenderTime < 31) {
+      return;
+    }
+    lastRenderTime = nowMs;
+    const dt = Math.min(clock.getDelta(), 0.06);
     const elapsed = clock.elapsedTime;
 
     // 立体书开合补间动画
@@ -756,8 +806,12 @@ function bootstrap() {
     }
   }
 
-  logger.info('纸艺童话微缩圣诞景观初始化完成', { landmarks: LANDMARKS.length, layers: EXPLODED_LAYERS.length });
-  animate();
+  logger.info('纸艺童话微缩圣诞景观初始化完成', {
+    landmarks: LANDMARKS.length,
+    layers: EXPLODED_LAYERS.length,
+    glbLoaded: Boolean(glbAssets),
+  });
+  scheduleNextFrame();
 }
 
 bootstrap();

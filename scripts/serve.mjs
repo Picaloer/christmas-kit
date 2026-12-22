@@ -20,6 +20,8 @@ const MIME = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
+  '.glb': 'model/gltf-binary',
+  '.gltf': 'model/gltf+json',
   '.woff2': 'font/woff2',
 };
 
@@ -45,7 +47,7 @@ const server = http.createServer((req, res) => {
     const ext = path.extname(resolved).toLowerCase();
     res.writeHead(200, {
       'Content-Type': MIME[ext] || 'application/octet-stream',
-      'Cache-Control': 'no-cache',
+      'Cache-Control': 'no-store',
     });
     fs.createReadStream(resolved).pipe(res);
   });

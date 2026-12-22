@@ -23,18 +23,18 @@ const KEYFRAMES = [
     nightFactor: 0.2,
   },
   {
-    hour: 13.0, // 午后：色彩浓郁通透的暖调定格动画摄影棚，雪面锐利不过曝
-    skyTop: new THREE.Color(0x9cb4c6),
-    skyBottom: new THREE.Color(0xe6d6c0),
-    fog: new THREE.Color(0xdccab2),
-    keyColor: new THREE.Color(0xfff0d4),
-    keyIntensity: 1.75,
+    hour: 13.0, // 午后：受光奶油暖金 + 背光清澈冰蓝微阴影，还原定格摄影棚冷暖反差
+    skyTop: new THREE.Color(0x95b2c9),
+    skyBottom: new THREE.Color(0xe9dcc9),
+    fog: new THREE.Color(0xdccdb8),
+    keyColor: new THREE.Color(0xfff1d6),
+    keyIntensity: 1.82,
     keyPos: new THREE.Vector3(9.5, 16, 11.5),
-    hemiSky: new THREE.Color(0xf6ede0),
-    hemiGround: new THREE.Color(0x7c5c43),
-    hemiIntensity: 0.78,
-    fillIntensity: 0.38,
-    nightFactor: 0.06,
+    hemiSky: new THREE.Color(0xdce8f4),
+    hemiGround: new THREE.Color(0x705846),
+    hemiIntensity: 0.72,
+    fillIntensity: 0.44,
+    nightFactor: 0.05,
   },
   {
     hour: 17.5, // 黄昏：琥珀紫霞斜阳，窗灯温柔点亮
@@ -51,17 +51,17 @@ const KEYFRAMES = [
     nightFactor: 0.7,
   },
   {
-    hour: 22.0, // 雪夜：深邃童话暮夜靛蓝 + 冷银月光 + 金珀暖窗强反差
-    skyTop: new THREE.Color(0x091220),
-    skyBottom: new THREE.Color(0x16263a),
-    fog: new THREE.Color(0x121f30),
-    keyColor: new THREE.Color(0x88b0e2),
-    keyIntensity: 0.72,
+    hour: 22.0, // 雪夜：通透深邃童话暮夜靛蓝 + 冷银月光 + 金珀暖窗强反差
+    skyTop: new THREE.Color(0x0c192c),
+    skyBottom: new THREE.Color(0x1b3048),
+    fog: new THREE.Color(0x16273b),
+    keyColor: new THREE.Color(0x96bded),
+    keyIntensity: 0.82,
     keyPos: new THREE.Vector3(-8, 13, 9),
-    hemiSky: new THREE.Color(0x28405c),
-    hemiGround: new THREE.Color(0x161210),
-    hemiIntensity: 0.34,
-    fillIntensity: 0.2,
+    hemiSky: new THREE.Color(0x2f4d6e),
+    hemiGround: new THREE.Color(0x181412),
+    hemiIntensity: 0.38,
+    fillIntensity: 0.24,
     nightFactor: 1.0,
   },
 ];
@@ -71,33 +71,33 @@ const KEYFRAMES = [
  * @param {THREE.Scene} scene Three.js 场景
  */
 export function createLightingAndTime(scene, softDotMap) {
-  // 1. 主方向光（模拟太阳/月光，投射软阴影）
+  // 1. 主方向光（1024 软阴影 + 紧贴立体书视锥，兼顾清晰度与核显性能）
   const keyLight = new THREE.DirectionalLight(0xfff5e4, 2.0);
   keyLight.position.set(10, 16, 11);
   keyLight.castShadow = true;
-  keyLight.shadow.mapSize.set(2048, 2048);
+  keyLight.shadow.mapSize.set(1024, 1024);
   keyLight.shadow.camera.near = 2;
-  keyLight.shadow.camera.far = 42;
-  const d = 12.5;
+  keyLight.shadow.camera.far = 36;
+  const d = 9.8;
   keyLight.shadow.camera.left = -d;
   keyLight.shadow.camera.right = d;
   keyLight.shadow.camera.top = d;
   keyLight.shadow.camera.bottom = -d;
-  keyLight.shadow.bias = -0.0005;
-  keyLight.shadow.normalBias = 0.025;
+  keyLight.shadow.bias = -0.0006;
+  keyLight.shadow.normalBias = 0.03;
   scene.add(keyLight);
 
   // 2. 半球环境光（模拟天空漫反射与木桌面暖色反弹光，避免背光面死黑）
   const hemiLight = new THREE.HemisphereLight(0xfbf7f0, 0x8f745c, 1.2);
   scene.add(hemiLight);
 
-  // 3. 柔和冷色补光（勾勒折纸褶皱的立体棱线）
-  const fillLight = new THREE.DirectionalLight(0xcbe0f5, 0.55);
+  // 3. 柔和冷色补光（勾勒雪坡与折纸褶皱的冷暖反差棱线）
+  const fillLight = new THREE.DirectionalLight(0xb6d4ee, 0.55);
   fillLight.position.set(-11, 7, -9);
   scene.add(fillLight);
 
   // 4. 远景柔和雾效，使工作台边缘自然融入天空色调
-  const fog = new THREE.FogExp2(0xede6da, 0.0155);
+  const fog = new THREE.FogExp2(0xede6da, 0.021);
   scene.fog = fog;
 
   // 5. 垂直渐变天空穹顶（自定义轻量 GLSL Shader）

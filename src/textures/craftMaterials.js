@@ -153,22 +153,43 @@ export function createCraftMaterialLibrary() {
     }, 501, 3, 3, true)
   );
 
-  // 6. 木质工作台纹理（还原草稿 V2.1 的温暖橡木桌）
+  // 6. 木质工作台纹理（柔和天然橡木纤维，消除远景周期性条码感）
   const woodMap = track(
     makeTexture(512, (ctx, s, rng) => {
-      ctx.fillStyle = '#9C714B';
+      ctx.fillStyle = '#9E7652';
       ctx.fillRect(0, 0, s, s);
+      // 柔和宽幅木色明暗带
+      for (let i = 0; i < 18; i++) {
+        const y = rng() * s;
+        const h = 24 + rng() * 58;
+        ctx.fillStyle = rng() > 0.5 ? 'rgba(202,160,116,0.08)' : 'rgba(92,62,38,0.08)';
+        ctx.fillRect(0, y, s, h);
+      }
+      // 细碎自然木纤维纹
       for (let y = 0; y < s; y += 2) {
-        const wave = Math.sin(y * 0.045) * 14 + Math.cos(y * 0.13) * 5;
-        const tone = Math.floor(clampByte(142 + wave + (rng() - 0.5) * 14));
-        ctx.fillStyle = `rgb(${tone},${Math.floor(tone * 0.72)},${Math.floor(tone * 0.48)})`;
+        const wave = Math.sin(y * 0.028 + rng() * 0.15) * 6 + Math.cos(y * 0.09) * 3;
+        const tone = Math.floor(clampByte(150 + wave + (rng() - 0.5) * 10));
+        ctx.fillStyle = `rgba(${tone},${Math.floor(tone * 0.75)},${Math.floor(tone * 0.52)},0.32)`;
         ctx.fillRect(0, y, s, 2);
       }
-      // 木板拼缝
-      ctx.fillStyle = 'rgba(58,36,20,0.34)';
-      ctx.fillRect(0, Math.floor(s * 0.33), s, 2);
-      ctx.fillRect(0, Math.floor(s * 0.67), s, 2);
-    }, 601, 2.5, 2.5, true)
+      // 极淡柔和木板拼缝，避免刺眼横黑线
+      ctx.fillStyle = 'rgba(58,36,20,0.10)';
+      ctx.fillRect(0, Math.floor(s * 0.34), s, 1.5);
+      ctx.fillRect(0, Math.floor(s * 0.68), s, 1.5);
+    }, 601, 2, 2, true)
+  );
+
+  // 6B. 工作台外缘径向柔和渐隐 Alpha 贴图，让橡木桌面自然消融进天空与雾色
+  const deskFadeMap = track(
+    makeTexture(256, (ctx, s) => {
+      const grad = ctx.createRadialGradient(s / 2, s / 2, s * 0.24, s / 2, s / 2, s * 0.49);
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.68, '#ffffff');
+      grad.addColorStop(0.88, '#6a6a6a');
+      grad.addColorStop(1, '#000000');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, s, s);
+    }, 602, 1, 1, false)
   );
 
   // 7. 溜冰场冰面划痕纹理
@@ -638,10 +659,12 @@ export function createCraftMaterialLibrary() {
   const materials = {
     woodDesk: new THREE.MeshStandardMaterial({
       map: woodMap,
-      roughness: 0.78,
-      metalness: 0.04,
+      alphaMap: deskFadeMap,
+      transparent: true,
+      roughness: 0.86,
+      metalness: 0.02,
       bumpMap: paperBump,
-      bumpScale: 0.015,
+      bumpScale: 0.012,
     }),
     bookCover: new THREE.MeshStandardMaterial({
       color: 0x3b624f,
@@ -843,6 +866,9 @@ export function createCraftMaterialLibrary() {
       map: contactShadowMap,
       transparent: true,
       depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
       opacity: 0.72,
     }),
     marketSign: new THREE.MeshStandardMaterial({

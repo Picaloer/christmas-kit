@@ -4,7 +4,10 @@
  *
  * 运行：npm run test:clipping
  */
+import fs from 'node:fs';
+import path from 'node:path';
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 // 为离线 Canvas 程序化贴图提供极简 No-op DOM stub（零外部依赖，直接复用生产源码）
 if (typeof globalThis.document === 'undefined') {
@@ -38,17 +41,70 @@ if (typeof globalThis.document === 'undefined') {
 import { createCraftMaterialLibrary } from '../src/textures/craftMaterials.js';
 import { createBookAndDesk, BOOK_HALF_W, BOOK_DEPTH } from '../src/scene/bookAndDesk.js';
 import { createDioramaWorld } from '../src/scene/dioramaWorld.js';
+import { HERO_GLB_FILES } from '../src/scene/glbAssetLoader.js';
 import { scanClippingFrame } from '../src/debug/clippingKit.js';
+
+/**
+ * 在 Node 无头环境中解析本地 Blender .glb 的真实几何体树（剥离纹理引用避免缺失 Image/Blob API），
+ * 确保穿模回归直接检查实际渲染的 Blender 精细建模包围盒。
+ */
+async function loadGlbAssetsForNode(modelsDir) {
+  const loader = new GLTFLoader();
+  const entries = Object.entries(HERO_GLB_FILES);
+  const result = {};
+  for (const [key, fname] of entries) {
+    const raw = fs.readFileSync(path.join(modelsDir, fname));
+    const jsonLen = raw.readUInt32LE(12);
+    const jsonStr = raw.toString('utf8', 20, 20 + jsonLen);
+    const gltfJson = JSON.parse(jsonStr);
+    // 剔除图片与贴图字段，仅保留完整节点层级、变换与 3D 网格顶点
+    delete gltfJson.images;
+    delete gltfJson.textures;
+    delete gltfJson.samplers;
+    if (Array.isArray(gltfJson.materials)) {
+      for (const mat of gltfJson.materials) {
+        if (mat.pbrMetallicRoughness) {
+          delete mat.pbrMetallicRoughness.baseColorTexture;
+          delete mat.pbrMetallicRoughness.metallicRoughnessTexture;
+        }
+        delete mat.normalTexture;
+        delete mat.occlusionTexture;
+        delete mat.emissiveTexture;
+      }
+    }
+    const newJsonBuf = Buffer.from(JSON.stringify(gltfJson), 'utf8');
+    const pad = (4 - (newJsonBuf.length % 4)) % 4;
+    const paddedJson = pad ? Buffer.concat([newJsonBuf, Buffer.alloc(pad, 0x20)]) : newJsonBuf;
+    const binChunk = raw.subarray(20 + jsonLen);
+    const totalLen = 12 + 8 + paddedJson.length + binChunk.length;
+    const out = Buffer.alloc(totalLen);
+    out.writeUInt32LE(0x46546c67, 0); // 'glTF'
+    out.writeUInt32LE(2, 4);
+    out.writeUInt32LE(totalLen, 8);
+    out.writeUInt32LE(paddedJson.length, 12);
+    out.writeUInt32LE(0x4e4f534a, 16); // 'JSON'
+    paddedJson.copy(out, 20);
+    binChunk.copy(out, 20 + paddedJson.length);
+
+    const ab = out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength);
+    const gltf = await new Promise((resolve, reject) => {
+      loader.parse(ab, '', resolve, reject);
+    });
+    result[key] = gltf.scene;
+  }
+  return result;
+}
 
 const scene = new THREE.Scene();
 const foldLines = [];
 const matLib = createCraftMaterialLibrary();
 const book = createBookAndDesk(matLib, foldLines);
+const glbAssets = await loadGlbAssetsForNode(path.resolve(import.meta.dirname, '..', 'assets', 'models'));
 const world = createDioramaWorld(matLib, foldLines, {
   leftPageSurface: book.leftPageSurface,
   rightPageSurface: book.rightPageSurface,
   spineCenterGroup: book.spineCenterGroup,
-});
+}, glbAssets);
 scene.add(book.deskGroup);
 scene.add(book.bookRoot);
 scene.add(world.worldRoot);
