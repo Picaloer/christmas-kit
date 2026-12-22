@@ -1,10 +1,14 @@
 /**
- * 模块职责：离线加载 Blender 5.2 导出的 7 个内嵌贴图 .glb 英雄资产包。
- * - 浏览器端：使用 Three.js 内置 GLTFLoader 并行加载 `./assets/models/*.glb`；
- * - 若因 file:// 协议 CORS 受限无法加载，返回 null 让上层无缝回退至程序化几何体，保证永不白屏。
+ * 模块职责：离线加载 Blender 5.2 导出的 7 个纸艺英雄 .glb 与 6 个蒸汽朋克模块化机械 .glb。
+ * 核心性能优化：
+ *   - optimizeGlbSubtree(root)：在严格保留全部受保护动画/拆件节点边界的前提下，
+ *     将每个节点内部同材质的静态子 Mesh 烘焙相对变换并按材质 mergeGeometries 合批，
+ *     把几千个独立铆钉/辐条/木条压缩 10 倍以上 Draw Call，彻底消除核显/浏览器卡顿。
+ *   - 浏览器端：使用 Three.js 内置 GLTFLoader 并行加载；file:// 或失败时安全回退。
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export const HERO_GLB_FILES = {
   tree: 'hero_tree.glb',
@@ -26,14 +30,175 @@ export const STEAMPUNK_GLB_FILES = {
 };
 
 /**
- * 预处理 GLB 场景节点：开启投影/接影、各向异性过滤清晰度、升级冰镜/玻璃物理材质，并抑制极端法线/过曝闪烁。
+ * 不可向上合并进父节点的动画/查询/克隆边界（精确正则匹配，绝不误伤子节点如 Market_Stall_Bakery_Post_0）。
+ */
+const PROTECTED_PATTERNS = [
+  // hero_*.glb 纸艺资产
+  /^Cottage_(Root|RoofPivot|RoofLocal|Interior|Flame)$/,
+  /^Train_(Engine|Tender|Rod_L|Rod_R|Coach_(Red|Green)|Wheel_\d+)$/,
+  /^Carousel_(Root|Deck|Horse_\d+)$/,
+  /^Windmill_(Root|Rotor)$/,
+  /^Market_(Stall_(Cocoa|Bakery|Gifts|Florist)|Villager_\d+)$/,
+  /^Pond_Base$/,
+  /^Skater_\d+$/,
+  /^Prop_(Lamp|Bench|Gift_\d+)$/,
+  /^Tree_(Root|SpinGroup|Star|FairyBulb_\d+)$/,
+  // sp_*.glb 蒸汽朋克资产
+  /^SP_TreePlaza_(Left|Right)$/,
+  /^SP_TreeCollar_Root$/,
+  /^SP_Collar_(Gear|SatGear)_\d+$/,
+  /^SP_Orrery_(Root|Ring_\d+|SideGear_0)$/,
+  /^SP_Train_(Engine|Tender|Rod_L|Rod_R|Coach_\d+|Wheel_\d+)$/,
+  /^SP_PondBridge_Root$/,
+  /^SP_GroundGear_[LMS]$/,
+  /^SP_Lamp_(Steampunk|CollarGear)$/,
+  /^SP_Market_(GearPole|PoleGear)$/,
+  /^SP_Cottage_(WallKit|RoofKit|HandM|Gear_\d+|RoofGear_\d+)$/,
+  /^SP_Carousel_(GearKit|RingGear|SatGear_\d+)$/,
+  /^SP_Windmill_(Root|Rotor)$/,
+  /^SP_Airship_(Root|Prop(Rear|L|R))$/,
+  /^SP_Balloon_(Red|Teal|Purple)$/,
+  /^SP_MechBird_Root$/,
+  /^SP_Bird_(Wing[LR]|BackGear)$/,
+];
+
+function isProtectedNode(name) {
+  if (!name) return false;
+  for (const re of PROTECTED_PATTERNS) {
+    if (re.test(name)) return true;
+  }
+  return false;
+}
+
+/**
+ * 将 BufferGeometry 统一转换为仅包含 position / normal / uv 的非索引几何体，
+ * 以便安全传给 mergeGeometries（缺失 uv 时自动补零，缺失 normal 时计算顶点法线）。
+ */
+function prepareGeoForMerge(srcGeo, matrix) {
+  let g = srcGeo.index ? srcGeo.toNonIndexed() : srcGeo.clone();
+  g.applyMatrix4(matrix);
+  if (!g.attributes.position) {
+    g.dispose();
+    return null;
+  }
+  if (!g.attributes.normal) {
+    g.computeVertexNormals();
+  }
+  const count = g.attributes.position.count;
+  // 统一为 position / normal / uv 三属性集合，避免属性不一致导致 mergeGeometries 返回 null
+  for (const key of Object.keys(g.attributes)) {
+    if (key !== 'position' && key !== 'normal' && key !== 'uv') {
+      g.deleteAttribute(key);
+    }
+  }
+  if (!g.attributes.uv) {
+    g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(count * 2), 2));
+  }
+  return g;
+}
+
+/**
+ * 递归按材质合批受保护节点内的全部静态子 Mesh，彻底消除成百上千个独立铆钉/木条 Draw Call。
+ * 规则：只在每个“合批作用域节点”（自身受保护或是根节点）内部收集不穿越其他受保护节点的静态 Mesh。
+ * @param {THREE.Object3D} root GLB 根场景
+ */
+export function optimizeGlbSubtree(root) {
+  root.updateMatrixWorld(true);
+
+  const scopes = [];
+  const collectScopes = (node, isRoot) => {
+    if (isRoot || isProtectedNode(node.name)) {
+      scopes.push(node);
+    }
+    for (const child of node.children) {
+      collectScopes(child, false);
+    }
+  };
+  collectScopes(root, true);
+
+  // 自底向上合批：避免子作用域先被父作用域吞掉
+  for (let sIdx = scopes.length - 1; sIdx >= 0; sIdx--) {
+    const scope = scopes[sIdx];
+    const invScope = scope.matrixWorld.clone().invert();
+    const groups = new Map(); // mat.uuid -> { mat, items: [{ mesh, relMat }], castShadow, receiveShadow }
+
+    const walk = (node) => {
+      for (const child of [...node.children]) {
+        if (isProtectedNode(child.name)) continue;
+        if (child.isMesh && !Array.isArray(child.material) && child.material && child.geometry) {
+          const relMat = new THREE.Matrix4().multiplyMatrices(invScope, child.matrixWorld);
+          const key = `${child.material.uuid}|${child.castShadow ? 1 : 0}|${child.receiveShadow ? 1 : 0}`;
+          let bucket = groups.get(key);
+          if (!bucket) {
+            bucket = {
+              mat: child.material,
+              castShadow: child.castShadow,
+              receiveShadow: child.receiveShadow,
+              items: [],
+            };
+            groups.set(key, bucket);
+          }
+          bucket.items.push({ mesh: child, relMat });
+        } else {
+          walk(child);
+        }
+      }
+    };
+    walk(scope);
+
+    // 仅合并同材质数量 >= 2 的静态 Mesh，单 Mesh 保持原样以减少开销
+    for (const bucket of groups.values()) {
+      if (bucket.items.length < 2) continue;
+      const geos = [];
+      for (const it of bucket.items) {
+        const g = prepareGeoForMerge(it.mesh.geometry, it.relMat);
+        if (g) geos.push(g);
+      }
+      if (geos.length < 2) {
+        geos.forEach((g) => g.dispose());
+        continue;
+      }
+      const merged = mergeGeometries(geos, false);
+      geos.forEach((g) => g.dispose());
+      if (!merged) continue;
+
+      const mergedMesh = new THREE.Mesh(merged, bucket.mat);
+      mergedMesh.name = `${scope.name || 'GLB'}_Merged_${bucket.mat.name || 'Mat'}`;
+      mergedMesh.castShadow = bucket.castShadow;
+      mergedMesh.receiveShadow = bucket.receiveShadow;
+      scope.add(mergedMesh);
+
+      for (const it of bucket.items) {
+        if (it.mesh.parent) it.mesh.parent.remove(it.mesh);
+        if (it.mesh.geometry) it.mesh.geometry.dispose();
+      }
+    }
+
+    // 清理已空的非受保护过渡空物体节点，降低每帧矩阵更新压力
+    const pruneEmpty = (node) => {
+      for (const child of [...node.children]) {
+        if (isProtectedNode(child.name) || child.isMesh) continue;
+        pruneEmpty(child);
+        if (child.children.length === 0) {
+          node.remove(child);
+        }
+      }
+    };
+    pruneEmpty(scope);
+  }
+}
+
+/**
+ * 预处理 GLB 场景节点：开启/按需关闭投影、各向异性过滤清晰度、轻量材质调优。
  * @param {THREE.Object3D} root
  * @param {number} [maxAnisotropy=8]
+ * @param {{ defaultCastShadow?: boolean }} [opts]
  */
-function normalizeGlbMaterials(root, maxAnisotropy = 8) {
+function normalizeGlbMaterials(root, maxAnisotropy = 8, opts = {}) {
+  const defaultCastShadow = opts.defaultCastShadow !== false;
   root.traverse((obj) => {
     if (!obj.isMesh) return;
-    obj.castShadow = true;
+    obj.castShadow = defaultCastShadow;
     obj.receiveShadow = true;
     const mat = obj.material;
     if (!mat) return;
@@ -53,30 +218,29 @@ function normalizeGlbMaterials(root, maxAnisotropy = 8) {
       mat.opacity = 0.56;
       mat.side = THREE.DoubleSide;
       mat.depthWrite = false;
+      obj.castShadow = false;
     } else if (mName.includes('LanternGlass')) {
-      // 蒸汽朋克真空灯笼透明玻璃圆管
-      obj.material = new THREE.MeshPhysicalMaterial({
+      // 使用轻量透明 MeshStandardMaterial 替代 MeshPhysicalMaterial，减少重着色器变体
+      obj.material = new THREE.MeshStandardMaterial({
         name: mat.name,
         color: 0xfff4dc,
         transparent: true,
-        opacity: 0.32,
-        roughness: 0.08,
-        metalness: 0.04,
-        clearcoat: 1.0,
+        opacity: 0.3,
+        roughness: 0.14,
+        metalness: 0.08,
         depthWrite: false,
       });
       obj.castShadow = false;
       return;
     } else if (mName.includes('GlassDome')) {
-      // 烘焙坊透明点心玻璃罩
-      obj.material = new THREE.MeshPhysicalMaterial({
+      // 烘焙坊透明点心玻璃罩（轻量标准透明材质）
+      obj.material = new THREE.MeshStandardMaterial({
         name: mat.name,
         color: 0xf4f9ff,
         transparent: true,
-        opacity: 0.34,
-        roughness: 0.08,
-        metalness: 0.04,
-        clearcoat: 1.0,
+        opacity: 0.32,
+        roughness: 0.12,
+        metalness: 0.05,
         depthWrite: false,
       });
       obj.castShadow = false;
@@ -109,7 +273,7 @@ function normalizeGlbMaterials(root, maxAnisotropy = 8) {
     }
     if (mName.includes('Mat_SP_BrassBright')) {
       mat.metalness = 0.88;
-      mat.roughness = 0.20;
+      mat.roughness = 0.2;
       mat.envMapIntensity = 1.35;
     } else if (mName.includes('Mat_SP_Brass') || mName.includes('GoldBrass') || mName.includes('Brass')) {
       mat.metalness = 0.84;
@@ -128,21 +292,30 @@ function normalizeGlbMaterials(root, maxAnisotropy = 8) {
     if (mat.bumpMap && typeof mat.bumpScale === 'number' && mat.bumpScale > 0.03) {
       mat.bumpScale = 0.03;
     }
-    // 白天也保留温润暖黄窗火与灯珠温度（避免呆板熄灯感），夜间再拉高辉光
+    // 白天也保留温润暖黄窗火与灯珠温度，夜间再拉高辉光
     if (mName.includes('WindowGlow')) {
       mat.emissiveIntensity = 0.68;
+      obj.castShadow = false;
     } else if (mName.includes('Bulb')) {
       mat.emissiveIntensity = 0.72;
-    } else if (mName.includes('FilamentGlow') || mName.includes('MoonGlow') || mName.includes('SunGlow') || mName.includes('BurnerGlow')) {
+      obj.castShadow = false;
+    } else if (
+      mName.includes('FilamentGlow') ||
+      mName.includes('MoonGlow') ||
+      mName.includes('SunGlow') ||
+      mName.includes('BurnerGlow')
+    ) {
       mat.emissiveIntensity = 1.55;
+      obj.castShadow = false;
     } else if (mName.includes('Flame')) {
       mat.emissiveIntensity = 1.8;
+      obj.castShadow = false;
     }
   });
 }
 
 /**
- * 浏览器端并行加载全部 Blender .glb 英雄资产。
+ * 浏览器端并行加载全部 Blender .glb 英雄资产（加载后自动静态合批）。
  * @param {string} [baseUrl='./assets/models/'] 模型目录 URL
  * @param {number} [maxAnisotropy=8] 显卡支持的最大各向异性过滤倍率
  * @returns {Promise<Record<string, THREE.Group> | null>}
@@ -156,8 +329,9 @@ export async function loadHeroGlbAssets(baseUrl = './assets/models/', maxAnisotr
   try {
     const loaded = await Promise.all(
       entries.map(async ([key, filename]) => {
-        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=13`);
-        normalizeGlbMaterials(gltf.scene, maxAnisotropy);
+        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=15`);
+        normalizeGlbMaterials(gltf.scene, maxAnisotropy, { defaultCastShadow: true });
+        optimizeGlbSubtree(gltf.scene);
         return [key, gltf.scene];
       })
     );
@@ -169,7 +343,7 @@ export async function loadHeroGlbAssets(baseUrl = './assets/models/', maxAnisotr
 }
 
 /**
- * 浏览器端并行加载全部蒸汽朋克 Blender .glb 模块化机械资产。
+ * 浏览器端并行加载全部蒸汽朋克 Blender .glb 模块化机械资产（加载后自动静态合批并裁剪非必要阴影）。
  * @param {string} [baseUrl='./assets/models/'] 模型目录 URL
  * @param {number} [maxAnisotropy=8] 显卡支持的最大各向异性过滤倍率
  * @returns {Promise<Record<string, THREE.Group> | null>}
@@ -183,8 +357,11 @@ export async function loadSteampunkGlbAssets(baseUrl = './assets/models/', maxAn
   try {
     const loaded = await Promise.all(
       entries.map(async ([key, filename]) => {
-        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=1`);
-        normalizeGlbMaterials(gltf.scene, maxAnisotropy);
+        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=15`);
+        // 细碎装饰套件/空中编队默认关闭投影以大幅减轻 Shadow Map 通路开销；列车与风车保留立体投影
+        const castShadow = key === 'train' || key === 'carouselWindmill';
+        normalizeGlbMaterials(gltf.scene, maxAnisotropy, { defaultCastShadow: castShadow });
+        optimizeGlbSubtree(gltf.scene);
         return [key, gltf.scene];
       })
     );

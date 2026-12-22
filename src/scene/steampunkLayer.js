@@ -87,13 +87,10 @@ export function createSteampunkLayer(opts) {
   }
 
   const spEmissives = [];
-  const spLights = [];
   const spinningGears = []; // { obj, axis: 'x'|'y'|'z', speed }
   const bobbers = []; // { obj, basePos, ampY, freq, phase, rotAmp }
 
-  const registerSpLight = (light, day, night) => {
-    spLights.push({ light, day, night, group: 'core' });
-  };
+  // 零新增动态灯光：所有暖光由自发光材质 + Bloom + 共享现有列车/圣诞树灯光呈现，避免着色器重编译与 GPU TDR
 
   // ==================== 1. 中央双半圆黄铜广场 + 圣诞树齿轮灯笼腰环 + 树顶天体仪 ====================
   const plazaLeft = cloneGlbNode(spAssets.treeClockwork, 'SP_TreePlaza_Left');
@@ -127,10 +124,6 @@ export function createSteampunkLayer(opts) {
       const g = collarRoot.getObjectByName(`SP_Collar_SatGear_${i}`);
       if (g) spinningGears.push({ obj: g, axis: 'y', speed: i % 2 === 0 ? -1.4 : 1.4 });
     }
-    const collarLight = new THREE.PointLight(0xffb85c, 0, 5.2, 1.6);
-    collarLight.position.set(0, 1.55, 1.25);
-    collarRoot.add(collarLight);
-    registerSpLight(collarLight, 0.45, 2.8);
     treeSpinGroup.add(collarRoot);
   }
 
@@ -147,10 +140,6 @@ export function createSteampunkLayer(opts) {
     }
     const sideGear = orreryRoot.getObjectByName('SP_Orrery_SideGear_0');
     if (sideGear) spinningGears.push({ obj: sideGear, axis: 'x', speed: 1.5 });
-    const orreryLight = new THREE.PointLight(0xffcf72, 0, 7.6, 1.4);
-    orreryLight.position.set(0, 0.82, 0);
-    orreryRoot.add(orreryLight);
-    registerSpLight(orreryLight, 0.65, 3.4);
     treeSpinGroup.add(orreryRoot);
   }
 
@@ -159,11 +148,14 @@ export function createSteampunkLayer(opts) {
 
   const pondBridge = cloneGlbNode(spAssets.bridgeGears, 'SP_PondBridge_Root');
   if (pondBridge) {
-    // 精准跨在左前冰湖后颈凹口处（避开滑冰小人椭圆与外环铁轨）
+    // 精准跨在左前冰湖后颈凹口处（避开滑冰小人椭圆与外环铁轨），仅拱桥开启投影保留立体感
     pondBridge.position.set(-4.08, 0.04, 0.88);
     pondBridge.rotation.y = 0.52;
     pondBridge.scale.setScalar(0.92);
     pondBridge.visible = false;
+    pondBridge.traverse((c) => {
+      if (c.isMesh) c.castShadow = true;
+    });
     markIgnore(pondBridge);
     leftTerrain.add(pondBridge);
     groundGroupItems.push({ obj: pondBridge, baseScale: 0.92, baseY: 0.04, delay: 0.08 });
@@ -212,10 +204,6 @@ export function createSteampunkLayer(opts) {
     collectEmissiveEntries(lamp, spEmissives, 0.75, 2.8);
     const cg = lamp.getObjectByName('SP_Lamp_CollarGear');
     if (cg) spinningGears.push({ obj: cg, axis: 'z', speed: idx % 2 === 0 ? 1.1 : -1.1 });
-    const pt = new THREE.PointLight(0xffb858, 0, 4.2, 1.8);
-    pt.position.set(0, 1.05, 0);
-    lamp.add(pt);
-    registerSpLight(pt, 0.2, 2.1);
     (ls.x < 0 ? leftTerrain : rightTerrain).add(lamp);
     groundGroupItems.push({ obj: lamp, baseScale: 0.95, baseY: 0.02, delay: 0.1 + idx * 0.05 });
   });
@@ -321,17 +309,6 @@ export function createSteampunkLayer(opts) {
   spChimneyAnchor.position.set(0, 0.96, 0.43);
   spEngine.add(spChimneyAnchor);
 
-  const spHeadSpot = new THREE.SpotLight(0xffd27a, 0, 11.2, Math.PI * 0.25, 0.56, 1.3);
-  spHeadSpot.position.set(0, 0.58, 0.62);
-  const spHeadTarget = new THREE.Object3D();
-  spHeadTarget.position.set(0, 0.02, 4.3);
-  spEngine.add(spHeadSpot, spHeadTarget);
-  spHeadSpot.target = spHeadTarget;
-
-  const spHeadPt = new THREE.PointLight(0xffcc6e, 0, 2.8, 1.8);
-  spHeadPt.position.set(0, 0.58, 0.78);
-  spEngine.add(spHeadPt);
-
   const spTender = new THREE.Group();
   spTender.visible = false;
   const tenMesh = cloneGlbNode(spAssets.train, 'SP_Train_Tender');
@@ -379,10 +356,6 @@ export function createSteampunkLayer(opts) {
       const p = airship.getObjectByName(pn);
       if (p) airshipProps.push(p);
     }
-    const airLight = new THREE.PointLight(0xffcb74, 0, 5.5, 1.5);
-    airLight.position.set(0, -0.35, 0);
-    airship.add(airLight);
-    registerSpLight(airLight, 0.2, 1.8);
     aerialRoot.add(airship);
     bobbers.push({ obj: airship, basePos: airship.position.clone(), ampY: 0.22, freq: 0.65, phase: 0.4, rotAmp: 0.035 });
   }
@@ -470,6 +443,18 @@ export function createSteampunkLayer(opts) {
     available: true,
     getTrainChimneyAnchor: () => spChimneyAnchor,
     triggerMorphBurst: triggerSparks,
+    /** 着色器预热前短暂展示全部蒸汽朋克网格，避免首次点击风格切换时编译卡顿 */
+    setPrewarmVisible(on) {
+      if (plazaLeft) plazaLeft.visible = on;
+      if (plazaRight) plazaRight.visible = on;
+      if (collarRoot) collarRoot.visible = on;
+      if (orreryRoot) orreryRoot.visible = on;
+      groundGroupItems.forEach((it) => (it.obj.visible = on));
+      buildingItems.forEach((it) => (it.obj.visible = on));
+      if (spWindmill) spWindmill.visible = on;
+      spUnits.forEach((u) => (u.obj.visible = on));
+      aerialRoot.visible = on;
+    },
     update(opts2) {
       const {
         progress,
@@ -563,16 +548,12 @@ export function createSteampunkLayer(opts) {
         if (spWindmillRotor) spWindmillRotor.rotation.z = -windmillAngle;
       }
 
-      // 5. 列车无缝交接（同轨同速同位）
+      // 5. 列车无缝交接（同轨同速同位；前照聚光灯全程复用纸艺机车容器上同一盏 SpotLight）
       if (paperTrainResult?.setMorphScale) {
         paperTrainResult.setMorphScale(waves.trainPaper);
       }
       const stScale = waves.trainSteam;
       const showSteamTrain = stScale > 0.015;
-      spHeadSpot.visible = isFlatOpen && showSteamTrain;
-      spHeadPt.visible = isFlatOpen && showSteamTrain;
-      spHeadSpot.intensity = lerp(1.0, 24.0, nightFactor) * stScale;
-      spHeadPt.intensity = lerp(0.2, 2.5, nightFactor) * stScale;
 
       spUnits.forEach((u) => {
         const t = (((trainProgress - u.offset / trackLen) % 1) + 1) % 1;
@@ -633,13 +614,10 @@ export function createSteampunkLayer(opts) {
         });
       }
 
-      // 8. 同步蒸汽朋克发光材质与局部点光源（随昼夜与过渡进度双调制）
+      // 8. 同步蒸汽朋克发光材质（随昼夜与过渡进度双调制）
       const glowMult = clamp(progress * 1.25, 0, 1);
       spEmissives.forEach((e) => {
         e.mat.emissiveIntensity = lerp(e.day, e.night, nightFactor) * Math.max(0.2, glowMult);
-      });
-      spLights.forEach((l) => {
-        l.light.intensity = lerp(l.day, l.night, nightFactor) * glowMult;
       });
 
       // 9. 更新过渡鎏金火花粒子

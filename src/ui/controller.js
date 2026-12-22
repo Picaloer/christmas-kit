@@ -104,9 +104,6 @@ export function buildAppUI(rootEl) {
           <div class="viewport-frame" id="viewport-frame">
             <canvas id="scene-canvas" aria-label="纸艺童话微缩圣诞景观 3D 交互画布"></canvas>
 
-            <!-- 3D 投影热点标签层 -->
-            <div class="overlay-layer" id="hotspot-layer"></div>
-
             <!-- 爆炸拆解视图层级标签层 -->
             <div class="overlay-layer layer-labels" id="exploded-label-layer"></div>
 
@@ -286,11 +283,6 @@ export function buildAppUI(rootEl) {
                 </div>
                 <input type="range" id="slider-dof" min="0" max="100" step="1" value="18" />
               </label>
-
-              <div class="switch-row">
-                <span>交互热点标记</span>
-                <input type="checkbox" class="toggle-switch" id="chk-hotspots" checked />
-              </div>
             </section>
 
             <!-- 分区 3：纸艺动力学 -->
@@ -417,19 +409,6 @@ export function buildAppUI(rootEl) {
     </div>
   `;
 
-  // 创建 3D 投影热点按钮
-  const hotspotLayer = rootEl.querySelector('#hotspot-layer');
-  const hotspotEls = new Map();
-  for (const lm of LANDMARKS) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'hotspot-pin';
-    btn.dataset.landmark = lm.id;
-    btn.innerHTML = `<span class="pin-dot">${lm.code}</span><span class="pin-label">${lm.shortName}</span>`;
-    hotspotLayer.appendChild(btn);
-    hotspotEls.set(lm.id, btn);
-  }
-
   // 创建爆炸拆解层级浮动标签
   const explodedLabelLayer = rootEl.querySelector('#exploded-label-layer');
   const explodedLabelEls = EXPLODED_LAYERS.map((layer) => {
@@ -512,7 +491,6 @@ export function buildAppUI(rootEl) {
       valZoom: q('#val-zoom'),
       sliderDof: q('#slider-dof'),
       valDof: q('#val-dof'),
-      chkHotspots: q('#chk-hotspots'),
       sliderRpm: q('#slider-rpm'),
       valRpm: q('#val-rpm'),
       btnKineticsPlay: q('#btn-kinetics-play'),
@@ -534,8 +512,6 @@ export function buildAppUI(rootEl) {
       valVolSfx: q('#val-vol-sfx'),
       sectionWeather: q('#section-weather'),
       sectionAudio: q('#section-audio'),
-      hotspotLayer,
-      hotspotEls,
       explodedLabelEls,
       toast: q('#toast'),
     },

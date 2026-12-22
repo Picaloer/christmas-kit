@@ -25,14 +25,11 @@ function registerEmissives(root, emissiveWindows, winDay = 0.32, winNight = 2.4,
   });
 }
 
-/** 通用：从 hero_props.glb 取出六角玻璃提灯路灯并挂暖光 PointLight */
+/** 通用：从 hero_props.glb 取出六角玻璃提灯路灯（仅保留自发光灯珠与辉光，避免额外点光源开销） */
 function spawnGlbLamp(glbProps, emissiveWindows, localLights) {
   const g = cloneGlbNode(glbProps, 'Prop_Lamp', true) || new THREE.Group();
-  registerEmissives(g, emissiveWindows, 0.3, 2.5, 0.25, 2.6);
-  const pt = new THREE.PointLight(0xffba5c, 0.0, 4.4, 1.8);
-  pt.position.set(0, 1.16, 0);
-  localLights.push({ light: pt, day: 0.0, night: 2.0 });
-  g.add(pt);
+  registerEmissives(g, emissiveWindows, 0.45, 2.75, 0.4, 2.9);
+  void localLights;
   return g;
 }
 
@@ -640,10 +637,16 @@ export function buildToyTrainGlb(
     },
     update(progress, elapsed, speedMult, isFlatOpen, openAngleDeg, explodedAmt, nightFactor = 0) {
       const showMorph = morphScale > 0.015;
-      // 翻书合拢或风格退场时关闭实时前照聚光灯，避免照亮合拢书壳内部或叠加双灯
-      headSpot.visible = isFlatOpen && showMorph;
-      headPt.visible = isFlatOpen && showMorph;
-      void nightFactor;
+      // 绝不切换 Light.visible（避免触发 WebGL 着色器重编译），改用强度控制；
+      // 风格切换至蒸汽朋克时，仅缩放隐藏纸艺 engModel，保留 engine 容器以共享前照灯无缝照亮蒸汽列车！
+      const nearCreaseHead = !isFlatOpen && Math.abs(currentPos.x) < 0.98;
+      const headActive = openAngleDeg > 35 && !nearCreaseHead && isFlatOpen;
+      headSpot.intensity = headActive ? lerp(0.9, 22.0, nightFactor) : 0.0;
+      headPt.intensity = headActive ? lerp(0.15, 2.2, nightFactor) : 0.0;
+      if (engModel) {
+        engModel.visible = showMorph;
+        engModel.scale.setScalar(Math.max(0.01, morphScale));
+      }
       units.forEach((u, idx) => {
         const t = (((progress - u.offset / trackLen) % 1) + 1) % 1;
         const pos = curve.getPointAt(t);
@@ -653,8 +656,14 @@ export function buildToyTrainGlb(
         if (u.obj.parent !== targetParent) targetParent.add(u.obj);
 
         const nearCrease = !isFlatOpen && Math.abs(pos.x) < 0.98;
-        u.obj.visible = openAngleDeg > 35 && !nearCrease && showMorph;
-        u.obj.scale.setScalar(1.22 * Math.max(0.01, morphScale));
+        if (idx === 0) {
+          // engine 根容器保持 visible=true，仅在内部控制 engModel 显隐，防止共享前照灯被连带隐藏
+          u.obj.visible = true;
+          u.obj.scale.setScalar(1.22);
+        } else {
+          u.obj.visible = openAngleDeg > 35 && !nearCrease && showMorph;
+          u.obj.scale.setScalar(1.22 * Math.max(0.01, morphScale));
+        }
 
         const baseY = targetParent === fxRoot ? pos.y + 0.02 + explodedAmt * EXPLODED_LAYERS[4].offsetY : pos.y + 0.02;
         u.obj.position.set(pos.x, baseY, pos.z);

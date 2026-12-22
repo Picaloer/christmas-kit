@@ -76,11 +76,8 @@ export function createLampPost(m, emissiveWindows, localLights) {
   cap.position.y = 1.3;
   const finial = new THREE.Mesh(new THREE.SphereGeometry(0.024, 6, 6), m.brass);
   finial.position.y = 1.38;
-
-  const pt = new THREE.PointLight(0xffba5c, 0.0, 4.4, 1.8);
-  pt.position.set(0, 1.16, 0);
-  localLights.push({ light: pt, day: 0.0, night: 2.0 });
-  g.add(base, collar, pole, tray, lanternGlass, cap, finial, pt);
+  void localLights;
+  g.add(base, collar, pole, tray, lanternGlass, cap, finial);
   return g;
 }
 

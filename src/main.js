@@ -43,7 +43,7 @@ async function bootstrap() {
     antialias: true,
     powerPreference: 'default',
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.15));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -128,13 +128,37 @@ async function bootstrap() {
     clear: () => clipViz.clear(),
   };
 
+  // WebGL 上下文丢失/恢复保护：防止核显驱动超时后无提示黑屏
+  let isContextLost = false;
+  el.canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    isContextLost = true;
+    logger.warn('WebGL 上下文丢失，等待浏览器恢复');
+    ui.showToast('图形渲染上下文暂时丢失，正在尝试恢复…');
+  });
+  el.canvas.addEventListener('webglcontextrestored', () => {
+    isContextLost = false;
+    logger.info('WebGL 上下文已恢复，重新编译着色器');
+    renderer.compile(scene, camera);
+    ui.showToast('画面已恢复');
+  });
+
+  // 只读性能遥测调试入口：window.__perfStats()
+  window.__perfStats = () => ({
+    calls: renderer.info.render.calls,
+    triangles: renderer.info.render.triangles,
+    programs: renderer.info.programs ? renderer.info.programs.length : 0,
+    geometries: renderer.info.memory.geometries,
+    textures: renderer.info.memory.textures,
+    contextLost: isContextLost,
+  });
+
   // 5. 核心运行时状态
   let currentHour = 14.2;
   let bookAngle = 52; // 首次加载时自动从 52° 利落展开至 180°
   let bookAnim = { active: true, from: 52, to: 180, t: 0, dur: 1.45 };
   let camAnim = null;
   let selectedId = null;
-  let hotspotsVisible = true;
   let blueprintVisible = false;
   let tourActive = false;
   let tourAuto = true;
@@ -145,6 +169,10 @@ async function bootstrap() {
   let nightFactor = lighting.applyHour(currentHour, world, world.state.themeProgress);
   let currentKin = book.updateOpenAngle(bookAngle);
   world.state.openAngleDeg = bookAngle;
+  // 预热编译全部着色器（含蒸汽朋克材质），消除首次切换时的同步编译卡顿
+  world.setSteampunkPrewarmVisible(true);
+  renderer.compile(scene, camera);
+  world.setSteampunkPrewarmVisible(false);
   ui.syncTimeUI(currentHour);
   ui.syncBookUI(180);
   ui.syncThemeUI(0, getMorphPhaseLabel(0));
@@ -223,7 +251,6 @@ async function bootstrap() {
     audio.playPaperRustle();
 
     el.landmarkButtons.forEach((b) => b.classList.toggle('is-active', b.dataset.landmark === id));
-    el.hotspotEls.forEach((btn, key) => btn.classList.toggle('is-selected', key === id));
     el.modeBadge.textContent = `聚焦 · ${lm.shortName}`;
     logger.info('选中地标并展开故事卡', { landmarkId: id });
   }
@@ -234,7 +261,6 @@ async function bootstrap() {
     world.state.selectedLandmarkId = null;
     ui.openStoryCard(null, 0);
     el.landmarkButtons.forEach((b) => b.classList.remove('is-active'));
-    el.hotspotEls.forEach((btn) => btn.classList.remove('is-selected'));
     if (!tourActive) {
       el.modeBadge.textContent = world.state.targetExplodedAmount > 0.05 ? '分层拆解中' : '自由环绕';
     }
@@ -397,17 +423,11 @@ async function bootstrap() {
     });
   });
 
-  // 左侧地标速览清单 & 3D 投影热点点击
+  // 左侧地标速览清单
   el.landmarkButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
       selectLandmark(btn.dataset.landmark);
       ui.setDrawer('none', false);
-    });
-  });
-  el.hotspotEls.forEach((btn, id) => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      selectLandmark(id);
     });
   });
 
@@ -527,10 +547,6 @@ async function bootstrap() {
     el.valDof.textContent = `${pct}%`;
     postfx.setTiltShift(pct / 100);
   });
-  el.chkHotspots.addEventListener('change', (e) => {
-    hotspotsVisible = e.target.checked;
-    el.hotspotLayer.style.display = hotspotsVisible ? 'block' : 'none';
-  });
 
   // 动力学控制器
   el.sliderRpm.addEventListener('input', (e) => {
@@ -612,11 +628,14 @@ async function bootstrap() {
     }
   });
 
+  let lastPickTime = 0;
   el.canvas.addEventListener('pointermove', (e) => {
-    if (e.buttons !== 0) return;
+    if (e.buttons !== 0 || world.state.themeAnimActive || bookAnim.active) return;
+    const now = performance.now();
+    if (now - lastPickTime < 60) return;
+    lastPickTime = now;
     const hitId = pickLandmarkAt(e.clientX, e.clientY);
     el.canvas.style.cursor = hitId ? 'pointer' : 'grab';
-    el.hotspotEls.forEach((btn, key) => btn.classList.toggle('is-hovered', key === hitId));
   });
 
   el.canvas.addEventListener('dblclick', (e) => {
@@ -667,7 +686,7 @@ async function bootstrap() {
     const rect = el.viewport.getBoundingClientRect();
     const w = Math.max(1, Math.floor(rect.width));
     const h = Math.max(1, Math.floor(rect.height));
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.35);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.15);
     const aspect = w / h;
     camera.aspect = aspect;
     // 移动端竖屏自动拓宽视场角，保证左右小屋/风车/木马完整入画
@@ -691,36 +710,6 @@ async function bootstrap() {
     const rect = el.viewport.getBoundingClientRect();
     const w = rect.width;
     const h = rect.height;
-
-    // 投影 6 大地标热点按钮（当书页未充分展开或处于分层拆解视图时隐藏普通热点，避免浮空/重叠）
-    const showPins = hotspotsVisible && bookAngle > 135 && world.state.explodedAmount < 0.25;
-    const trainPos = world.getTrainPosition();
-    for (const lm of LANDMARKS) {
-      const btn = el.hotspotEls.get(lm.id);
-      if (!showPins) {
-        btn.hidden = true;
-        continue;
-      }
-      const layerId = lm.id === 'tree' ? 'tree' : lm.id === 'pond' ? 'terrain' : lm.id === 'train' ? 'kinetic' : 'arch';
-      const offsetY = world.getExplodedOffset(layerId);
-      if (lm.id === 'train') {
-        projVec.set(trainPos.x, 1.35 + offsetY, trainPos.z);
-      } else {
-        projVec.set(lm.hotspotPos[0], lm.hotspotPos[1] + offsetY, lm.hotspotPos[2]);
-      }
-      projVec.project(camera);
-      const inFront = projVec.z > -1 && projVec.z < 1;
-      const sx = (projVec.x * 0.5 + 0.5) * w;
-      const sy = (-projVec.y * 0.5 + 0.5) * h;
-      const inBounds = sx > 52 && sx < w - 52 && sy > 28 && sy < h - 28;
-      // 避让右下角缩放 HUD 与右上角指南针 HUD，防止热点标签压字重叠
-      const hitsBottomRightHud = sx > w - 102 && sy > h - 188;
-      const hitsTopRightHud = sx > w - 92 && sy < 112;
-      btn.hidden = !(inFront && inBounds && !hitsBottomRightHud && !hitsTopRightHud);
-      if (!btn.hidden) {
-        btn.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) translate(-50%, -100%)`;
-      }
-    }
 
     // 投影爆炸拆解 6 大结构层级标签（Sheet [02/10]）
     const exShow = world.state.explodedAmount > 0.25;
@@ -835,7 +824,11 @@ async function bootstrap() {
       const mp = world.state.themeProgress;
       nightFactor = lighting.applyHour(currentHour, world, mp);
       postfx.setBloomForNight(Math.max(nightFactor, mp * 0.42));
-      ui.syncThemeUI(mp, getMorphPhaseLabel(mp));
+      // 过渡期间节流更新 DOM（~65ms），到达终点立刻同步精确值
+      if (!world.state.themeAnimActive || nowMs - lastHudSync > 65) {
+        lastHudSync = nowMs;
+        ui.syncThemeUI(mp, getMorphPhaseLabel(mp));
+      }
     }
     postfx.render();
     updateProjections();

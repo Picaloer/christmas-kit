@@ -498,6 +498,9 @@ export function createDioramaWorld(lib, foldLinesOut, anchors, glbAssets = null,
     steampunkAvailable: steampunkLayer.available,
     setTheme,
     setThemeProgress,
+    setSteampunkPrewarmVisible: (on) => {
+      if (steampunkLayer.setPrewarmVisible) steampunkLayer.setPrewarmVisible(on);
+    },
     getThemeProgress: () => state.themeProgress,
     getTrainPosition: () => trainResult.currentPos.clone(),
     getExplodedOffset: (id) => {
