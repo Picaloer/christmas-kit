@@ -1240,8 +1240,8 @@ export function buildAccordionTreePlazaAsset(
     snowEdge.rotation.y = idx * 0.22;
     treeSpinGroup.add(snowEdge);
 
-    // 记录第 2 层树冠（idx===1），供蒸汽朋克过渡时平滑内收让出树腰齿轮灯笼画廊空间
-    if (idx === 1) {
+    // 记录第 2、3 层树冠（idx===1, 2），供蒸汽朋克过渡时平滑内收让出高耸齿轮灯笼机械主体空间（严格对照母图比例）
+    if (idx === 1 || idx === 2) {
       waistTier.push(mesh, snowEdge);
     }
 
@@ -1254,7 +1254,10 @@ export function buildAccordionTreePlazaAsset(
     foldLinesOut.push(edges);
   });
 
-  // InstancedMesh 真实 3D 螺旋垂坠金珠串（一颗颗圆珠替代平滑粗管！）
+  // InstancedMesh 真实 3D 螺旋垂坠金珠串（一颗颗圆珠替代平滑粗管！同时记录树腰区 y∈[0.96, 2.08] 实例以便朋克态收隐）
+  const WAIST_Y_MIN = 0.96;
+  const WAIST_Y_MAX = 2.08;
+  const waistInstEntries = []; // { inst, index, x, y, z, baseScale }
   const beadCount = 140;
   const beadGeo = new THREE.SphereGeometry(0.036, 7, 7);
   const beadInst = new THREE.InstancedMesh(beadGeo, m.goldFoil, beadCount);
@@ -1264,10 +1267,16 @@ export function buildAccordionTreePlazaAsset(
     const a = t * Math.PI * 10;
     const y = 0.72 + t * 3.05 + Math.sin(a * 3.5) * 0.055;
     const r = lerp(1.45, 0.3, t) + 0.045;
-    dummy.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
-    dummy.scale.setScalar(lerp(1.12, 0.72, t));
+    const bx = Math.cos(a) * r;
+    const bz = Math.sin(a) * r;
+    const sc = lerp(1.12, 0.72, t);
+    dummy.position.set(bx, y, bz);
+    dummy.scale.setScalar(sc);
     dummy.updateMatrix();
     beadInst.setMatrixAt(i, dummy.matrix);
+    if (y >= WAIST_Y_MIN && y <= WAIST_Y_MAX) {
+      waistInstEntries.push({ inst: beadInst, index: i, x: bx, y, z: bz, baseScale: sc });
+    }
   }
   beadInst.instanceMatrix.needsUpdate = true;
   treeSpinGroup.add(beadInst);
@@ -1310,7 +1319,7 @@ export function buildAccordionTreePlazaAsset(
       sp.position.set(px, y, pz);
       markIgnore(sp);
       treeSpinGroup.add(sp);
-      haloSprites.push({ mat: spMat, phase: i * 0.55 });
+      haloSprites.push({ mat: spMat, phase: i * 0.55, inWaist: y >= WAIST_Y_MIN && y <= WAIST_Y_MAX });
     }
   }
   bulbGroups.forEach((pts, ci) => {
@@ -1320,6 +1329,9 @@ export function buildAccordionTreePlazaAsset(
       dummy.scale.setScalar(1);
       dummy.updateMatrix();
       inst.setMatrixAt(idx, dummy.matrix);
+      if (py >= WAIST_Y_MIN && py <= WAIST_Y_MAX) {
+        waistInstEntries.push({ inst, index: idx, x: px, y: py, z: pz, baseScale: 1 });
+      }
     });
     inst.instanceMatrix.needsUpdate = true;
     treeSpinGroup.add(inst);
@@ -1337,13 +1349,19 @@ export function buildAccordionTreePlazaAsset(
     const r = lerp(1.38, 0.42, t);
     const bx = Math.cos(ang) * r;
     const bz = Math.sin(ang) * r;
+    const ballInst = i % 2 === 0 ? redBalls : goldBalls;
+    const ballIdx = Math.floor(i / 2);
     dummy.position.set(bx, y, bz);
     dummy.scale.setScalar(1);
     dummy.updateMatrix();
-    (i % 2 === 0 ? redBalls : goldBalls).setMatrixAt(Math.floor(i / 2), dummy.matrix);
+    ballInst.setMatrixAt(ballIdx, dummy.matrix);
     dummy.position.set(bx, y + 0.1, bz);
     dummy.updateMatrix();
     ballCaps.setMatrixAt(i, dummy.matrix);
+    if (y >= WAIST_Y_MIN && y <= WAIST_Y_MAX) {
+      waistInstEntries.push({ inst: ballInst, index: ballIdx, x: bx, y, z: bz, baseScale: 1 });
+      waistInstEntries.push({ inst: ballCaps, index: i, x: bx, y: y + 0.1, z: bz, baseScale: 1 });
+    }
   }
   redBalls.instanceMatrix.needsUpdate = true;
   goldBalls.instanceMatrix.needsUpdate = true;
@@ -1376,6 +1394,29 @@ export function buildAccordionTreePlazaAsset(
   parent.add(treeWrap);
 
   let spinAngle = 0;
+  let waistClearScale = 1;
+  let lastWaistClearAmt = -1;
+  const dirtyInsts = new Set();
+
+  /** 蒸汽朋克过渡时平滑收起树腰机械区（y∈[0.96, 2.08]）内的挂球、金珠串与彩灯，避免穿插齿轮与提灯 */
+  const setWaistClearance = (amount) => {
+    const clamped = Math.max(0, Math.min(1, amount));
+    if (Math.abs(clamped - lastWaistClearAmt) < 0.002) return;
+    lastWaistClearAmt = clamped;
+    waistClearScale = Math.max(0, Math.min(1, 1 - clamped * 1.25));
+    dirtyInsts.clear();
+    for (const item of waistInstEntries) {
+      dummy.position.set(item.x, item.y, item.z);
+      dummy.scale.setScalar(item.baseScale * waistClearScale);
+      dummy.updateMatrix();
+      item.inst.setMatrixAt(item.index, dummy.matrix);
+      dirtyInsts.add(item.inst);
+    }
+    dirtyInsts.forEach((inst) => {
+      inst.instanceMatrix.needsUpdate = true;
+    });
+  };
+
   return {
     treeWrap,
     treeSpinGroup,
@@ -1385,6 +1426,7 @@ export function buildAccordionTreePlazaAsset(
     treeTrimMat,
     leftPlazaGroup,
     rightPlazaGroup,
+    setWaistClearance,
     update(dt, elapsed, nightFactor, spinBoost, musicActive) {
       spinAngle += dt * (0.04 + spinBoost * 0.85);
       treeSpinGroup.rotation.y = musicActive ? spinAngle : Math.sin(elapsed * 0.3) * 0.04;
@@ -1393,9 +1435,10 @@ export function buildAccordionTreePlazaAsset(
         const pulse = Math.sin(elapsed * (musicActive ? 9.0 : 3.2) + phase) * 0.5 + 0.5;
         mat.emissiveIntensity = lerp(0.35, 2.3, nightFactor) + pulse * (musicActive ? 1.8 : 0.65);
       });
-      haloSprites.forEach(({ mat, phase }) => {
+      haloSprites.forEach(({ mat, phase, inWaist }) => {
         const pulse = Math.sin(elapsed * (musicActive ? 9.0 : 3.2) + phase) * 0.5 + 0.5;
-        mat.opacity = lerp(0.06, 0.55, nightFactor) * (0.65 + 0.45 * pulse) + (musicActive ? 0.25 : 0);
+        const baseOp = lerp(0.06, 0.55, nightFactor) * (0.65 + 0.45 * pulse) + (musicActive ? 0.25 : 0);
+        mat.opacity = inWaist ? baseOp * waistClearScale : baseOp;
       });
     },
   };

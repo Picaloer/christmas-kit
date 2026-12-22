@@ -138,8 +138,22 @@ def render_previews(mats: dict):
 
 
 def main():
+    # 支持命令行附加 `-- --only tree` 仅重烘导出指定套件，快速迭代不重跑其余资产
+    only_filter = None
+    if "--" in sys.argv:
+        extra = sys.argv[sys.argv.index("--") + 1:]
+        if "--only" in extra and extra.index("--only") + 1 < len(extra):
+            only_filter = extra[extra.index("--only") + 1].strip().lower()
+
     reset_scene()
     mats = build_steampunk_materials()
+
+    os.makedirs(MODELS_DIR, exist_ok=True)
+    if only_filter == "tree":
+        build_tree_clockwork(mats)
+        bake_collection_orm("SP_TreeClockwork", resolution=1024, ao_distance=0.45)
+        export_collection_glb("SP_TreeClockwork", os.path.join(MODELS_DIR, "sp_tree_clockwork.glb"))
+        return
 
     build_tree_clockwork(mats)
     build_steampunk_train(mats)
@@ -148,7 +162,6 @@ def main():
     build_carousel_and_windmill(mats)
     build_aerial_fleet(mats)
 
-    os.makedirs(MODELS_DIR, exist_ok=True)
     exports = [
         ("SP_TreeClockwork", "sp_tree_clockwork.glb", 1024, 0.45),
         ("SP_Train", "sp_train.glb", 1024, 0.50),

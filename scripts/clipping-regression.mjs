@@ -344,34 +344,34 @@ if (!collarRoot) {
     }
   };
 
-  // 提灯 vs 双主齿圈 / 行星齿轮 / 下挂齿轮 / 中心堆叠齿轮
+  // 提灯 vs 三主齿圈 / 行星齿轮 / 下挂齿轮 / 中心堆叠齿轮
   for (const lan of lanterns) {
     for (const g of [...gears, ...coreGears]) checkAnnulusOverlap(lan, g, 'lantern-ring');
     for (const g of [...satGears, ...underGears]) checkLocalPairOverlap(lan, g, 'lantern-gear');
     // 提灯 vs 下层纸树 Tier 0 锥面（r=1.48, h=0.96, y=1.02 => 顶 1.50，外折尖底 0.485）
     let maxT0 = 0;
-    let maxT2 = 0;
+    let maxT3 = 0;
     for (const [r, y] of lan.verts) {
       if (y >= 0.485 && y <= 1.50) {
         const coneR = 1.48 * ((1.50 - y) / 0.96);
         const pen = coneR - r;
         if (pen > maxT0) maxT0 = pen;
       }
-      // 提灯 vs 上层纸树 Tier 2 折边裙边（最低外折尖 y=1.525, 外半径 1.152）
-      if (y > 1.525 && r < 1.152) {
-        const pen = y - 1.525;
-        if (pen > maxT2) maxT2 = pen;
+      // 提灯 vs 上层纸树 Tier 3 折边裙边（Tier 1 & Tier 2 朋克态已内收，Tier 3 最低外折尖 y=2.0275, 外半径 0.972）
+      if (y > 2.0275 && r < 0.972) {
+        const pen = y - 2.0275;
+        if (pen > maxT3) maxT3 = pen;
       }
     }
     if (maxT0 > INTERNAL_TOL) {
       internalIssues.push({ partA: lan.name, partB: 'Tree_Tier_0', depth: maxT0, reason: `lantern-tier0 pen=${maxT0.toFixed(3)}` });
     }
-    if (maxT2 > INTERNAL_TOL) {
-      internalIssues.push({ partA: lan.name, partB: 'Tree_Tier_2_SnowEdge', depth: maxT2, reason: `lantern-tier2 pen=${maxT2.toFixed(3)}` });
+    if (maxT3 > INTERNAL_TOL) {
+      internalIssues.push({ partA: lan.name, partB: 'Tree_Tier_3_SnowEdge', depth: maxT3, reason: `lantern-tier3 pen=${maxT3.toFixed(3)}` });
     }
   }
 
-  // 主齿圈互相 / 与行星齿轮 / 与下挂齿轮 / 与画廊平台
+  // 主齿圈互相 / 与行星齿轮 / 与下挂齿轮 / 与画廊平台 / 与上下层树冠
   if (gears.length >= 2) {
     for (let i = 0; i < gears.length; i++) {
       for (let j = i + 1; j < gears.length; j++) checkAnnulusOverlap(gears[i], gears[j], 'ring-ring');
@@ -381,6 +381,25 @@ if (!collarRoot) {
     for (const sg of satGears) checkAnnulusOverlap(g, sg, 'ring-sat');
     for (const ug of underGears) checkAnnulusOverlap(g, ug, 'ring-under');
     if (galleryDeck) checkAnnulusOverlap(g, galleryDeck, 'ring-deck');
+    let maxT0 = 0;
+    let maxT3 = 0;
+    for (const [r, y] of g.verts) {
+      if (y >= 0.485 && y <= 1.50) {
+        const coneR = 1.48 * ((1.50 - y) / 0.96);
+        const pen = coneR - r;
+        if (pen > maxT0) maxT0 = pen;
+      }
+      if (y > 2.0275 && r < 0.972) {
+        const pen = y - 2.0275;
+        if (pen > maxT3) maxT3 = pen;
+      }
+    }
+    if (maxT0 > INTERNAL_TOL) {
+      internalIssues.push({ partA: g.name, partB: 'Tree_Tier_0', depth: maxT0, reason: `ring-tier0 pen=${maxT0.toFixed(3)}` });
+    }
+    if (maxT3 > INTERNAL_TOL) {
+      internalIssues.push({ partA: g.name, partB: 'Tree_Tier_3_SnowEdge', depth: maxT3, reason: `ring-tier3 pen=${maxT3.toFixed(3)}` });
+    }
   }
   for (const sg of satGears) {
     for (const cg of coreGears) checkAnnulusOverlap(sg, cg, 'sat-core');

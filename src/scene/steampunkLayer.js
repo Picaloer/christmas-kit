@@ -135,19 +135,20 @@ export function createSteampunkLayer(opts) {
     collarRoot.visible = false;
     markIgnore(collarRoot);
     collectEmissiveEntries(collarRoot, spEmissives, 1.55, 3.4);
-    // 2 层反向啮合中空大齿圈 + 4 枚内嵌行星齿轮（与 4 盏提灯角向错开 45°）
-    for (let i = 0; i < 2; i++) {
+    // 3 层反向啮合中空大齿圈（下两层主圈 + 顶部金冠圈）+ 4 枚外露行星齿轮（与 4 盏提灯角向错开 45°）
+    const collarRingSpeeds = [0.44, -0.58, 0.72];
+    for (let i = 0; i < 3; i++) {
       const g = collarRoot.getObjectByName(`SP_Collar_Gear_${i}`);
-      if (g) spinningGears.push({ obj: g, axis: 'y', speed: i === 0 ? 0.48 : -0.62 });
+      if (g) spinningGears.push({ obj: g, axis: 'y', speed: collarRingSpeeds[i] });
     }
     for (let i = 0; i < 4; i++) {
       const g = collarRoot.getObjectByName(`SP_Collar_SatGear_${i}`);
       if (g) spinningGears.push({ obj: g, axis: 'y', speed: i % 2 === 0 ? -1.25 : 1.25 });
     }
-    // 为 4 盏树腰爱迪生提灯添加零光源开销的炽热暖金光晕（Three.js Y-up，对应 Blender r=1.07, z=1.13+0.23）
+    // 为 4 盏高耸树腰爱迪生提灯添加零光源开销的炽热暖金光晕（Three.js Y-up，对应 Blender r=1.10, z=1.235+0.345）
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * Math.PI * 2 + Math.PI * 0.25;
-      addWarmHalo(collarRoot, Math.cos(a) * 1.07, 1.36, -Math.sin(a) * 1.07, 0.56, 0xffc663, collarHalos);
+      addWarmHalo(collarRoot, Math.cos(a) * 1.10, 1.58, -Math.sin(a) * 1.10, 0.82, 0xffc663, collarHalos);
     }
     treeSpinGroup.add(collarRoot);
   }
@@ -500,6 +501,9 @@ export function createSteampunkLayer(opts) {
           mesh.visible = waves.core < 0.85;
           mesh.scale.set(wScale, lerp(0.6, 1.0, wShrink), wScale);
         });
+      }
+      if (treeResult?.setWaistClearance) {
+        treeResult.setWaistClearance(waves.core);
       }
       if (collarRoot) {
         collarRoot.visible = coreShow;
