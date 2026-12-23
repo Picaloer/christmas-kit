@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { clamp, lerp } from '../utils/math.js';
 import { cloneGlbNode } from './glbAssetLoader.js';
 import { computeSteampunkMorphWaves } from './themeRegistry.js';
+import { buildSteampunkBackdrop } from './steampunkBackdrop.js';
 
 /** 遍历子树，将发光材质注册进昼夜联动列表，同时保存独立基准倍率以便乘以 morph 权重 */
 function collectEmissiveEntries(root, outEntries, dayScale = 0.65, nightScale = 2.6) {
@@ -439,6 +440,9 @@ export function createSteampunkLayer(opts) {
     sparkGeo.attributes.position.needsUpdate = true;
   };
 
+  // ==================== 6. 360° 维多利亚黄昏天幕、旋转星象钟盘大齿轮与远景城市天际线 ====================
+  const spSkyFx = buildSteampunkBackdrop(fxRoot, glowHaloMap, markIgnore);
+
   void markEntity;
   void emissiveWindows;
   void localLights;
@@ -460,6 +464,7 @@ export function createSteampunkLayer(opts) {
       if (spWindmill) spWindmill.visible = on;
       spUnits.forEach((u) => (u.obj.visible = on));
       aerialRoot.visible = on;
+      spSkyFx.skyRoot.visible = on;
     },
     update(opts2) {
       const {
@@ -651,7 +656,11 @@ export function createSteampunkLayer(opts) {
         });
       }
 
-      // 8. 同步蒸汽朋克发光材质
+      // 8. 360° 蒸汽朋克维多利亚黄昏世界背景（天幕 + 旋转巨型时钟齿轮 + 远景剪影天际线 + 暖铜蒸汽雾）
+      const spSkyOn = progress > 0.002 && openAngleDeg > 90 && (waves.sky ?? waves.atmosphere) > 0.01;
+      spSkyFx.update(spSkyOn, waves.sky ?? waves.atmosphere, elapsed, gSpeed);
+
+      // 9. 同步蒸汽朋克发光材质
       const glowMult = clamp(progress * 1.25, 0, 1);
       spEmissives.forEach((e) => {
         e.mat.emissiveIntensity = lerp(e.day, e.night, nightFactor) * Math.max(0.2, glowMult);

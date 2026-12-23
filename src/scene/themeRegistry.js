@@ -62,6 +62,8 @@ export function computeSteampunkMorphWaves(progress) {
     trainSteam: smoothstep(0.46, 0.74, p),
     /** 飞艇 + 3 只热气球 + 2 只发条机械鸟错峰升空权重 */
     aerial: smoothstep(0.55, 1.0, p),
+    /** 360° 维多利亚黄昏天幕、巨型时钟齿轮与远景城市天际线显现权重 */
+    sky: smoothstep(0.24, 0.86, p),
   };
 }
 

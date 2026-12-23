@@ -180,9 +180,9 @@ export function createLightingAndTime(scene, softDotMap, opts = {}) {
    * @param {number} [styleBlend=0] 蒸汽朋克风格光影权重 [0, 1]
    * @returns {number} 当前夜晚权重 [0, 1]
    */
-  const spSkyTop = new THREE.Color(0x050c1a);
-  const spSkyBottom = new THREE.Color(0x162742);
-  const spFog = new THREE.Color(0x0d1a2e);
+  const spSkyTop = new THREE.Color(0x071324);
+  const spSkyBottom = new THREE.Color(0x3a261c);
+  const spFog = new THREE.Color(0x161722);
   const spKeyTint = new THREE.Color(0xffb45c);
   const spHemiSky = new THREE.Color(0x3e6298);
   const spHemiGround = new THREE.Color(0x6b3e1a);
@@ -230,7 +230,7 @@ export function createLightingAndTime(scene, softDotMap, opts = {}) {
 
     fog.color.copy(a.fog).lerp(b.fog, t).lerp(spFog, sb * 0.85).lerp(zodFog, zb * 0.92);
     // 星座/朋克态降低雾密度，彻底去掉蒙在金属与深蓝珐琅上的灰雾膜
-    fog.density = lerp(a.fogDensity ?? 0.012, b.fogDensity ?? 0.012, t) * lerp(1.0, 0.56, zb) * lerp(1.0, 0.88, sb);
+    fog.density = lerp(a.fogDensity ?? 0.012, b.fogDensity ?? 0.012, t) * lerp(1.0, 0.56, zb) * lerp(1.0, 0.62, sb);
     if (scene.background && scene.background.isColor) scene.background.copy(fog.color);
     else scene.background = fog.color.clone();
 
@@ -256,8 +256,8 @@ export function createLightingAndTime(scene, softDotMap, opts = {}) {
       lerp(0.24, 0.14, currentNightFactor) + sb * lerp(0.22, 0.16, currentNightFactor) + zb * lerp(0.42, 0.34, currentNightFactor);
 
     const nightStars = clamp((currentNightFactor - 0.35) / 0.65, 0, 0.95);
-    // 星空星座主题拥有专属高精 360° 凹弧四芒星钻星场，进入星座态时平滑淡出通用圆点星空避免糊点混叠
-    starMat.opacity = Math.max(nightStars, sb * 0.96) * (1 - zb * 0.96);
+    // 星空星座与蒸汽朋克主题均拥有专属 360° 高精星场，进入对应主题时平滑淡出通用圆点星空避免糊点混叠
+    starMat.opacity = nightStars * (1 - Math.max(zb, sb) * 0.96);
 
     // 同步点亮/调暗木屋窗户、路灯、圣诞树与火车暖光点光源
     if (world) {
