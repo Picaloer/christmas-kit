@@ -190,9 +190,9 @@ export function createLightingAndTime(scene, softDotMap, opts = {}) {
   const spFillTint = new THREE.Color(0x5e8ec9);
 
   // 星空星座主题：深邃午夜星海靛蓝 + 清晰低雾黑位 + 暖金主光与清冷银蓝强轮廓逆光
-  const zodSkyTop = new THREE.Color(0x030614);
-  const zodSkyBottom = new THREE.Color(0x132044);
-  const zodFog = new THREE.Color(0x080f24);
+  const zodSkyTop = new THREE.Color(0x050b1c);
+  const zodSkyBottom = new THREE.Color(0x0d1b3a);
+  const zodFog = new THREE.Color(0x09132b);
   const zodKeyTint = new THREE.Color(0xfff7ec);
   const zodHemiSky = new THREE.Color(0x5278b8);
   const zodHemiGround = new THREE.Color(0x162238);

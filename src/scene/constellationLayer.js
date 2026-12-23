@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { clamp, lerp } from '../utils/math.js';
 import { cloneGlbNode } from './glbAssetLoader.js';
 import { computeConstellationMorphWaves } from './themeRegistry.js';
+import { buildCelestialBackdrop } from './celestialBackdrop.js';
 
 /** 收集所有包含 Glow / Bulb 的发光材质，接入昼夜 + 主题进度双联动 */
 function collectEmissiveEntries(root, outEntries, dayScale = 0.72, nightScale = 2.8) {
@@ -39,24 +40,6 @@ function easeOutCelestial(t) {
   const x = clamp(t, 0, 1);
   return 1 - Math.pow(1 - x, 3);
 }
-
-/** 构造远景夜空 7 组经典星座连线（降低高度至 y=3.1..5.3，确保在默认全景机位中完整入画且构图平衡） */
-const CONSTELLATION_PATTERNS = [
-  // 白羊座（左低）
-  { x: -10.8, y: 3.4, z: -12.0, s: 0.92, color: 0xffe4a0, pts: [[-1.2, 0.2], [-0.2, 0.45], [0.7, 0.22], [1.15, -0.25]], edges: [[0, 1], [1, 2], [2, 3]] },
-  // 双子座（左中）
-  { x: -7.1, y: 4.5, z: -12.4, s: 0.88, color: 0xbfe2ff, pts: [[-0.6, 1.1], [0.5, 1.0], [-0.55, 0.2], [0.45, 0.1], [-0.75, -0.9], [0.65, -0.95]], edges: [[0, 1], [0, 2], [2, 4], [1, 3], [3, 5], [2, 3]] },
-  // 巨蟹座（中左）
-  { x: -3.4, y: 5.1, z: -12.8, s: 0.86, color: 0xffd98e, pts: [[0, 0.9], [0, 0.1], [-0.7, -0.5], [0.75, -0.55]], edges: [[0, 1], [1, 2], [1, 3]] },
-  // 狮子座（中右）
-  { x: 3.2, y: 5.2, z: -12.8, s: 0.92, color: 0xffe6a8, pts: [[-1.2, -0.2], [-0.4, 0.2], [0.4, 0.15], [0.9, 0.55], [1.25, 0.2], [0.85, -0.35], [-0.35, -0.55]], edges: [[0, 1], [1, 2], [2, 3], [3, 4], [2, 5], [5, 6], [6, 0]] },
-  // 天秤座（右中）
-  { x: 6.9, y: 4.6, z: -12.4, s: 0.88, color: 0xffdca0, pts: [[0, 0.9], [-0.8, 0.0], [0.8, 0.0], [-0.45, -0.8], [0.45, -0.8]], edges: [[0, 1], [0, 2], [1, 2], [1, 3], [2, 4]] },
-  // 射手座（右低）
-  { x: 10.6, y: 3.6, z: -12.0, s: 0.92, color: 0xc2e6ff, pts: [[-0.9, -0.5], [0.0, 0.2], [0.9, 0.7], [0.35, -0.45], [-0.15, -0.9], [0.95, 0.1]], edges: [[0, 1], [1, 2], [1, 3], [3, 4], [2, 5], [0, 3]] },
-  // 双鱼座（最右低）
-  { x: 13.0, y: 4.8, z: -12.2, s: 0.78, color: 0xffe29c, pts: [[-0.9, 0.7], [-0.5, 0.0], [0.0, -0.6], [0.65, -0.15], [1.05, 0.5]], edges: [[0, 1], [1, 2], [2, 3], [3, 4]] },
-];
 
 /** 构建冰湖冰下发光星座线网（贴合冰面 y=0.16，depthWrite=false 避免 Z-fighting 与滑冰小人穿模） */
 function buildPondConstellation(leftTerrain, glowHaloMap, markIgnore) {
@@ -108,108 +91,6 @@ function buildPondConstellation(leftTerrain, glowHaloMap, markIgnore) {
 
   leftTerrain.add(grp);
   return { grp, lineMat, ptMat };
-}
-
-/** 构建远景星空星座画廊、银河星云、头顶金色轨道星环与流星雨 */
-function buildCelestialSky(fxRoot, glowHaloMap, markIgnore) {
-  const skyRoot = new THREE.Group();
-  skyRoot.name = 'zodiac-celestial-sky';
-  skyRoot.visible = false;
-  markIgnore(skyRoot);
-  fxRoot.add(skyRoot);
-
-  const lineMats = [];
-  const starMats = [];
-  const nebulaMats = [];
-
-  // 1. 7 组远景星座连线与发光星点
-  CONSTELLATION_PATTERNS.forEach((pat) => {
-    const cg = new THREE.Group();
-    cg.position.set(pat.x, pat.y, pat.z);
-    cg.lookAt(0, pat.y * 0.85, 16);
-
-    const lVerts = [];
-    for (const [a, b] of pat.edges) {
-      lVerts.push(pat.pts[a][0] * pat.s, pat.pts[a][1] * pat.s, 0, pat.pts[b][0] * pat.s, pat.pts[b][1] * pat.s, 0);
-    }
-    const lGeo = new THREE.BufferGeometry();
-    lGeo.setAttribute('position', new THREE.Float32BufferAttribute(lVerts, 3));
-    const lMat = new THREE.LineBasicMaterial({
-      color: pat.color,
-      transparent: true,
-      opacity: 0,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
-    cg.add(new THREE.LineSegments(lGeo, lMat));
-    lineMats.push(lMat);
-
-    const pVerts = [];
-    for (const [px, py] of pat.pts) pVerts.push(px * pat.s, py * pat.s, 0.02);
-    const pGeo = new THREE.BufferGeometry();
-    pGeo.setAttribute('position', new THREE.Float32BufferAttribute(pVerts, 3));
-    const pMat = new THREE.PointsMaterial({
-      color: 0xfff8dc,
-      map: glowHaloMap,
-      size: 0.72,
-      transparent: true,
-      opacity: 0,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
-    cg.add(new THREE.Points(pGeo, pMat));
-    starMats.push(pMat);
-    skyRoot.add(cg);
-  });
-
-  // 2. 紫蓝青柔和星云光雾精灵（下移配合全景视框）
-  if (glowHaloMap) {
-    const nebSpecs = [
-      { pos: [-8.8, 3.8, -14.8], s: 12.5, col: 0x6242a8, baseOp: 0.36 },
-      { pos: [-1.8, 5.2, -15.4], s: 14.5, col: 0x2c60a8, baseOp: 0.34 },
-      { pos: [6.4, 4.4, -15.0], s: 13.5, col: 0x5245a4, baseOp: 0.36 },
-      { pos: [11.2, 3.6, -14.2], s: 10.5, col: 0x2a7294, baseOp: 0.30 },
-    ];
-    nebSpecs.forEach((ns) => {
-      const mat = new THREE.SpriteMaterial({
-        map: glowHaloMap,
-        color: ns.col,
-        transparent: true,
-        opacity: 0,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      });
-      const sp = new THREE.Sprite(mat);
-      sp.position.set(...ns.pos);
-      sp.scale.set(ns.s, ns.s * 0.56, 1);
-      skyRoot.add(sp);
-      nebulaMats.push({ mat, baseOp: ns.baseOp });
-    });
-  }
-
-  // 移除斜劈屏幕的大尺寸 haloRing，避免干扰干净优雅的圣诞树轮廓（对齐 01_constellation_tree.jpg）
-  const haloRing = { rotation: { z: 0 } };
-  const haloRingMat = { opacity: 0 };
-  const hsMat = { opacity: 0 };
-
-  // 4. 3 道周期划过夜空的流星
-  const meteors = [];
-  for (let i = 0; i < 3; i++) {
-    const mGeo = new THREE.BufferGeometry();
-    mGeo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 2.2, 0.95, 0], 3));
-    const mMat = new THREE.LineBasicMaterial({
-      color: i === 1 ? 0xffe6a8 : 0xd8f0ff,
-      transparent: true,
-      opacity: 0,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
-    const line = new THREE.Line(mGeo, mMat);
-    skyRoot.add(line);
-    meteors.push({ line, mat: mMat, phase: i * 3.1, period: 7.5 + i * 2.1, startX: 8 + i * 2.5, startY: 5.8 - i * 0.9, z: -11.5 - i * 0.6 });
-  }
-
-  return { skyRoot, lineMats, starMats, nebulaMats, haloRing, haloRingMat, hsMat, meteors };
 }
 
 /**
@@ -462,8 +343,8 @@ export function createConstellationLayer(opts) {
   });
   const trackLen = trackCurve.getLength();
 
-  // ==================== 5. 远景星座夜空画廊、银河星云、高空金环与流星雨 ====================
-  const skyFx = buildCelestialSky(fxRoot, glowHaloMap, markIgnore);
+  // ==================== 5. 电影级深空银河、发光星座、十二宫星标与多色彗尾流星 ====================
+  const skyFx = buildCelestialBackdrop(fxRoot, glowHaloMap, markIgnore);
 
   // 备份原始森林绿书封色，便于平稳过渡至午夜深蓝书封
   const baseCoverColor = bookCoverMat ? bookCoverMat.color.clone() : null;
@@ -594,37 +475,9 @@ export function createConstellationLayer(opts) {
         h.mat.opacity = waves.topper * h.baseOp * twinkle;
       });
 
-      // 8. 远景星座夜空、银河星云、高空金色轨道与流星
+      // 8. 远景星座夜空、银河星云、树顶星轨金粉弧与多色彗尾流星
       const skyOn = active && openAngleDeg > 90 && waves.sky > 0.01;
-      skyFx.skyRoot.visible = skyOn;
-      if (skyOn) {
-        const s = waves.sky;
-        const twinkle = 0.86 + Math.sin(elapsed * 1.7) * 0.14;
-        skyFx.lineMats.forEach((lm, idx) => {
-          lm.opacity = s * 0.84 * (0.85 + Math.sin(elapsed * 1.4 + idx) * 0.15);
-        });
-        skyFx.starMats.forEach((pm) => {
-          pm.opacity = s * 1.0 * twinkle;
-        });
-        skyFx.nebulaMats.forEach((nm) => {
-          nm.mat.opacity = s * nm.baseOp;
-        });
-        skyFx.haloRing.rotation.z += dt * 0.08;
-        skyFx.haloRingMat.opacity = s * 0.56;
-        skyFx.hsMat.opacity = s * 0.92 * twinkle;
-
-        skyFx.meteors.forEach((m) => {
-          const cycle = (elapsed + m.phase) % m.period;
-          if (cycle < 1.25) {
-            const u = cycle / 1.25;
-            m.line.position.set(m.startX - u * 11.5, m.startY - u * 4.8, m.z);
-            m.mat.opacity = s * Math.sin(u * Math.PI) * 0.88;
-            m.line.visible = true;
-          } else {
-            m.line.visible = false;
-          }
-        });
-      }
+      skyFx.update(skyOn, waves.sky, elapsed);
 
       // 9. 同步自发光材质亮度
       const glowMult = clamp(progress * 1.2, 0, 1);
