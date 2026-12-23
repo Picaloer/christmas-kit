@@ -358,6 +358,16 @@ export function createSoundscapeEngine() {
         window.setTimeout(() => playChime(f, 1.1, (i - 1.5) * 0.25, 0.15), i * 110);
       });
     },
+    /** 播放星空星座风格转换清澈晶莹竖琴琶音和弦 */
+    playCelestialMorph(toConstellation = true) {
+      if (!ensureContext() || !state.enabled) return;
+      const notes = toConstellation
+        ? [523.25, 659.25, 783.99, 987.77, 1318.5, 1567.98]
+        : [1318.5, 987.77, 783.99, 659.25, 523.25];
+      notes.forEach((f, idx) => {
+        window.setTimeout(() => playChime(f, 1.35, (idx - 2.5) * 0.2, 0.12), idx * 95);
+      });
+    },
     updateSpatial,
     drawWaveform,
     dispose() {

@@ -133,6 +133,31 @@ input {
   color: #fff6e6;
   border-color: transparent;
 }
+/* 星空星座主题微调：深午夜星蓝 + 淡金星辉强调色 */
+.app-shell[data-style="constellation"] {
+  --amber-glow: #e8c468;
+}
+.app-shell[data-style="constellation"] #btn-toggle-theme.is-active,
+.app-shell[data-style="constellation"] [data-theme-btn="constellation"].is-active {
+  background: #2b447c;
+  border-color: #88aef0;
+  color: #f4f7ff;
+}
+[data-theme-btn="constellation"].is-active {
+  background: #2b447c;
+  color: #f4f7ff;
+  border-color: transparent;
+}
+.btn-trio {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.btn-trio .secondary-btn {
+  padding-left: 4px;
+  padding-right: 4px;
+  font-size: 12px;
+}
 
 .app-shell[data-theme="night"] .hotspot-pin,
 .app-shell[data-theme="night"] .compass-btn,

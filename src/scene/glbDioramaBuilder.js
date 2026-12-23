@@ -357,6 +357,7 @@ export function buildCarouselGlb(leftParent, m, glbAssets, foldLinesOut, tagLand
 
   return {
     root,
+    deck,
     update(angle, elapsed, nightFactor, boosted) {
       // Blender 导出的马头朝 Three.js +Z（+X 处顺时针切线），故需取负角绕 Y 顺时针旋转
       if (deck) deck.rotation.y = -angle;

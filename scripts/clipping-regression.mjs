@@ -41,7 +41,7 @@ if (typeof globalThis.document === 'undefined') {
 import { createCraftMaterialLibrary } from '../src/textures/craftMaterials.js';
 import { createBookAndDesk, BOOK_HALF_W, BOOK_DEPTH } from '../src/scene/bookAndDesk.js';
 import { createDioramaWorld } from '../src/scene/dioramaWorld.js';
-import { HERO_GLB_FILES, STEAMPUNK_GLB_FILES } from '../src/scene/glbAssetLoader.js';
+import { HERO_GLB_FILES, STEAMPUNK_GLB_FILES, CONSTELLATION_GLB_FILES } from '../src/scene/glbAssetLoader.js';
 import { scanClippingFrame } from '../src/debug/clippingKit.js';
 
 /**
@@ -102,11 +102,12 @@ const book = createBookAndDesk(matLib, foldLines);
 const modelsDir = path.resolve(import.meta.dirname, '..', 'assets', 'models');
 const glbAssets = await loadGlbAssetsForNode(modelsDir, HERO_GLB_FILES);
 const spAssets = await loadGlbAssetsForNode(modelsDir, STEAMPUNK_GLB_FILES);
+const zodAssets = await loadGlbAssetsForNode(modelsDir, CONSTELLATION_GLB_FILES);
 const world = createDioramaWorld(matLib, foldLines, {
   leftPageSurface: book.leftPageSurface,
   rightPageSurface: book.rightPageSurface,
   spineCenterGroup: book.spineCenterGroup,
-}, glbAssets, spAssets);
+}, glbAssets, spAssets, zodAssets);
 scene.add(book.deskGroup);
 scene.add(book.bookRoot);
 scene.add(world.worldRoot);
@@ -238,8 +239,8 @@ for (const deg of [45, 90]) {
   );
 }
 
-// 4.5 蒸汽朋克完整稳态（p=1.0）全 9 档翻书 + 掀顶回归扫描
-world.setThemeProgress(1.0);
+// 4.5 蒸汽朋克完整稳态（p=1.0）全 9 档翻书 + 星空星座完整稳态（p=1.0）全 9 档翻书
+world.setThemeProgress(1.0, 'steampunk');
 for (const deg of foldAngles) {
   stepWorld(deg, { trainProgress: 0.14, roofOpen: false });
   allFindings.push(
@@ -258,7 +259,26 @@ for (const deg of foldAngles) {
     })
   );
 }
-world.setThemeProgress(0.0);
+world.setThemeProgress(1.0, 'constellation');
+for (const deg of foldAngles) {
+  stepWorld(deg, { trainProgress: 0.14, roofOpen: false });
+  allFindings.push(
+    ...scanClippingFrame({
+      bookRoot: book.bookRoot,
+      leftPageSurface: book.leftPageSurface,
+      rightPageSurface: book.rightPageSurface,
+      spineCenterGroup: book.spineCenterGroup,
+      fxRoot: world.worldRoot,
+      bookAngleDeg: deg,
+      bookHalfW: BOOK_HALF_W,
+      bookDepth: BOOK_DEPTH,
+      camera,
+      label: `constellation fold=${deg}°`,
+      checkSolidOverlap: deg === 180,
+    })
+  );
+}
+world.setThemeProgress(0.0, 'papercraft');
 stepWorld(180, { trainProgress: 0.14, roofOpen: false });
 
 // 4.6 蒸汽朋克树腰机械画廊内部子零件穿模扫描（补齐 clippingKit 对 markIgnore 内部节点的盲区）
@@ -422,6 +442,126 @@ if (!collarRoot) {
     console.log(
       `[树腰内部穿模检测] PASS gears=${gears.length} satGears=${satGears.length} underGears=${underGears.length} coreGears=${coreGears.length} lanterns=${lanterns.length} tol=${INTERNAL_TOL}`
     );
+  }
+}
+
+// 4.7 星空星座螺旋金带与 7 层手风琴树冠外折尖穿模扫描（容差 0.005m）
+const zodSpiral = zodAssets.treeCelestial?.getObjectByName('ZOD_TreeSpiral_Root');
+if (!zodSpiral) {
+  internalIssues.push({ partA: 'ZOD_TreeSpiral_Root', partB: 'MISSING', depth: 1, reason: '未在 zod_tree_celestial.glb 找到螺旋金带根节点' });
+} else {
+  zodSpiral.updateMatrixWorld(true);
+  const invSpiral = zodSpiral.matrixWorld.clone().invert();
+  const vZ = new THREE.Vector3();
+  const mZ = new THREE.Matrix4();
+  const treeTiers = [
+    { r: 1.48, h: 0.96, y: 1.02 },
+    { r: 1.30, h: 0.90, y: 1.54 },
+    { r: 1.12, h: 0.85, y: 2.04 },
+    { r: 0.94, h: 0.80, y: 2.52 },
+    { r: 0.76, h: 0.74, y: 2.98 },
+    { r: 0.58, h: 0.68, y: 3.40 },
+    { r: 0.39, h: 0.60, y: 3.78 },
+  ];
+  let maxZodPen = 0;
+  let worstY = 0;
+  let worstPart = 'ZOD_Spiral_Band';
+  for (const partName of ['ZOD_Spiral_Band', 'ZOD_Spiral_RailTop', 'ZOD_Spiral_RailBot']) {
+    const partNode = zodSpiral.getObjectByName(partName);
+    if (!partNode) continue;
+    partNode.traverse((child) => {
+      if (!child.isMesh || !child.geometry?.attributes?.position) return;
+      mZ.multiplyMatrices(invSpiral, child.matrixWorld);
+      const pos = child.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        vZ.fromBufferAttribute(pos, i).applyMatrix4(mZ);
+        const r = Math.hypot(vZ.x, vZ.z);
+        for (const t of treeTiers) {
+          const yBot = t.y - t.h * 0.5;
+          const yTop = t.y + t.h * 0.5;
+          if (vZ.y >= yBot && vZ.y <= yTop) {
+            const coneR = t.r * ((yTop - vZ.y) / t.h) + 0.032 * (1 - (vZ.y - yBot) / t.h);
+            const pen = coneR - r;
+            if (pen > maxZodPen) {
+              maxZodPen = pen;
+              worstY = vZ.y;
+              worstPart = partName;
+            }
+          }
+        }
+      }
+    });
+  }
+  if (maxZodPen > INTERNAL_TOL) {
+    internalIssues.push({
+      partA: worstPart,
+      partB: 'Tree_Accordion_Tiers',
+      depth: maxZodPen,
+      reason: `zodiac-spiral-tree pen=${maxZodPen.toFixed(3)} at y=${worstY.toFixed(2)}`,
+    });
+  } else {
+    console.log(`[星座螺旋金带穿模检测] PASS maxPen=${maxZodPen.toFixed(4)} tol=${INTERNAL_TOL}`);
+  }
+}
+
+// 4.8 星空星座十二宫底盘 vs 左前溜冰场/路灯/围栏/雪人穿模扫描（补齐 markIgnore 盲区）
+{
+  const plazaNodes = [
+    zodAssets.treeCelestial?.getObjectByName('ZOD_TreePlaza_Left'),
+    zodAssets.treeCelestial?.getObjectByName('ZOD_TreePlaza_Right'),
+  ].filter(Boolean);
+  if (plazaNodes.length < 2) {
+    internalIssues.push({ partA: 'ZOD_TreePlaza', partB: 'MISSING', depth: 1, reason: '未找到左右星盘半环节点' });
+  } else {
+    let maxPlazaR = 0;
+    const vP = new THREE.Vector3();
+    for (const pn of plazaNodes) {
+      pn.updateMatrixWorld(true);
+      pn.traverse((ch) => {
+        if (!ch.isMesh || !ch.geometry?.attributes?.position) return;
+        const pos = ch.geometry.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          vP.fromBufferAttribute(pos, i).applyMatrix4(ch.matrixWorld);
+          const r = Math.hypot(vP.x, vP.z);
+          if (r > maxPlazaR) maxPlazaR = r;
+        }
+      });
+    }
+    const cx = 0;
+    const cz = -0.35;
+    // 扫描真实 Three.js 场景中的溜冰场实体（含外雪岸、护栏、路灯、长椅、雪堆）
+    let minPondDist = Infinity;
+    let worstPondChild = 'pond-base';
+    book.leftPageSurface.traverse((obj) => {
+      if (obj.userData?.clipEntity !== 'pond-base') return;
+      obj.updateMatrixWorld(true);
+      obj.traverse((ch) => {
+        if (!ch.isMesh || !ch.geometry?.attributes?.position) return;
+        const pos = ch.geometry.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          vP.fromBufferAttribute(pos, i).applyMatrix4(ch.matrixWorld);
+          if (vP.y > 0.25) continue; // 只比对底盘高度带内的实体边缘
+          const d = Math.hypot(vP.x - cx, vP.z - cz);
+          if (d < minPondDist) {
+            minPondDist = d;
+            worstPondChild = ch.name || 'pond-mesh';
+          }
+        }
+      });
+    });
+    const pondPen = maxPlazaR - minPondDist;
+    if (pondPen > INTERNAL_TOL) {
+      internalIssues.push({
+        partA: 'ZOD_TreePlaza',
+        partB: worstPondChild,
+        depth: pondPen,
+        reason: `zodiac-plaza-pond pen=${pondPen.toFixed(3)} plazaR=${maxPlazaR.toFixed(3)} minPondD=${minPondDist.toFixed(3)}`,
+      });
+    } else {
+      console.log(
+        `[星座星盘底盘穿模检测] PASS plazaR=${maxPlazaR.toFixed(3)} minPondD=${minPondDist.toFixed(3)} gap=${(minPondDist - maxPlazaR).toFixed(3)}`
+      );
+    }
   }
 }
 

@@ -794,8 +794,8 @@ def add_torus(
     return _finish_mesh(name, bm, loc, rot, mat, col, parent, smooth=True)
 
 
-def export_collection_glb(col_name: str, filepath: str):
-    """仅选中指定 Collection 中的所有对象并导出为二进制 .glb（Y-up + 内嵌 JPEG 贴图）。"""
+def export_collection_glb(col_name: str, filepath: str, image_format: str = "JPEG"):
+    """仅选中指定 Collection 中的所有对象并导出为二进制 .glb（Y-up + 内嵌贴图；高清文字/星盘建议用 PNG 防压缩糊边）。"""
     col = bpy.data.collections.get(col_name)
     if col is None:
         raise ValueError(f"Collection not found: {col_name}")
@@ -803,19 +803,24 @@ def export_collection_glb(col_name: str, filepath: str):
     bpy.ops.object.select_all(action="DESELECT")
     for obj in col.all_objects:
         obj.select_set(True)
-    bpy.ops.export_scene.gltf(
+    export_kwargs = dict(
         filepath=filepath,
         use_selection=True,
         export_format="GLB",
         export_yup=True,
         export_apply=True,
         export_materials="EXPORT",
-        export_image_format="JPEG",
-        export_image_quality=88,
+        export_image_format="NONE" if image_format.upper() == "PNG" else "JPEG",
         export_texcoords=True,
         export_draco_mesh_compression_enable=False,
         export_cameras=False,
         export_lights=False,
     )
+    if image_format.upper() == "PNG":
+        # Blender glTF 导出器中 "AUTO" 会对无损源图（PNG）原样无损嵌入
+        export_kwargs["export_image_format"] = "AUTO"
+    else:
+        export_kwargs["export_image_quality"] = 88
+    bpy.ops.export_scene.gltf(**export_kwargs)
     size_kb = os.path.getsize(filepath) / 1024.0
-    print(f"[GLB导出] {col_name} -> {os.path.basename(filepath)} ({size_kb:.1f} KB)")
+    print(f"[GLB导出] {col_name} -> {os.path.basename(filepath)} ({size_kb:.1f} KB, fmt={image_format})")

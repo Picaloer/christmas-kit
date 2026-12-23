@@ -9,7 +9,7 @@ import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { createCraftMaterialLibrary } from './textures/craftMaterials.js';
 import { createBookAndDesk, BOOK_HALF_W, BOOK_DEPTH } from './scene/bookAndDesk.js';
 import { createDioramaWorld } from './scene/dioramaWorld.js';
-import { loadHeroGlbAssets, loadSteampunkGlbAssets, batchStaticGroup } from './scene/glbAssetLoader.js';
+import { loadHeroGlbAssets, loadSteampunkGlbAssets, loadConstellationGlbAssets, batchStaticGroup } from './scene/glbAssetLoader.js';
 import { getMorphPhaseLabel } from './scene/themeRegistry.js';
 import { createLightingAndTime } from './scene/lightingAndTime.js';
 import { createPostFX } from './scene/postfx.js';
@@ -82,6 +82,35 @@ async function bootstrap() {
   coolRimPanel.lookAt(0, 0, 0);
   envScene.add(warmTopPanel, warmSidePanel, coolRimPanel);
   const fallbackEnvRT = pmrem.fromScene(envScene, 0.04);
+  // 星座专属纯净中性冷暖棚拍反射（零琥珀偏色，确保深孔雀青金带、祖母绿树冠与香槟金星芒显色纯净）
+  const zodEnvScene = new THREE.Scene();
+  zodEnvScene.background = new THREE.Color(0x0c1426);
+  const zodKeyBox = new THREE.Mesh(
+    new THREE.PlaneGeometry(18, 14),
+    new THREE.MeshBasicMaterial({ color: 0xfffaf2, side: THREE.DoubleSide })
+  );
+  zodKeyBox.position.set(10, 11, 10);
+  zodKeyBox.lookAt(0, 0, 0);
+  const zodTopBox = new THREE.Mesh(
+    new THREE.PlaneGeometry(20, 20),
+    new THREE.MeshBasicMaterial({ color: 0xeaf3ff, side: THREE.DoubleSide })
+  );
+  zodTopBox.position.set(0, 14, 0);
+  zodTopBox.lookAt(0, 0, 0);
+  const zodRimBox = new THREE.Mesh(
+    new THREE.PlaneGeometry(16, 12),
+    new THREE.MeshBasicMaterial({ color: 0x8cc2ff, side: THREE.DoubleSide })
+  );
+  zodRimBox.position.set(-12, 7, -8);
+  zodRimBox.lookAt(0, 0, 0);
+  const zodFillBox = new THREE.Mesh(
+    new THREE.PlaneGeometry(12, 10),
+    new THREE.MeshBasicMaterial({ color: 0xffe4be, side: THREE.DoubleSide })
+  );
+  zodFillBox.position.set(12, 3, -4);
+  zodFillBox.lookAt(0, 0, 0);
+  zodEnvScene.add(zodKeyBox, zodTopBox, zodRimBox, zodFillBox);
+  const zodEnvRT = pmrem.fromScene(zodEnvScene, 0.035);
   scene.environment = fallbackEnvRT.texture;
   scene.environmentIntensity = 0.26;
   const camera = new THREE.PerspectiveCamera(36, 16 / 9, 0.5, 85);
@@ -117,16 +146,22 @@ async function bootstrap() {
       return null;
     }
   };
-  const [glbAssets, steampunkAssets, studioEnvRT] = await Promise.all([
+  const [glbAssets, steampunkAssets, constellationAssets, studioEnvRT] = await Promise.all([
     loadHeroGlbAssets('./assets/models/', maxAniso),
     loadSteampunkGlbAssets('./assets/models/', maxAniso),
+    loadConstellationGlbAssets('./assets/models/', maxAniso, { isMobile: isMobileDevice }),
     loadStudioEnv(),
   ]);
+  const activeDefaultEnv = studioEnvRT ? studioEnvRT.texture : fallbackEnvRT.texture;
   if (studioEnvRT) {
     scene.environment = studioEnvRT.texture;
     fallbackEnvRT.dispose();
   }
   pmrem.dispose();
+  const syncThemeEnv = (zodP) => {
+    const nextEnv = zodP >= 0.35 ? zodEnvRT.texture : activeDefaultEnv;
+    if (scene.environment !== nextEnv) scene.environment = nextEnv;
+  };
   const world = createDioramaWorld(
     matLib,
     foldLines,
@@ -136,7 +171,8 @@ async function bootstrap() {
       spineCenterGroup: book.spineCenterGroup,
     },
     glbAssets,
-    steampunkAssets
+    steampunkAssets,
+    constellationAssets
   );
   const lighting = createLightingAndTime(scene, matLib.softDotMap, { isMobile: isMobileDevice });
   const postfx = createPostFX(renderer, scene, camera);
@@ -214,16 +250,16 @@ async function bootstrap() {
   let tourTimer = 0;
   let pointerDownPos = { x: 0, y: 0 };
 
-  let nightFactor = lighting.applyHour(currentHour, world, world.state.themeProgress);
+  let nightFactor = lighting.applyHour(currentHour, world, world.state.steampunkProgress, world.state.constellationProgress);
   let currentKin = book.updateOpenAngle(bookAngle);
   world.state.openAngleDeg = bookAngle;
-  // 预热编译全部着色器（含蒸汽朋克材质），消除首次切换时的同步编译卡顿
+  // 预热编译全部着色器（含蒸汽朋克 & 星空星座材质），消除首次切换时的同步编译卡顿
   world.setSteampunkPrewarmVisible(true);
   renderer.compile(scene, camera);
   world.setSteampunkPrewarmVisible(false);
   ui.syncTimeUI(currentHour);
   ui.syncBookUI(180);
-  ui.syncThemeUI(0, getMorphPhaseLabel(0));
+  ui.syncThemeUI(0, getMorphPhaseLabel(0), 'papercraft');
 
   /** 将相机距离线性换算为 1.0x~10.0x 缩放倍率 */
   function getZoomFactor() {
@@ -353,23 +389,44 @@ async function bootstrap() {
   /** 设置昼夜时间线并更新光照与暖光辉光强度 */
   function setHour(hour) {
     currentHour = clamp(hour, 6, 24);
-    nightFactor = lighting.applyHour(currentHour, world, world.state.themeProgress);
+    syncThemeEnv(world.state.constellationProgress);
+    nightFactor = lighting.applyHour(currentHour, world, world.state.steampunkProgress, world.state.constellationProgress);
+    renderer.toneMappingExposure = lerp(0.94, 1.06, Math.max(world.state.steampunkProgress, world.state.constellationProgress));
     postfx.setBloomForNight(nightFactor);
     ui.syncTimeUI(currentHour);
   }
   postfx.setBloomForNight(nightFactor);
 
-  /** 触发场景风格平滑过渡（童话纸艺 ↔ 蒸汽朋克） */
+  /** 触发场景风格平滑过渡（童话纸艺 ↔ 蒸汽朋克 ↔ 星空星座） */
   function switchTheme(themeId) {
     if (themeId === 'steampunk' && !world.steampunkAvailable) {
       ui.showToast('蒸汽朋克模型包未加载（请通过本地 HTTP 服务打开）');
       return;
     }
+    if (themeId === 'constellation' && !world.constellationAvailable) {
+      ui.showToast('星空星座模型包未加载（请通过本地 HTTP 服务打开）');
+      return;
+    }
     if (bookAngle < 150) animateBookTo(180, 1.35);
     world.setTheme(themeId);
-    audio.playClockworkMorph(themeId === 'steampunk');
-    ui.showToast(themeId === 'steampunk' ? '正在启动发条机械，过渡至蒸汽朋克场景…' : '正在收起黄铜机关，还原童话纸艺圣诞…');
+    if (themeId === 'constellation') {
+      audio.playCelestialMorph(true);
+      ui.showToast('正在点亮十二宫星盘与银河，过渡至星空星座奇境…');
+    } else if (themeId === 'steampunk') {
+      audio.playClockworkMorph(true);
+      ui.showToast('正在启动发条机械，过渡至蒸汽朋克场景…');
+    } else {
+      audio.playCelestialMorph(false);
+      ui.showToast('正在收起主题机关，还原童话纸艺圣诞…');
+    }
     logger.info('触发场景风格过渡', { themeId });
+  }
+
+  function cycleNextTheme() {
+    const cur = world.state.themeId;
+    if (cur === 'papercraft') switchTheme(world.steampunkAvailable ? 'steampunk' : 'constellation');
+    else if (cur === 'steampunk') switchTheme(world.constellationAvailable ? 'constellation' : 'papercraft');
+    else switchTheme('papercraft');
   }
 
   /** 触发地标专属机关与音效 */
@@ -400,20 +457,21 @@ async function bootstrap() {
   el.drawerBackdrop.addEventListener('click', () => ui.setDrawer('none', false));
 
   // 顶栏快捷按钮
-  el.btnToggleTheme.addEventListener('click', () => {
-    const next = world.state.targetThemeProgress >= 0.5 ? 'papercraft' : 'steampunk';
-    switchTheme(next);
-  });
+  el.btnToggleTheme.addEventListener('click', cycleNextTheme);
   el.themeButtons.forEach((btn) => {
     btn.addEventListener('click', () => switchTheme(btn.dataset.themeBtn));
   });
   el.sliderThemeMorph.addEventListener('input', (e) => {
     const p = Number(e.target.value) / 100;
-    if (!world.steampunkAvailable && p > 0) return;
-    world.setThemeProgress(p);
-    nightFactor = lighting.applyHour(currentHour, world, p);
+    const styleId = world.state.activeStyleId || 'steampunk';
+    if (styleId === 'steampunk' && !world.steampunkAvailable && p > 0) return;
+    if (styleId === 'constellation' && !world.constellationAvailable && p > 0) return;
+    world.setThemeProgress(p, styleId);
+    syncThemeEnv(world.state.constellationProgress);
+    nightFactor = lighting.applyHour(currentHour, world, world.state.steampunkProgress, world.state.constellationProgress);
+    renderer.toneMappingExposure = lerp(0.94, 1.06, Math.max(world.state.steampunkProgress, world.state.constellationProgress));
     postfx.setBloomForNight(nightFactor);
-    ui.syncThemeUI(p, getMorphPhaseLabel(p));
+    ui.syncThemeUI(p, getMorphPhaseLabel(p, styleId), world.state.themeId);
   });
   el.btnToggleBook.addEventListener('click', () => {
     const next = bookAngle < 90 ? 180 : 0;
@@ -702,8 +760,7 @@ async function bootstrap() {
       e.preventDefault();
       el.btnKineticsPlay.click();
     } else if (e.key === 't' || e.key === 'T') {
-      const next = world.state.targetThemeProgress >= 0.5 ? 'papercraft' : 'steampunk';
-      switchTheme(next);
+      cycleNextTheme();
     } else if (e.key >= '1' && e.key <= '6') {
       const idx = Number(e.key) - 1;
       if (LANDMARKS[idx]) selectLandmark(LANDMARKS[idx].id);
@@ -865,17 +922,21 @@ async function bootstrap() {
       }
     }
 
-    const prevMorph = world.state.themeProgress;
+    const prevSp = world.state.steampunkProgress;
+    const prevZod = world.state.constellationProgress;
     lighting.update(elapsed);
     world.update(dt, elapsed, nightFactor, currentKin);
-    if (Math.abs(world.state.themeProgress - prevMorph) > 1e-5) {
+    if (Math.abs(world.state.steampunkProgress - prevSp) > 1e-5 || Math.abs(world.state.constellationProgress - prevZod) > 1e-5) {
       const mp = world.state.themeProgress;
-      nightFactor = lighting.applyHour(currentHour, world, mp);
-      postfx.setBloomForNight(nightFactor);
+      const activeStyle = world.state.activeStyleId;
+      syncThemeEnv(world.state.constellationProgress);
+      nightFactor = lighting.applyHour(currentHour, world, world.state.steampunkProgress, world.state.constellationProgress);
+      renderer.toneMappingExposure = lerp(0.94, 1.06, Math.max(world.state.steampunkProgress, world.state.constellationProgress));
+    postfx.setBloomForNight(nightFactor);
       // 过渡期间节流更新 DOM（~65ms），到达终点立刻同步精确值
       if (!world.state.themeAnimActive || nowMs - lastHudSync > 65) {
         lastHudSync = nowMs;
-        ui.syncThemeUI(mp, getMorphPhaseLabel(mp));
+        ui.syncThemeUI(mp, getMorphPhaseLabel(mp, activeStyle), world.state.themeId);
       }
     }
     // 阴影贴图按需节流刷新：翻书/过渡时每 3 帧，常规运行每 6 帧刷新（砍掉 83% 阴影重绘开销！）

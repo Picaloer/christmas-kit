@@ -41,6 +41,8 @@ import {
 } from './glbDioramaBuilder.js';
 import { buildNanoBananaDetails } from './sceneDetails.js';
 import { createSteampunkLayer } from './steampunkLayer.js';
+import { createConstellationLayer } from './constellationLayer.js';
+import { computeSteampunkMorphWaves, computeConstellationMorphWaves } from './themeRegistry.js';
 import { batchStaticGroup } from './glbAssetLoader.js';
 
 /** 书页内安全边界，防止任何雪堆/铁轨/树木超出纸页边缘 */
@@ -55,7 +57,7 @@ const SAFE_MAX_Z = BOOK_DEPTH * 0.5 - 0.34;
  * @param {Record<string, THREE.Group> | null} [glbAssets=null] Blender 导出的高精 GLB 英雄资产包（圣诞树与风车保留当前风格）
  * @param {Record<string, THREE.Group> | null} [steampunkAssets=null] Blender 导出的蒸汽朋克模块化机械资产包
  */
-export function createDioramaWorld(lib, foldLinesOut, anchors, glbAssets = null, steampunkAssets = null) {
+export function createDioramaWorld(lib, foldLinesOut, anchors, glbAssets = null, steampunkAssets = null, constellationAssets = null) {
   const m = lib.materials;
   const rng = createSeededRandom(20261225);
 
@@ -278,7 +280,7 @@ export function createDioramaWorld(lib, foldLinesOut, anchors, glbAssets = null,
     batchStaticGroup(windmillResult.root, new Set(windmillResult.root.children.filter((c) => c.type === 'Group')));
   }
 
-  // ==================== 风格转换层：蒸汽朋克机械奇境 ====================
+  // ==================== 风格转换层：蒸汽朋克机械奇境 & 星空星座奇境 ====================
   const steampunkLayer = createSteampunkLayer({
     spAssets: steampunkAssets,
     leftTerrain,
@@ -303,15 +305,39 @@ export function createDioramaWorld(lib, foldLinesOut, anchors, glbAssets = null,
     markIgnore,
   });
 
+  const constellationLayer = createConstellationLayer({
+    zodAssets: constellationAssets,
+    leftTerrain,
+    rightTerrain,
+    leftArch,
+    rightArch,
+    leftKinetic,
+    rightKinetic,
+    fxRoot,
+    treeResult,
+    cottagesResult,
+    marketResult,
+    carouselResult,
+    windmillResult,
+    trackCurve,
+    EXPLODED_LAYERS,
+    glowHaloMap: lib.glowHaloMap,
+    bookCoverMat: m.bookCover,
+    markIgnore,
+  });
+
   const state = {
     openAngleDeg: 180,
     explodedAmount: 0,
     targetExplodedAmount: 0,
     themeId: 'papercraft',
+    activeStyleId: 'steampunk',
     themeProgress: 0,
     targetThemeProgress: 0,
+    steampunkProgress: 0,
+    constellationProgress: 0,
     themeAnimActive: false,
-    themeTransitionDur: 3.6,
+    themeTransitionDur: 3.4,
     rpm: 28,
     playing: true,
     trainProgress: 0.14,
@@ -335,18 +361,30 @@ export function createDioramaWorld(lib, foldLinesOut, anchors, glbAssets = null,
   };
 
   function setTheme(themeId) {
-    state.themeId = themeId === 'steampunk' ? 'steampunk' : 'papercraft';
-    state.targetThemeProgress = state.themeId === 'steampunk' ? 1 : 0;
-    state.themeAnimActive = true;
-    if (steampunkLayer.triggerMorphBurst) steampunkLayer.triggerMorphBurst();
+    if (themeId === 'steampunk' || themeId === 'constellation') {
+      state.themeId = themeId;
+      state.activeStyleId = themeId;
+      state.targetThemeProgress = 1;
+      state.themeAnimActive = true;
+      if (themeId === 'steampunk' && steampunkLayer.triggerMorphBurst) steampunkLayer.triggerMorphBurst();
+    } else {
+      state.themeId = 'papercraft';
+      state.targetThemeProgress = 0;
+      state.themeAnimActive = true;
+      if (steampunkLayer.triggerMorphBurst && state.steampunkProgress > 0.1) steampunkLayer.triggerMorphBurst();
+    }
   }
 
-  function setThemeProgress(p) {
+  function setThemeProgress(p, styleId = state.activeStyleId) {
     const v = clamp(p, 0, 1);
+    const chosen = styleId === 'constellation' ? 'constellation' : 'steampunk';
+    state.activeStyleId = chosen;
     state.themeProgress = v;
     state.targetThemeProgress = v;
     state.themeAnimActive = false;
-    state.themeId = v >= 0.5 ? 'steampunk' : 'papercraft';
+    state.themeId = v >= 0.5 ? chosen : 'papercraft';
+    state.steampunkProgress = chosen === 'steampunk' ? v : 0;
+    state.constellationProgress = chosen === 'constellation' ? v : 0;
   }
 
   function setFoldBlueprintVisible(visible) {
@@ -467,16 +505,27 @@ export function createDioramaWorld(lib, foldLinesOut, anchors, glbAssets = null,
     // 6. 冬日市集村民与串灯
     marketResult.update(elapsed, nightFactor, state.marketCheerTime > 0);
 
-    // 0. 风格平滑过渡推进（童话纸艺 ↔ 蒸汽朋克）
+    // 0. 风格平滑过渡推进（先快速收起旧主题至 <0.12 再展开新主题，彻底消除双主题中段互穿）
     if (state.themeAnimActive) {
       const step = dt / Math.max(0.5, state.themeTransitionDur);
-      if (state.themeProgress < state.targetThemeProgress) {
-        state.themeProgress = Math.min(state.targetThemeProgress, state.themeProgress + step);
-      } else {
-        state.themeProgress = Math.max(state.targetThemeProgress, state.themeProgress - step);
+      const tSp = state.themeId === 'steampunk' ? 1 : 0;
+      const tZod = state.themeId === 'constellation' ? 1 : 0;
+      const spNeedOut = tSp === 0 && state.steampunkProgress > 0;
+      const zodNeedOut = tZod === 0 && state.constellationProgress > 0;
+      if (spNeedOut) {
+        state.steampunkProgress = Math.max(0, state.steampunkProgress - step * (tZod === 1 ? 2.6 : 1.0));
+      } else if (tSp === 1 && state.constellationProgress < 0.12) {
+        state.steampunkProgress = Math.min(1, state.steampunkProgress + step);
       }
-      if (Math.abs(state.themeProgress - state.targetThemeProgress) < 1e-4) {
-        state.themeProgress = state.targetThemeProgress;
+      if (zodNeedOut) {
+        state.constellationProgress = Math.max(0, state.constellationProgress - step * (tSp === 1 ? 2.6 : 1.0));
+      } else if (tZod === 1 && state.steampunkProgress < 0.12) {
+        state.constellationProgress = Math.min(1, state.constellationProgress + step);
+      }
+      state.themeProgress = state.activeStyleId === 'constellation' ? state.constellationProgress : state.steampunkProgress;
+      if (Math.abs(state.steampunkProgress - tSp) < 1e-4 && Math.abs(state.constellationProgress - tZod) < 1e-4) {
+        state.steampunkProgress = tSp;
+        state.constellationProgress = tZod;
         state.themeAnimActive = false;
       }
     }
@@ -486,9 +535,11 @@ export function createDioramaWorld(lib, foldLinesOut, anchors, glbAssets = null,
     snowSystem.update(dt, elapsed, state.snowEnabled && state.openAngleDeg > 90, state.confettiMode, state.snowDensity, state.windSpeed);
     ringSystem.update(elapsed, state.selectedLandmarkId, state.showAudioNodes, trainResult.currentPos, state.explodedAmount);
 
-    // 8. 蒸汽朋克机械风格转换层（联动同轨列车、风车转速、昼夜辉光与翻书折叠）
+    // 8. 蒸汽朋克 & 星空星座转换层（共享纸艺构件由下方统一仲裁，杜绝互抢状态）
+    const spP = state.steampunkProgress;
+    const zodP = state.constellationProgress;
     steampunkLayer.update({
-      progress: state.themeProgress,
+      progress: spP,
       dt,
       elapsed,
       nightFactor,
@@ -498,6 +549,68 @@ export function createDioramaWorld(lib, foldLinesOut, anchors, glbAssets = null,
       trainProgress: state.trainProgress,
       windmillAngle: state.windmillAngle,
     });
+    constellationLayer.update({
+      progress: zodP,
+      dt,
+      elapsed,
+      nightFactor,
+      speedFactor: speedFactor + state.trainBoost,
+      openAngleDeg: state.openAngleDeg,
+      explodedAmt: state.explodedAmount,
+      trainProgress: state.trainProgress,
+      windmillAngle: state.windmillAngle,
+    });
+
+    // 统一仲裁共享纸艺元素（树顶原星 / 原列车 / 原风车 / 原市集木灯柱 / 树冠折边色）
+    const spW = computeSteampunkMorphWaves(spP);
+    const zodW = computeConstellationMorphWaves(zodP);
+    const foldShow = state.openAngleDeg > 20;
+    if (treeResult?.starGroup) {
+      const sOut = Math.min(spW.treeStarOut, zodW.treeStarOut);
+      treeResult.starGroup.visible = sOut > 0.02;
+      treeResult.starGroup.scale.setScalar(Math.max(0.01, sOut));
+    }
+    if (treeResult?.topSnowCap) {
+      const sOut = Math.min(spW.treeStarOut, zodW.treeStarOut);
+      treeResult.topSnowCap.scale.setScalar(lerp(0.65, 1.0, sOut));
+    }
+    if (trainResult?.setMorphScale) {
+      trainResult.setMorphScale(Math.min(spW.trainPaper, zodW.trainPaper));
+    }
+    if (windmillResult?.root) {
+      const pOut = clamp(1 - Math.max(spW.buildings, zodW.buildings) * 1.25, 0, 1);
+      windmillResult.root.visible = foldShow && pOut > 0.02;
+      windmillResult.root.scale.setScalar(0.76 * Math.max(0.01, pOut));
+    }
+    if (marketResult?.woodPoles?.length) {
+      const mOut = Math.max(spW.market, zodW.market);
+      marketResult.woodPoles.forEach((wp, idx) => {
+        const delay = idx * 0.06;
+        const localT = clamp((mOut - delay) / Math.max(0.1, 1 - delay), 0, 1);
+        const out = clamp(1 - localT * 1.35, 0, 1);
+        wp.visible = out > 0.02;
+        wp.scale.set(1, Math.max(0.01, out), 1);
+      });
+    }
+    if (treeResult?.treeTrimMat) {
+      const cSnow = new THREE.Color(0xf5f2ea);
+      const cSp = new THREE.Color(0xd8a848);
+      const cZod = new THREE.Color(0xdab86a);
+      const mix = clamp(Math.max(spW.core, zodW.core), 0, 1);
+      treeResult.treeTrimMat.color.copy(cSnow).lerp(zodP >= spP ? cZod : cSp, mix);
+      treeResult.treeTrimMat.metalness = lerp(0.0, 0.72, mix);
+      treeResult.treeTrimMat.roughness = lerp(0.92, 0.28, mix);
+    }
+    // 星座态树冠独立过渡至浓郁深祖母绿（对齐 01_constellation_tree.jpg，不污染周围小松树）
+    if (treeResult?.treeGreenDarkMat && treeResult?.treeGreenLightMat) {
+      const emDark = new THREE.Color(0x0b4032);
+      const emLight = new THREE.Color(0x145e49);
+      const zm = zodW.core;
+      treeResult.treeGreenDarkMat.color.copy(treeResult.baseGreenDarkColor).lerp(emDark, zm);
+      treeResult.treeGreenLightMat.color.copy(treeResult.baseGreenLightColor).lerp(emLight, zm);
+      treeResult.treeGreenDarkMat.roughness = lerp(0.92, 0.78, zm);
+      treeResult.treeGreenLightMat.roughness = lerp(0.92, 0.78, zm);
+    }
   }
 
   return {
@@ -508,10 +621,12 @@ export function createDioramaWorld(lib, foldLinesOut, anchors, glbAssets = null,
     localLights,
     state,
     steampunkAvailable: steampunkLayer.available,
+    constellationAvailable: constellationLayer.available,
     setTheme,
     setThemeProgress,
     setSteampunkPrewarmVisible: (on) => {
       if (steampunkLayer.setPrewarmVisible) steampunkLayer.setPrewarmVisible(on);
+      if (constellationLayer.setPrewarmVisible) constellationLayer.setPrewarmVisible(on);
     },
     getThemeProgress: () => state.themeProgress,
     getTrainPosition: () => trainResult.currentPos.clone(),

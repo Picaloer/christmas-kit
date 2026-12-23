@@ -509,27 +509,13 @@ export function createSteampunkLayer(opts) {
         collarRoot.visible = coreShow;
         collarRoot.scale.set(lerp(0.35, 1.0, coreE), lerp(0.42, 1.0, coreE), lerp(0.35, 1.0, coreE));
       }
-      // 树冠雪边平滑渐变至复古鎏金折边（呼应 01_steampunk_tree.jpg 一体工艺感）
-      if (treeResult?.treeTrimMat) {
-        const tm = treeResult.treeTrimMat;
-        tmpTrimColor.copy(snowColor).lerp(goldTrimColor, waves.core);
-        tm.color.copy(tmpTrimColor);
-        tm.metalness = lerp(0.0, 0.58, waves.core);
-        tm.roughness = lerp(0.92, 0.32, waves.core);
-      }
+      // 树冠雪边与原五角星/原风车/原木灯柱/原列车由 dioramaWorld 统一仲裁，避免多主题互抢状态
       collarHalos.forEach((h, idx) => {
         const flicker = 0.86 + Math.sin(elapsed * 5.2 + idx * 1.7) * 0.14;
         h.mat.opacity = waves.core * 0.68 * flicker;
       });
 
-      // 2. 树顶五角星退场 & 雕塑级天体仪升起
-      if (treeResult?.starGroup) {
-        treeResult.starGroup.visible = waves.treeStarOut > 0.02;
-        treeResult.starGroup.scale.setScalar(Math.max(0.01, waves.treeStarOut));
-      }
-      if (treeResult?.topSnowCap) {
-        treeResult.topSnowCap.scale.setScalar(lerp(0.65, 1.0, waves.treeStarOut));
-      }
+      // 2. 雕塑级天体仪升起
       if (orreryRoot) {
         const oE = easeOutMechanical(waves.orrery);
         orreryRoot.visible = foldShow && waves.orrery > 0.01;
@@ -580,39 +566,26 @@ export function createSteampunkLayer(opts) {
         }
       });
 
-      // 4B. 04 冬日市集：原 4 根木灯柱原位替换古铜齿轮灯柱
+      // 4B. 04 冬日市集：古铜齿轮灯柱展开（原木灯柱由 dioramaWorld 统一仲裁）
       const mWave = waves.market ?? waves.buildings;
-      marketGearPoles.forEach((it, idx) => {
+      marketGearPoles.forEach((it) => {
         const localT = clamp((mWave - it.delay) / Math.max(0.1, 1 - it.delay), 0, 1);
         const e = easeOutMechanical(localT);
         it.obj.visible = foldShow && localT > 0.02;
         if (it.obj.visible) {
           it.obj.scale.set(1, Math.max(0.01, e), 1);
         }
-        const wp = woodPoles[idx];
-        if (wp) {
-          const out = clamp(1 - localT * 1.35, 0, 1);
-          wp.visible = out > 0.02;
-          wp.scale.set(1, Math.max(0.01, out), 1);
-        }
       });
 
-      // 4C. 06 原木蒸汽风车与原纸艺风车同位无缝交叉缩放
-      if (windmillResult?.root && spWindmill) {
-        const pOut = clamp(1 - waves.buildings * 1.25, 0, 1);
-        windmillResult.root.visible = foldShow && pOut > 0.02;
-        windmillResult.root.scale.setScalar(0.76 * Math.max(0.01, pOut));
-
+      // 4C. 06 原木蒸汽风车展开（原纸风车由 dioramaWorld 统一仲裁）
+      if (spWindmill) {
         const sIn = clamp((waves.buildings - 0.12) / 0.88, 0, 1);
         spWindmill.visible = foldShow && sIn > 0.02;
         spWindmill.scale.setScalar(0.76 * Math.max(0.01, easeOutMechanical(sIn)));
         if (spWindmillRotor) spWindmillRotor.rotation.z = -windmillAngle;
       }
 
-      // 5. 02 列车同轨同位交接（共享纸艺机车容器同一盏 SpotLight）
-      if (paperTrainResult?.setMorphScale) {
-        paperTrainResult.setMorphScale(waves.trainPaper);
-      }
+      // 5. 02 蒸汽朋克列车（原纸艺列车由 dioramaWorld 统一仲裁）
       const stScale = waves.trainSteam;
       const showSteamTrain = stScale > 0.015;
 

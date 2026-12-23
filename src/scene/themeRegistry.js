@@ -1,9 +1,10 @@
 /**
  * 模块职责：可扩展的多风格场景主题注册表与分阶段过渡波次编排（纯逻辑层，无 DOM/WebGL 依赖）。
  * 设计说明（类比 Python/Go）：
- *   - SCENE_THEMES 用于注册所有场景风格，后续新增赛博朋克/糖果童话/水墨冬景等只需追加条目与对应 Layer；
- *   - computeSteampunkMorphWaves(p) 将单一归一化进度 p ∈ [0, 1] 拆解为错峰机械变形曲线，
- *     保证「氛围渐变 → 中央树腰/天体仪展开 → 地面齿轮/拱桥升起 → 建筑套件/风车切换 → 火车接管 → 空中编队升空」层次分明。
+ *   - SCENE_THEMES 用于注册所有场景风格（papercraft / steampunk / constellation），
+ *     后续新增赛博朋克/糖果童话/水墨冬景等只需追加条目与对应 Layer；
+ *   - computeSteampunkMorphWaves(p) / computeConstellationMorphWaves(p) 将单一归一化进度 p ∈ [0, 1]
+ *     拆解为错峰过渡曲线，保证每个地标按清晰波次切换且火车交接无空窗断档。
  */
 import { clamp, smoothstep } from '../utils/math.js';
 
@@ -22,6 +23,13 @@ export const SCENE_THEMES = [
     shortName: '蒸汽朋克',
     subtitle: '黄铜齿轮 · 天体仪与飞艇',
     accent: '#c8923c',
+  },
+  {
+    id: 'constellation',
+    name: '星空星座奇境',
+    shortName: '星空星座',
+    subtitle: '星轨天盘 · 天文小屋与银河列车',
+    accent: '#5a78c8',
   },
 ];
 
@@ -58,16 +66,55 @@ export function computeSteampunkMorphWaves(progress) {
 }
 
 /**
+ * 将全局过渡进度 p ∈ [0, 1] 映射为星空星座各星象波次的局部权重 [0, 1]。
+ * @param {number} progress [0, 1]（0=纯童话纸艺，1=纯星空星座）
+ */
+export function computeConstellationMorphWaves(progress) {
+  const p = clamp(progress, 0, 1);
+  return {
+    /** 午夜靛蓝星夜与书封深蓝烫金过渡权重 */
+    atmosphere: smoothstep(0.0, 0.45, p),
+    /** 十二宫星盘底座半环与绕树螺旋金带展开权重 */
+    core: smoothstep(0.04, 0.38, p),
+    /** 原纸艺五角星退场权重 */
+    treeStarOut: 1 - smoothstep(0.12, 0.32, p),
+    /** 树顶八芒金星与倾斜星轨环展开权重 */
+    topper: smoothstep(0.22, 0.56, p),
+    /** 冰湖冰下发光星图显现权重 */
+    pond: smoothstep(0.16, 0.54, p),
+    /** 天文台小屋穹顶、木马星穹顶棚、星辰飞马与天文台风车切换权重 */
+    buildings: smoothstep(0.26, 0.70, p),
+    /** 冬日市集 4 根原木灯柱原位替换星辉灯柱权重 */
+    market: smoothstep(0.28, 0.64, p),
+    /** 原纸艺列车退场权重 */
+    trainPaper: 1 - smoothstep(0.42, 0.62, p),
+    /** 午夜蓝星辰列车接管权重（与纸艺车饱满交叠无断档） */
+    trainZodiac: smoothstep(0.46, 0.74, p),
+    /** 远景银河星云、星座连线与流星雨显现权重 */
+    sky: smoothstep(0.40, 0.96, p),
+  };
+}
+
+/**
  * 返回当前过渡进度对应的中文阶段说明，供 UI 状态胶囊与无级滑块显示。
  * @param {number} progress [0, 1]
+ * @param {string} [themeId='steampunk'] 当前非纸艺风格主题 ID
  */
-export function getMorphPhaseLabel(progress) {
+export function getMorphPhaseLabel(progress, themeId = 'steampunk') {
   const p = clamp(progress, 0, 1);
   if (p < 0.04) return '童话纸艺';
+  if (themeId === 'constellation') {
+    if (p < 0.22) return '星盘初启';
+    if (p < 0.42) return '星轨缠绕';
+    if (p < 0.62) return '天文落成';
+    if (p < 0.80) return '星辰接轨';
+    if (p < 0.96) return '银河降临';
+    return '星空星座';
+  }
   if (p < 0.22) return '发条觉醒';
   if (p < 0.42) return '齿轮延展';
   if (p < 0.62) return '机械重构';
-  if (p < 0.8) return '蒸汽接轨';
+  if (p < 0.80) return '蒸汽接轨';
   if (p < 0.96) return '飞艇升空';
   return '蒸汽朋克';
 }

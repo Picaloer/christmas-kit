@@ -1210,17 +1210,21 @@ export function buildAccordionTreePlazaAsset(
   trunk.castShadow = true;
   treeSpinGroup.add(trunk);
 
+  // 独立克隆树冠两层绿与折边材质：避免污染周围小松树与地面雪地，供多主题独立调色
+  const treeGreenDarkMat = m.feltGreen.clone();
+  const treeGreenLightMat = m.feltGreenLight.clone();
+  const baseGreenDarkColor = treeGreenDarkMat.color.clone();
+  const baseGreenLightColor = treeGreenLightMat.color.clone();
   const tiers = [
-    { r: 1.48, h: 0.96, y: 1.02, mat: m.feltGreen },
-    { r: 1.3, h: 0.9, y: 1.54, mat: m.feltGreenLight },
-    { r: 1.12, h: 0.85, y: 2.04, mat: m.feltGreen },
-    { r: 0.94, h: 0.8, y: 2.52, mat: m.feltGreenLight },
-    { r: 0.76, h: 0.74, y: 2.98, mat: m.feltGreen },
-    { r: 0.58, h: 0.68, y: 3.4, mat: m.feltGreenLight },
-    { r: 0.39, h: 0.6, y: 3.78, mat: m.feltGreen },
+    { r: 1.48, h: 0.96, y: 1.02, mat: treeGreenDarkMat },
+    { r: 1.3, h: 0.9, y: 1.54, mat: treeGreenLightMat },
+    { r: 1.12, h: 0.85, y: 2.04, mat: treeGreenDarkMat },
+    { r: 0.94, h: 0.8, y: 2.52, mat: treeGreenLightMat },
+    { r: 0.76, h: 0.74, y: 2.98, mat: treeGreenDarkMat },
+    { r: 0.58, h: 0.68, y: 3.4, mat: treeGreenLightMat },
+    { r: 0.39, h: 0.6, y: 3.78, mat: treeGreenDarkMat },
   ];
   const waistTier = [];
-  // 独立克隆树冠折边材质：纸艺态为象牙白雪，蒸汽朋克态平滑渐变至复古鎏金折边（不污染地面雪地）
   const treeTrimMat = m.paperSnow.clone();
   tiers.forEach((tier, idx) => {
     const geo = createAccordionConeGeo(tier.r, tier.h, 14, 0.74);
@@ -1381,12 +1385,13 @@ export function buildAccordionTreePlazaAsset(
   const starLight = new THREE.PointLight(0xffcf6e, 0.25, 8.0, 1.5);
   starLight.position.set(0, 4.3, 0);
   treeWrap.add(starLight);
-  localLights.push({ light: starLight, day: 0.15, night: 2.8 });
+  // 星座态压低暖橙泛光倍增，避免把深孔雀青金带与祖母绿树冠洗成灰褐色
+  localLights.push({ light: starLight, day: 0.15, night: 2.8, zodMult: 0.36 });
 
   const bodyLight = new THREE.PointLight(0xffb454, 0.1, 6.8, 1.6);
   bodyLight.position.set(0, 2.2, 1.4);
   treeWrap.add(bodyLight);
-  localLights.push({ light: bodyLight, day: 0.0, night: 2.0 });
+  localLights.push({ light: bodyLight, day: 0.0, night: 2.0, zodMult: 0.1 });
 
   tagLandmark(treeWrap, 'tree');
   tagLandmark(leftPlazaGroup, 'tree');
@@ -1424,6 +1429,10 @@ export function buildAccordionTreePlazaAsset(
     topSnowCap,
     waistTier,
     treeTrimMat,
+    treeGreenDarkMat,
+    treeGreenLightMat,
+    baseGreenDarkColor,
+    baseGreenLightColor,
     leftPlazaGroup,
     rightPlazaGroup,
     setWaistClearance,

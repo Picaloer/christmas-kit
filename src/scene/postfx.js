@@ -125,9 +125,9 @@ export function createPostFX(renderer, scene, camera) {
       const renderPass = new RenderPass(scene, camera);
       bloomPass = new UnrealBloomPass(
         new THREE.Vector2(Math.max(1, Math.floor(lastW * 0.25)), Math.max(1, Math.floor(lastH * 0.25))),
-        0.05 + nightBloom * 0.18,
-        0.34,
-        1.75
+        0.06 + nightBloom * 0.24,
+        0.38,
+        1.18
       );
       tiltShiftPass = new ShaderPass(TiltShiftVignetteShader);
       tiltShiftPass.uniforms.uStrength.value = enabledAmount;
@@ -174,7 +174,7 @@ export function createPostFX(renderer, scene, camera) {
     /** 根据夜晚权重动态微调暖光辉光与柔和暗角，白昼克制清晰、雪夜浓郁温暖 */
     setBloomForNight(nightFactor) {
       nightBloom = Math.max(0, Math.min(1, nightFactor));
-      if (bloomPass) bloomPass.strength = 0.05 + nightBloom * 0.18;
+      if (bloomPass) bloomPass.strength = 0.06 + nightBloom * 0.24;
       if (tiltShiftPass) tiltShiftPass.uniforms.uVignette.value = 0.14 + nightBloom * 0.14;
     },
     /** 响应画布尺寸变化 */

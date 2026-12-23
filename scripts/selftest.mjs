@@ -14,7 +14,7 @@ import {
   computePopUpKinematics,
 } from '../src/utils/math.js';
 import { LANDMARKS, EXPLODED_LAYERS, getLandmarkIllustration } from '../src/data/landmarks.js';
-import { SCENE_THEMES, computeSteampunkMorphWaves, getMorphPhaseLabel } from '../src/scene/themeRegistry.js';
+import { SCENE_THEMES, computeSteampunkMorphWaves, computeConstellationMorphWaves, getMorphPhaseLabel } from '../src/scene/themeRegistry.js';
 
 // 数学基础与边界测试
 assert.equal(clamp(-5, 0, 10), 0);
@@ -81,9 +81,23 @@ assert.equal(computePopUpKinematics(0).itemsVisible, false, '0° 合拢时所有
 assert.ok(Math.abs(computePopUpKinematics(90).spineCenterRotZ + Math.PI / 4) < 1e-6, '90° 时圣诞树须倾斜 -45°');
 assert.ok(Math.abs(computePopUpKinematics(180).leftHingeRotZ) < 1e-6, '180° 时左页须完全平铺');
 
-// 场景风格主题注册与蒸汽朋克过渡波次断言
-assert.ok(SCENE_THEMES.length >= 2, '至少应注册童话纸艺与蒸汽朋克 2 套主题');
-assert.ok(SCENE_THEMES.some((t) => t.id === 'papercraft') && SCENE_THEMES.some((t) => t.id === 'steampunk'));
+// 场景风格主题注册与蒸汽朋克/星空星座过渡波次断言
+assert.ok(SCENE_THEMES.length >= 3, '至少应注册童话纸艺、蒸汽朋克与星空星座 3 套主题');
+assert.ok(
+  SCENE_THEMES.some((t) => t.id === 'papercraft') &&
+    SCENE_THEMES.some((t) => t.id === 'steampunk') &&
+    SCENE_THEMES.some((t) => t.id === 'constellation')
+);
+const z0 = computeConstellationMorphWaves(0);
+const zMid = computeConstellationMorphWaves(0.54);
+const z1 = computeConstellationMorphWaves(1);
+assert.equal(z0.core, 0, 'p=0 时星座核心权重必须为 0');
+assert.equal(z1.core, 1, 'p=1 时星座核心权重必须为 1');
+assert.equal(z1.topper, 1, 'p=1 时树顶星芒必须完全展开');
+assert.equal(z1.sky, 1, 'p=1 时星空星座画廊必须完全显现');
+assert.equal(z1.trainZodiac, 1, 'p=1 时星辰列车必须完全接管');
+assert.ok(zMid.trainPaper + zMid.trainZodiac > 0.35, '星辰列车交接期应保持可见衔接无断档');
+assert.equal(getMorphPhaseLabel(1, 'constellation'), '星空星座');
 const w0 = computeSteampunkMorphWaves(0);
 const wMid = computeSteampunkMorphWaves(0.54);
 const w1 = computeSteampunkMorphWaves(1);

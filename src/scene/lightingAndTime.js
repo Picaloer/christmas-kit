@@ -189,9 +189,20 @@ export function createLightingAndTime(scene, softDotMap, opts = {}) {
   const paperFillColor = new THREE.Color(0xb6d4ee);
   const spFillTint = new THREE.Color(0x5e8ec9);
 
-  function applyHour(hour, world, styleBlend = 0) {
+  // 星空星座主题：深邃午夜星海靛蓝 + 清晰低雾黑位 + 暖金主光与清冷银蓝强轮廓逆光
+  const zodSkyTop = new THREE.Color(0x030614);
+  const zodSkyBottom = new THREE.Color(0x132044);
+  const zodFog = new THREE.Color(0x080f24);
+  const zodKeyTint = new THREE.Color(0xfff7ec);
+  const zodHemiSky = new THREE.Color(0x5278b8);
+  const zodHemiGround = new THREE.Color(0x162238);
+  const zodFillTint = new THREE.Color(0xa6ceff);
+
+  function applyHour(hour, world, styleBlend = 0, zodiacBlend = 0) {
     const h = clamp(hour, 6, 24);
     const sb = clamp(styleBlend, 0, 1);
+    const zb = clamp(zodiacBlend, 0, 1);
+    const anyStyle = Math.max(sb, zb);
     let a = KEYFRAMES[0];
     let b = KEYFRAMES[KEYFRAMES.length - 1];
     let t = 0;
@@ -212,40 +223,40 @@ export function createLightingAndTime(scene, softDotMap, opts = {}) {
 
     tmpTop.copy(a.skyTop).lerp(b.skyTop, t);
     tmpBottom.copy(a.skyBottom).lerp(b.skyBottom, t);
-    // 蒸汽朋克风格下：电影级维多利亚煤气灯深蓝暮色与琥珀暖金高反差（默认午后档位亦一秒入戏）
-    tmpTop.lerp(spSkyTop, sb * 0.92);
-    tmpBottom.lerp(spSkyBottom, sb * 0.92);
+    tmpTop.lerp(spSkyTop, sb * 0.92).lerp(zodSkyTop, zb * 0.96);
+    tmpBottom.lerp(spSkyBottom, sb * 0.92).lerp(zodSkyBottom, zb * 0.94);
     skyUniforms.uTopColor.value.copy(tmpTop);
     skyUniforms.uBottomColor.value.copy(tmpBottom);
 
-    fog.color.copy(a.fog).lerp(b.fog, t).lerp(spFog, sb * 0.85);
-    fog.density = lerp(a.fogDensity ?? 0.012, b.fogDensity ?? 0.012, t) * lerp(1.0, 0.92, sb);
+    fog.color.copy(a.fog).lerp(b.fog, t).lerp(spFog, sb * 0.85).lerp(zodFog, zb * 0.92);
+    // 星座/朋克态降低雾密度，彻底去掉蒙在金属与深蓝珐琅上的灰雾膜
+    fog.density = lerp(a.fogDensity ?? 0.012, b.fogDensity ?? 0.012, t) * lerp(1.0, 0.56, zb) * lerp(1.0, 0.88, sb);
     if (scene.background && scene.background.isColor) scene.background.copy(fog.color);
     else scene.background = fog.color.clone();
 
-    keyLight.color.copy(a.keyColor).lerp(b.keyColor, t).lerp(spKeyTint, sb * 0.72);
+    keyLight.color.copy(a.keyColor).lerp(b.keyColor, t).lerp(spKeyTint, sb * 0.72).lerp(zodKeyTint, zb * 0.65);
     const baseKeyI = lerp(a.keyIntensity, b.keyIntensity, t);
-    keyLight.intensity = lerp(baseKeyI, Math.min(baseKeyI, 1.28), sb * 0.82);
+    keyLight.intensity = lerp(baseKeyI, Math.min(baseKeyI, 1.38), anyStyle * 0.76);
     keyLight.position.copy(a.keyPos).lerp(b.keyPos, t);
-    keyLight.position.y = lerp(keyLight.position.y, Math.min(keyLight.position.y, 8.6), sb * 0.65);
+    keyLight.position.y = lerp(keyLight.position.y, Math.min(keyLight.position.y, 9.2), anyStyle * 0.55);
 
-    hemiLight.color.copy(a.hemiSky).lerp(b.hemiSky, t).lerp(spHemiSky, sb * 0.72);
-    hemiLight.groundColor.copy(a.hemiGround).lerp(b.hemiGround, t).lerp(spHemiGround, sb * 0.72);
-    hemiLight.intensity = lerp(lerp(a.hemiIntensity, b.hemiIntensity, t), 0.32, sb * 0.80);
+    hemiLight.color.copy(a.hemiSky).lerp(b.hemiSky, t).lerp(spHemiSky, sb * 0.72).lerp(zodHemiSky, zb * 0.80);
+    hemiLight.groundColor.copy(a.hemiGround).lerp(b.hemiGround, t).lerp(spHemiGround, sb * 0.72).lerp(zodHemiGround, zb * 0.82);
+    // 压低均质半球环境光，让暗部与金属槽缝真正沉下去
+    hemiLight.intensity = lerp(lerp(a.hemiIntensity, b.hemiIntensity, t), 0.22, zb * 0.88) * lerp(1.0, 0.82, sb);
 
-    fillLight.color.copy(paperFillColor).lerp(spFillTint, sb * 0.65);
-    fillLight.intensity = lerp(lerp(a.fillIntensity, b.fillIntensity, t), 0.22, sb * 0.80);
+    fillLight.color.copy(paperFillColor).lerp(spFillTint, sb * 0.65).lerp(zodFillTint, zb * 0.85);
+    // 增强冷银蓝侧逆轮廓光，勾勒八芒金星、天文台穹顶与星辰列车棱线
+    fillLight.intensity = lerp(lerp(a.fillIntensity, b.fillIntensity, t), 0.54, zb * 0.86) + sb * 0.08;
     currentNightFactor = lerp(a.nightFactor, b.nightFactor, t);
-    // 联动灯火权重：切至蒸汽朋克时自动点亮暖窗、壁炉、市集灯串、树灯与火车前照聚光灯
-    const effectiveGlow = clamp(Math.max(currentNightFactor, sb * 0.78), 0, 1);
+    const effectiveGlow = clamp(Math.max(currentNightFactor, sb * 0.78, zb * 0.88), 0, 1);
 
-    // 搭配高动态 Cycles 摄影棚 HDRI（mean=0.82, max=5.47）：压低全局漫反射 IBL 防雪地过曝起雾，
-    // 让黄铜/红铜/青铜依靠各自更高的 envMapIntensity 呈现饱满深邃的金属高光反射
-    scene.environmentIntensity = lerp(0.24, 0.14, currentNightFactor) + sb * lerp(0.18, 0.12, currentNightFactor);
+    // 显著提高星座/朋克态环境反射贡献，配合 clearcoat 与金属度拉出珠宝橱窗级高光条带
+    scene.environmentIntensity =
+      lerp(0.24, 0.14, currentNightFactor) + sb * lerp(0.22, 0.16, currentNightFactor) + zb * lerp(0.42, 0.34, currentNightFactor);
 
-    // 星空在黄昏至雪夜或蒸汽朋克模式下清晰闪烁
     const nightStars = clamp((currentNightFactor - 0.35) / 0.65, 0, 0.95);
-    starMat.opacity = Math.max(nightStars, sb * 0.96);
+    starMat.opacity = Math.max(nightStars, sb * 0.96, zb * 1.0);
 
     // 同步点亮/调暗木屋窗户、路灯、圣诞树与火车暖光点光源
     if (world) {
@@ -253,7 +264,7 @@ export function createLightingAndTime(scene, softDotMap, opts = {}) {
         w.mat.emissiveIntensity = lerp(w.day, w.night, effectiveGlow);
       }
       for (const l of world.localLights) {
-        l.light.intensity = lerp(l.day, l.night, effectiveGlow);
+        l.light.intensity = lerp(l.day, l.night, effectiveGlow) * lerp(1.0, l.zodMult ?? 1.0, zb);
       }
     }
     return effectiveGlow;

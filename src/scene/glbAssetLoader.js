@@ -29,6 +29,13 @@ export const STEAMPUNK_GLB_FILES = {
   aerialFleet: 'sp_aerial_fleet.glb',
 };
 
+export const CONSTELLATION_GLB_FILES = {
+  treeCelestial: 'zod_tree_celestial.glb',
+  train: 'zod_train.glb',
+  cottageKit: 'zod_cottage_kit.glb',
+  carouselWindmill: 'zod_carousel_windmill.glb',
+};
+
 /**
  * 不可向上合并进父节点的动画/查询/克隆边界（精确正则匹配，绝不误伤子节点如 Market_Stall_Bakery_Post_0）。
  */
@@ -60,6 +67,19 @@ const PROTECTED_PATTERNS = [
   /^SP_Balloon_(Red|Teal|Purple)$/,
   /^SP_MechBird_Root$/,
   /^SP_Bird_(Wing[LR]|BackGear)$/,
+  // zod_*.glb 星空星座资产拆件与旋转边界
+  /^ZOD_TreePlaza_(Left|Right)$/,
+  /^ZOD_TreeSpiral_Root$/,
+  /^ZOD_OrbitRing_(0|1|Top0|Top1|CotB)$/,
+  /^ZOD_StarTopper_Root$/,
+  /^ZOD_Top_Star$/,
+  /^ZOD_Train_(Engine|Tender|Rod_L|Rod_R|Coach_\d+|Wheel_\d+)$/,
+  /^ZOD_Cottage_(Wall|Roof)_[ABC]$/,
+  /^ZOD_Carousel_(Kit|RingGear|Canopy|Crown)$/,
+  /^ZOD_Windmill_(Root|Rotor)$/,
+  /^ZOD_Market_StarPole$/,
+  /^ZOD_Pegasus_Root$/,
+  /^ZOD_Peg_Wing[LR]$/,
 ];
 
 function isProtectedNode(name) {
@@ -290,6 +310,7 @@ export function optimizeGlbSubtree(root) {
  */
 function normalizeGlbMaterials(root, maxAnisotropy = 8, opts = {}) {
   const defaultCastShadow = opts.defaultCastShadow !== false;
+  const isMobile = Boolean(opts.isMobile);
   root.traverse((obj) => {
     if (!obj.isMesh) return;
     obj.castShadow = defaultCastShadow;
@@ -307,7 +328,7 @@ function normalizeGlbMaterials(root, maxAnisotropy = 8, opts = {}) {
       }
     }
     if (mat.aoMap) {
-      mat.aoMapIntensity = mName.includes('Mat_SP_') ? 1.25 : 1.12;
+      mat.aoMapIntensity = mName.includes('Mat_SP_') || mName.includes('Mat_ZOD_') ? 1.2 : 1.12;
     }
 
     if (mName.includes('SailCloth')) {
@@ -393,6 +414,50 @@ function normalizeGlbMaterials(root, maxAnisotropy = 8, opts = {}) {
       mat.metalness = 0.62;
       mat.roughness = mat.roughnessMap ? 0.42 : 0.36;
       mat.envMapIntensity = 1.85;
+    } else if (mName.includes('Mat_ZOD_Gold')) {
+      mat.metalness = 0.82;
+      mat.roughness = mat.roughnessMap ? 0.27 : 0.24;
+      mat.envMapIntensity = 2.65;
+    } else if (mName.includes('Mat_ZOD_Brass') || mName.includes('Mat_ZOD_Copper') || mName.includes('Mat_ZOD_CopperBronze')) {
+      mat.metalness = 0.84;
+      mat.roughness = mat.roughnessMap ? 0.27 : 0.22;
+      mat.envMapIntensity = 2.55;
+    } else if (mName.includes('Mat_ZOD_Midnight') || mName.includes('Mat_ZOD_TealEnamel')) {
+      mat.metalness = 0.34;
+      mat.roughness = mat.roughnessMap ? 0.30 : 0.25;
+      mat.envMapIntensity = 1.95;
+    } else if (mName.includes('Mat_ZOD_Bronze') || mName.includes('Mat_ZOD_Iron')) {
+      mat.metalness = 0.68;
+      mat.roughness = mat.roughnessMap ? 0.36 : 0.30;
+      mat.envMapIntensity = 2.0;
+    }
+    // 桌面端为星座珐琅/表盘/星穹顶棚/星纹车厢升级清漆物理材质，补齐珠宝烤漆高光层次（移动端跳过保帧率）
+    if (
+      !isMobile &&
+      (mName.includes('Mat_ZOD_Midnight') ||
+        mName.includes('Mat_ZOD_TealEnamel') ||
+        mName.includes('Mat_ZOD_DialRing') ||
+        mName.includes('Mat_ZOD_Canopy') ||
+        mName.includes('Mat_ZOD_Valance') ||
+        mName.includes('Mat_ZOD_TrainPanel') ||
+        mName.includes('Mat_ZOD_CarouselPlinth'))
+    ) {
+      const phys = new THREE.MeshPhysicalMaterial({
+        name: mat.name,
+        color: mat.color ? mat.color.clone() : new THREE.Color(0xffffff),
+        map: mat.map || null,
+        aoMap: mat.aoMap || null,
+        aoMapIntensity: mat.aoMapIntensity || 1.25,
+        emissive: mat.emissive ? mat.emissive.clone() : new THREE.Color(0x000000),
+        emissiveMap: mat.emissiveMap || null,
+        emissiveIntensity: mat.emissiveIntensity || 0,
+        roughness: mName.includes('DialRing') ? 0.34 : 0.28,
+        metalness: mName.includes('DialRing') ? 0.24 : 0.34,
+        clearcoat: mName.includes('DialRing') ? 0.58 : 0.72,
+        clearcoatRoughness: 0.14,
+        envMapIntensity: mName.includes('DialRing') ? 1.35 : 1.95,
+      });
+      obj.material = phys;
     }
     // 适度收敛凹凸强度，避免核显驱动在极端斜角产生 NaN 法线闪黑块
     if (mat.bumpMap && typeof mat.bumpScale === 'number' && mat.bumpScale > 0.03) {
@@ -409,10 +474,23 @@ function normalizeGlbMaterials(root, maxAnisotropy = 8, opts = {}) {
       mName.includes('FilamentGlow') ||
       mName.includes('MoonGlow') ||
       mName.includes('SunGlow') ||
-      mName.includes('BurnerGlow')
+      mName.includes('BurnerGlow') ||
+      mName.includes('StarGlow') ||
+      mName.includes('CyanGlow')
     ) {
       mat.emissiveIntensity = 1.55;
       obj.castShadow = false;
+    } else if (mName.includes('RibbonGlow')) {
+      // 深孔雀青丝绒珐琅带压低金属度与环境反射，避免午后暖 HDRI 把青绿洗成灰褐色
+      mat.metalness = 0.06;
+      mat.roughness = 0.52;
+      mat.envMapIntensity = 0.52;
+      mat.emissiveIntensity = 0.16;
+      obj.castShadow = false;
+    } else if (mName.includes('Mat_ZOD_DialRing')) {
+      mat.roughness = 0.34;
+      mat.metalness = 0.24;
+      mat.envMapIntensity = 1.35;
     } else if (mName.includes('Flame')) {
       mat.emissiveIntensity = 1.8;
       obj.castShadow = false;
@@ -435,7 +513,7 @@ export async function loadHeroGlbAssets(baseUrl = './assets/models/', maxAnisotr
   try {
     const loaded = await Promise.all(
       entries.map(async ([key, filename]) => {
-        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=24`);
+        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=25`);
         normalizeGlbMaterials(gltf.scene, maxAnisotropy, { defaultCastShadow: true });
         optimizeGlbSubtree(gltf.scene);
         return [key, gltf.scene];
@@ -463,7 +541,7 @@ export async function loadSteampunkGlbAssets(baseUrl = './assets/models/', maxAn
   try {
     const loaded = await Promise.all(
       entries.map(async ([key, filename]) => {
-        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=24`);
+        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=25`);
         // 细碎装饰套件/空中编队默认关闭投影以大幅减轻 Shadow Map 通路开销；列车与风车保留立体投影
         const castShadow = key === 'train' || key === 'carouselWindmill';
         normalizeGlbMaterials(gltf.scene, maxAnisotropy, { defaultCastShadow: castShadow });
@@ -474,6 +552,37 @@ export async function loadSteampunkGlbAssets(baseUrl = './assets/models/', maxAn
     return Object.fromEntries(loaded);
   } catch (err) {
     console.warn('[蒸汽朋克GLB加载] 加载失败，跳过机械风格层:', err?.message || err);
+    return null;
+  }
+}
+
+/**
+ * 浏览器端并行加载全部星空星座 Blender .glb 资产（加载后自动静态合批并裁剪非必要阴影）。
+ * @param {string} [baseUrl='./assets/models/'] 模型目录 URL
+ * @param {number} [maxAnisotropy=8] 显卡支持的最大各向异性过滤倍率
+ * @returns {Promise<Record<string, THREE.Group> | null>}
+ */
+export async function loadConstellationGlbAssets(baseUrl = './assets/models/', maxAnisotropy = 8, opts = {}) {
+  if (typeof window === 'undefined' || window.location.protocol === 'file:') {
+    return null;
+  }
+  const isMobile = Boolean(opts.isMobile);
+  const loader = new GLTFLoader();
+  const entries = Object.entries(CONSTELLATION_GLB_FILES);
+  try {
+    const loaded = await Promise.all(
+      entries.map(async ([key, filename]) => {
+        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=36`);
+        // 桌面端为树饰/天文台穹顶/列车/木马风车全面开启投影，补回贴合立体感；发光珠灯已自动排除投影
+        const castShadow = isMobile ? key === 'train' || key === 'carouselWindmill' : true;
+        normalizeGlbMaterials(gltf.scene, maxAnisotropy, { defaultCastShadow: castShadow, isMobile });
+        optimizeGlbSubtree(gltf.scene);
+        return [key, gltf.scene];
+      })
+    );
+    return Object.fromEntries(loaded);
+  } catch (err) {
+    console.warn('[星座GLB加载] 加载失败，跳过星空星座风格层:', err?.message || err);
     return null;
   }
 }
@@ -503,7 +612,10 @@ export function cloneGlbNode(sceneRoot, nodeName, cloneEmissiveMat = false) {
         mn.includes('FilamentGlow') ||
         mn.includes('MoonGlow') ||
         mn.includes('SunGlow') ||
-        mn.includes('BurnerGlow')
+        mn.includes('BurnerGlow') ||
+        mn.includes('StarGlow') ||
+        mn.includes('CyanGlow') ||
+        mn.includes('RibbonGlow')
       ) {
         if (!seen.has(child.material.uuid)) {
           seen.set(child.material.uuid, child.material.clone());

@@ -212,12 +212,15 @@ export function buildAppUI(rootEl) {
                 <span class="phase-tag" id="theme-phase-tag">童话纸艺</span>
               </div>
 
-              <div class="btn-pair">
+              <div class="btn-pair btn-trio">
                 <button type="button" class="secondary-btn is-full is-active" data-theme-btn="papercraft">
                   <span>童话纸艺</span>
                 </button>
                 <button type="button" class="secondary-btn is-full" data-theme-btn="steampunk">
                   <span>蒸汽朋克</span>
+                </button>
+                <button type="button" class="secondary-btn is-full" data-theme-btn="constellation">
+                  <span>星空星座</span>
                 </button>
               </div>
 
@@ -567,22 +570,24 @@ export function buildAppUI(rootEl) {
     },
 
     /** 更新场景风格过渡进度与顶栏/右侧按钮激活状态 */
-    syncThemeUI(progress, phaseLabel) {
+    syncThemeUI(progress, phaseLabel, activeThemeId = 'papercraft') {
       const pct = Math.round(Math.max(0, Math.min(1, progress)) * 100);
-      const isSteam = progress >= 0.5;
+      const isSteam = activeThemeId === 'steampunk' && progress >= 0.5;
+      const isZod = activeThemeId === 'constellation' && progress >= 0.5;
+      const styleKey = isZod ? 'constellation' : isSteam ? 'steampunk' : 'papercraft';
       const shell = q('.app-shell');
-      if (shell) shell.dataset.style = isSteam ? 'steampunk' : 'papercraft';
+      if (shell) shell.dataset.style = styleKey;
       q('#slider-theme-morph').value = String(pct);
       q('#val-theme-morph').textContent = `${pct}%`;
-      q('#theme-phase-tag').textContent = phaseLabel || (isSteam ? '蒸汽朋克' : '童话纸艺');
+      q('#theme-phase-tag').textContent = phaseLabel || (isZod ? '星空星座' : isSteam ? '蒸汽朋克' : '童话纸艺');
       rootEl.querySelectorAll('[data-theme-btn]').forEach((b) => {
-        const active = isSteam ? b.dataset.themeBtn === 'steampunk' : b.dataset.themeBtn === 'papercraft';
-        b.classList.toggle('is-active', active);
+        b.classList.toggle('is-active', b.dataset.themeBtn === styleKey);
       });
       const topBtn = q('#btn-toggle-theme');
       if (topBtn) {
-        topBtn.classList.toggle('is-active', isSteam);
-        topBtn.innerHTML = `${icon('spark')}<span class="pill-label">${isSteam ? '还原纸艺' : '蒸汽朋克'}</span>`;
+        topBtn.classList.toggle('is-active', isSteam || isZod);
+        const label = isZod ? '还原纸艺' : isSteam ? '星空星座' : '蒸汽朋克';
+        topBtn.innerHTML = `${icon('spark')}<span class="pill-label">${label}</span>`;
       }
     },
 
