@@ -42,6 +42,7 @@ import {
 import { buildNanoBananaDetails } from './sceneDetails.js';
 import { createSteampunkLayer } from './steampunkLayer.js';
 import { createConstellationLayer } from './constellationLayer.js';
+import { buildPapercraftBackdrop } from './papercraftBackdrop.js';
 import { computeSteampunkMorphWaves, computeConstellationMorphWaves } from './themeRegistry.js';
 import { batchStaticGroup, cloneGlbNode } from './glbAssetLoader.js';
 
@@ -344,6 +345,9 @@ export function createDioramaWorld(lib, foldLinesOut, anchors, glbAssets = null,
     markIgnore,
   });
 
+  // 童话纸艺专属 360° 折纸雪山灯箱世界背景（默认展示，切入蒸汽朋克或星空星座背景时平滑淡出）
+  const papercraftSkyFx = buildPapercraftBackdrop(fxRoot, lib.glowHaloMap, markIgnore);
+
   const state = {
     openAngleDeg: 180,
     explodedAmount: 0,
@@ -579,10 +583,13 @@ export function createDioramaWorld(lib, foldLinesOut, anchors, glbAssets = null,
       windmillAngle: state.windmillAngle,
     });
 
-    // 统一仲裁共享纸艺元素（树顶原星 / 原列车 / 原风车 / 原市集木灯柱 / 树冠折边色）
+    // 统一仲裁共享纸艺元素（树顶原星 / 原列车 / 原风车 / 原市集木灯柱 / 树冠折边色 / 纸艺360°雪山背景）
     const spW = computeSteampunkMorphWaves(spP);
     const zodW = computeConstellationMorphWaves(zodP);
     const foldShow = state.openAngleDeg > 20;
+    const otherSky = Math.max(spW.sky ?? spW.atmosphere, zodW.sky);
+    const paperSkyWeight = clamp(1 - otherSky * 1.25, 0, 1);
+    papercraftSkyFx.update(state.openAngleDeg > 90, paperSkyWeight, elapsed, nightFactor);
     if (treeResult?.starGroup) {
       const sOut = Math.min(spW.treeStarOut, zodW.treeStarOut);
       treeResult.starGroup.visible = sOut > 0.02;

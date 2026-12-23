@@ -255,9 +255,9 @@ export function createLightingAndTime(scene, softDotMap, opts = {}) {
     scene.environmentIntensity =
       lerp(0.24, 0.14, currentNightFactor) + sb * lerp(0.22, 0.16, currentNightFactor) + zb * lerp(0.42, 0.34, currentNightFactor);
 
-    const nightStars = clamp((currentNightFactor - 0.35) / 0.65, 0, 0.95);
-    // 星空星座与蒸汽朋克主题均拥有专属 360° 高精星场，进入对应主题时平滑淡出通用圆点星空避免糊点混叠
-    starMat.opacity = nightStars * (1 - Math.max(zb, sb) * 0.96);
+    // 三大主题（童话纸艺 / 蒸汽朋克 / 星空星座）均已拥有专属 360° 定制星穹，关闭旧版大圆点通用星场避免叠加
+    void currentNightFactor;
+    starMat.opacity = 0;
 
     // 同步点亮/调暗木屋窗户、路灯、圣诞树与火车暖光点光源
     if (world) {
