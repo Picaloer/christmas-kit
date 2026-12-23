@@ -43,7 +43,7 @@ import { buildNanoBananaDetails } from './sceneDetails.js';
 import { createSteampunkLayer } from './steampunkLayer.js';
 import { createConstellationLayer } from './constellationLayer.js';
 import { computeSteampunkMorphWaves, computeConstellationMorphWaves } from './themeRegistry.js';
-import { batchStaticGroup } from './glbAssetLoader.js';
+import { batchStaticGroup, cloneGlbNode } from './glbAssetLoader.js';
 
 /** 书页内安全边界，防止任何雪堆/铁轨/树木超出纸页边缘 */
 const SAFE_MAX_X = BOOK_HALF_W - 0.34;
@@ -228,6 +228,24 @@ export function createDioramaWorld(lib, foldLinesOut, anchors, glbAssets = null,
     markEntity,
     markIgnore
   );
+
+  // 全主题共享：将 Blender 7 层垂坠金线灯带 + 微 LED + 24 颗珍珠主灯挂载到树冠（纸艺/朋克/星座均生效）
+  const globalGarlandsRoot = cloneGlbNode(constellationAssets?.treeCelestial, 'ZOD_TreeGarlands_Root', true);
+  const globalGarlandsWaist = globalGarlandsRoot?.getObjectByName('ZOD_Garlands_Waist') || null;
+  if (globalGarlandsRoot && treeResult?.treeSpinGroup) {
+    markIgnore(globalGarlandsRoot);
+    // 独立注册克隆后的微 LED 材质到 treeFairyMats，全主题同步昼夜与音乐呼吸（不与星座螺旋带互抢亮度）
+    const seenGarlandMat = new Set();
+    globalGarlandsRoot.traverse((obj) => {
+      if (!obj.isMesh || !obj.material) return;
+      const mn = obj.material.name || '';
+      if (mn.includes('Bulb') && !seenGarlandMat.has(obj.material.uuid)) {
+        seenGarlandMat.add(obj.material.uuid);
+        treeFairyMats.push({ mat: obj.material, phase: 0.7 });
+      }
+    });
+    treeResult.treeSpinGroup.add(globalGarlandsRoot);
+  }
 
   // ==================== Layer 5: 复古铜箍蒸汽小火车（动态吸附书页）与摆臂滑冰小人 ====================
   const trainResult =
@@ -573,6 +591,16 @@ export function createDioramaWorld(lib, foldLinesOut, anchors, glbAssets = null,
     if (treeResult?.topSnowCap) {
       const sOut = Math.min(spW.treeStarOut, zodW.treeStarOut);
       treeResult.topSnowCap.scale.setScalar(lerp(0.65, 1.0, sOut));
+    }
+    if (globalGarlandsRoot) {
+      globalGarlandsRoot.visible = foldShow;
+    }
+    if (globalGarlandsWaist) {
+      // 蒸汽朋克态同步收隐第 1、2 层垂坠灯带，避免穿入树腰齿轮画廊与爱迪生提灯
+      const wShrink = clamp(1 - spW.core * 1.15, 0, 1);
+      const wScale = lerp(0.38, 1.0, wShrink);
+      globalGarlandsWaist.visible = spW.core < 0.85;
+      globalGarlandsWaist.scale.set(wScale, lerp(0.6, 1.0, wShrink), wScale);
     }
     if (trainResult?.setMorphScale) {
       trainResult.setMorphScale(Math.min(spW.trainPaper, zodW.trainPaper));

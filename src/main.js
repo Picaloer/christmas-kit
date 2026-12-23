@@ -93,13 +93,13 @@ async function bootstrap() {
   zodKeyBox.lookAt(0, 0, 0);
   const zodTopBox = new THREE.Mesh(
     new THREE.PlaneGeometry(20, 20),
-    new THREE.MeshBasicMaterial({ color: 0xeaf3ff, side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ color: 0xa2bfff, side: THREE.DoubleSide })
   );
   zodTopBox.position.set(0, 14, 0);
   zodTopBox.lookAt(0, 0, 0);
   const zodRimBox = new THREE.Mesh(
     new THREE.PlaneGeometry(16, 12),
-    new THREE.MeshBasicMaterial({ color: 0x8cc2ff, side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ color: 0x7a92ff, side: THREE.DoubleSide })
   );
   zodRimBox.position.set(-12, 7, -8);
   zodRimBox.lookAt(0, 0, 0);

@@ -70,6 +70,8 @@ const PROTECTED_PATTERNS = [
   // zod_*.glb 星空星座资产拆件与旋转边界
   /^ZOD_TreePlaza_(Left|Right)$/,
   /^ZOD_TreeSpiral_Root$/,
+  /^ZOD_TreeGarlands_Root$/,
+  /^ZOD_Garlands_(Outer|Waist)$/,
   /^ZOD_OrbitRing_(0|1|Top0|Top1|CotB)$/,
   /^ZOD_StarTopper_Root$/,
   /^ZOD_Top_Star$/,
@@ -572,7 +574,7 @@ export async function loadConstellationGlbAssets(baseUrl = './assets/models/', m
   try {
     const loaded = await Promise.all(
       entries.map(async ([key, filename]) => {
-        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=36`);
+        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=48`);
         // 桌面端为树饰/天文台穹顶/列车/木马风车全面开启投影，补回贴合立体感；发光珠灯已自动排除投影
         const castShadow = isMobile ? key === 'train' || key === 'carouselWindmill' : true;
         normalizeGlbMaterials(gltf.scene, maxAnisotropy, { defaultCastShadow: castShadow, isMobile });

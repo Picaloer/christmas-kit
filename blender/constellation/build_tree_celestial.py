@@ -248,9 +248,115 @@ def _build_star_topper(mats: dict, col):
     return root
 
 
+def _build_tree_garlands(mats: dict, col):
+    """严格对齐 01_constellation_tree_lightstrips.jpg 右下特写，并支持全主题共享：
+    按高度拆分为两个独立子节点（供蒸汽朋克态精准让位树腰机械塔 z ∈ [0.87, 1.94]）：
+      - ZOD_Garlands_Outer：第 0、3、4、5、6 层，童话纸艺 / 蒸汽朋克 / 星空星座三主题常驻显示；
+      - ZOD_Garlands_Waist：第 1、2 层，纸艺与星座态常驻，蒸汽朋克态随 waistTier 同步平滑收隐零穿模。
+    """
+    root = make_empty("ZOD_TreeGarlands_Root", (0, 0, 0), col)
+    outer_grp = make_empty("ZOD_Garlands_Outer", (0, 0, 0), col, root)
+    waist_grp = make_empty("ZOD_Garlands_Waist", (0, 0, 0), col, root)
+    tiers = [
+        (1.48, 0.96, 1.02),
+        (1.30, 0.90, 1.54),
+        (1.12, 0.85, 2.04),
+        (0.94, 0.80, 2.52),
+        (0.76, 0.74, 2.98),
+        (0.58, 0.68, 3.40),
+        (0.39, 0.60, 3.78),
+    ]
+
+    def _cone_r(z_val: float) -> float:
+        best = 0.24
+        for r_t, h_t, cz in tiers:
+            zb, zt = cz - h_t * 0.5, cz + h_t * 0.5
+            if zb <= z_val <= zt:
+                cr = r_t * ((zt - z_val) / h_t) + 0.032 * (1.0 - (z_val - zb) / h_t)
+                if cr > best:
+                    best = cr
+        return best
+
+    led_idx = 0
+    pearl_idx = 0
+    for idx, (r_t, h_t, cz) in enumerate(tiers):
+        # 第 1、2 层（z ∈ [1.18, 1.76]）落入蒸汽朋克树腰机械画廊区，归入 waist_grp 以便主题切换时独立收隐
+        tier_parent = waist_grp if idx in (1, 2) else outer_grp
+        zb = cz - h_t * 0.5
+        # 每层基准高度略高于折纸裙边，避开最尖锐外沿并随层级递减波浪垂幅
+        y_base = zb + (0.095 if idx < 6 else 0.14)
+        swoop_amp = max(0.022, 0.068 - idx * 0.008)
+        swoops = 7 if idx < 4 else (5 if idx < 6 else 4)
+        segs = swoops * 12
+        phase = idx * 0.45
+
+        pts = []
+        arc = [0.0]
+        for s in range(segs + 1):
+            u = s / segs
+            ang = u * math.pi * 2.0 + phase
+            # 垂坠波浪：abs(sin) 呈现自然重力悬链线垂弧
+            sag = abs(math.sin(u * math.pi * swoops))
+            z_pt = y_base + (1.0 - sag) * swoop_amp
+            # 严格贴合树冠外包络（+0.026m 确保细导线清晰可见且与外部螺旋金带保留净空）
+            r_pt = _cone_r(z_pt) + (0.026 if idx < 6 else 0.022)
+            x_pt, y_pt = math.cos(ang) * r_pt, math.sin(ang) * r_pt
+            pts.append((x_pt, y_pt, z_pt))
+            if s > 0:
+                px, py, pz = pts[s - 1]
+                arc.append(arc[-1] + math.sqrt((x_pt - px) ** 2 + (y_pt - py) ** 2 + (z_pt - pz) ** 2))
+
+        add_extruded_tube_along_points(f"ZOD_LightGarland_{idx}", pts, 0.0085, mats["gold"], col, tier_parent, sides=5)
+
+        # 沿累计弧长线性插值布置密集微 LED 灯珠（间距 0.135m，顶层稍密 0.105m）
+        step_s = 0.135 if idx < 5 else 0.105
+        s_cur = 0.04
+        total_s = arc[-1]
+        while s_cur < total_s - 0.02:
+            for k in range(1, len(arc)):
+                if arc[k] >= s_cur:
+                    t_seg = (s_cur - arc[k - 1]) / max(1e-8, arc[k] - arc[k - 1])
+                    p0, p1 = pts[k - 1], pts[k]
+                    lx = p0[0] + (p1[0] - p0[0]) * t_seg
+                    ly = p0[1] + (p1[1] - p0[1]) * t_seg
+                    lz = p0[2] + (p1[2] - p0[2]) * t_seg
+                    # 微 LED 略朝外 0.008m，避免被金线本身吞掉一半亮度
+                    ln = math.hypot(lx, ly) + 1e-8
+                    add_sphere(
+                        f"ZOD_GarlandLED_{led_idx}",
+                        0.017,
+                        (lx + (lx / ln) * 0.008, ly + (ly / ln) * 0.008, lz),
+                        (1, 1, 1),
+                        (0, 0, 0),
+                        mats["bulb_warm"],
+                        col,
+                        tier_parent,
+                        6,
+                        5,
+                    )
+                    led_idx += 1
+                    break
+            s_cur += step_s
+
+        # 0..5 层在部分悬链挂点处点缀带小铜帽的饱满暖白珍珠球灯（共 24 颗，增强主次节奏）
+        if idx < 6:
+            pearl_count = 5 if idx < 3 else 3
+            for p_i in range(pearl_count):
+                ang_p = ((p_i + 0.5) / pearl_count) * math.pi * 2.0 + phase
+                z_p = y_base + swoop_amp * 0.92
+                r_p = _cone_r(z_p) + 0.056
+                px, py = math.cos(ang_p) * r_p, math.sin(ang_p) * r_p
+                add_sphere(f"ZOD_TipPearl_{pearl_idx}", 0.036, (px, py, z_p - 0.025), (1, 1, 1), (0, 0, 0), mats["bulb_warm"], col, tier_parent, 7, 6)
+                add_cyl(f"ZOD_TipPearlCap_{pearl_idx}", 0.016, 0.016, 0.018, 6, (px, py, z_p + 0.012), (0, 0, 0), mats["brass"], col, tier_parent)
+                pearl_idx += 1
+
+    return root
+
+
 def build_tree_celestial(mats: dict):
     col = ensure_collection("ZOD_TreeCelestial")
     _build_split_zodiac_plaza(mats, col)
     _build_spiral_zodiac_ribbon(mats, col)
+    _build_tree_garlands(mats, col)
     _build_star_topper(mats, col)
     return col

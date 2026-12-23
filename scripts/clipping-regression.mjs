@@ -565,6 +565,68 @@ if (!zodSpiral) {
   }
 }
 
+// 4.9 全主题共享树灯带外层（ZOD_Garlands_Outer）vs 蒸汽朋克树腰机械塔（SP_TreeCollar_Root）垂直净空检测
+{
+  const gOuter = zodAssets.treeCelestial?.getObjectByName('ZOD_Garlands_Outer');
+  const gWaist = zodAssets.treeCelestial?.getObjectByName('ZOD_Garlands_Waist');
+  const spCol = spAssets.treeClockwork?.getObjectByName('SP_TreeCollar_Root');
+  if (!gOuter || !gWaist || !spCol) {
+    internalIssues.push({
+      partA: 'ZOD_Garlands_Outer/Waist',
+      partB: 'SP_TreeCollar_Root',
+      depth: 1,
+      reason: '缺少 ZOD_Garlands_Outer / ZOD_Garlands_Waist 或 SP_TreeCollar_Root 拆件节点',
+    });
+  } else {
+    gOuter.updateMatrixWorld(true);
+    spCol.updateMatrixWorld(true);
+    const vG = new THREE.Vector3();
+    let spMinY = Infinity;
+    let spMaxY = -Infinity;
+    spCol.traverse((ch) => {
+      if (!ch.isMesh || !ch.geometry?.attributes?.position) return;
+      const pos = ch.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        vG.fromBufferAttribute(pos, i).applyMatrix4(ch.matrixWorld);
+        if (vG.y < spMinY) spMinY = vG.y;
+        if (vG.y > spMaxY) spMaxY = vG.y;
+      }
+    });
+    let maxGarlandOverlap = -Infinity;
+    let minGap = Infinity;
+    let worstGY = 0;
+    gOuter.traverse((ch) => {
+      if (!ch.isMesh || !ch.geometry?.attributes?.position) return;
+      const pos = ch.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        vG.fromBufferAttribute(pos, i).applyMatrix4(ch.matrixWorld);
+        const gapBelow = spMinY - vG.y;
+        const gapAbove = vG.y - spMaxY;
+        const bestGap = Math.max(gapBelow, gapAbove);
+        if (bestGap < minGap) {
+          minGap = bestGap;
+          worstGY = vG.y;
+        }
+        if (bestGap < 0 && -bestGap > maxGarlandOverlap) {
+          maxGarlandOverlap = -bestGap;
+        }
+      }
+    });
+    if (maxGarlandOverlap > INTERNAL_TOL) {
+      internalIssues.push({
+        partA: 'ZOD_Garlands_Outer',
+        partB: 'SP_TreeCollar_Root',
+        depth: maxGarlandOverlap,
+        reason: `garland-sp-collar overlap=${maxGarlandOverlap.toFixed(3)} at y=${worstGY.toFixed(3)} sp=[${spMinY.toFixed(3)},${spMaxY.toFixed(3)}]`,
+      });
+    } else {
+      console.log(
+        `[全主题灯带vs朋克树腰检测] PASS sp=[${spMinY.toFixed(3)},${spMaxY.toFixed(3)}] minGap=${minGap.toFixed(3)}`
+      );
+    }
+  }
+}
+
 // 去重并按「可见优先 + 穿透深度降序」排序
 const unique = new Map();
 for (const f of allFindings) {

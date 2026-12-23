@@ -189,14 +189,14 @@ export function createLightingAndTime(scene, softDotMap, opts = {}) {
   const paperFillColor = new THREE.Color(0xb6d4ee);
   const spFillTint = new THREE.Color(0x5e8ec9);
 
-  // 星空星座主题：深邃午夜星海靛蓝 + 清晰低雾黑位 + 暖金主光与清冷银蓝强轮廓逆光
-  const zodSkyTop = new THREE.Color(0x050b1c);
-  const zodSkyBottom = new THREE.Color(0x0d1b3a);
-  const zodFog = new THREE.Color(0x09132b);
-  const zodKeyTint = new THREE.Color(0xfff7ec);
-  const zodHemiSky = new THREE.Color(0x5278b8);
-  const zodHemiGround = new THREE.Color(0x162238);
-  const zodFillTint = new THREE.Color(0xa6ceff);
+  // 星空星座主题：清冷蓝紫星月光染雪地，与树体/路灯/木屋/火车暖金光池形成电影级冷暖反差
+  const zodSkyTop = new THREE.Color(0x030714);
+  const zodSkyBottom = new THREE.Color(0x0b1838);
+  const zodFog = new THREE.Color(0x060d24);
+  const zodKeyTint = new THREE.Color(0xcfe0ff);
+  const zodHemiSky = new THREE.Color(0x4b68c4);
+  const zodHemiGround = new THREE.Color(0x1e183c);
+  const zodFillTint = new THREE.Color(0x8eaaff);
 
   function applyHour(hour, world, styleBlend = 0, zodiacBlend = 0) {
     const h = clamp(hour, 6, 24);
@@ -242,8 +242,8 @@ export function createLightingAndTime(scene, softDotMap, opts = {}) {
 
     hemiLight.color.copy(a.hemiSky).lerp(b.hemiSky, t).lerp(spHemiSky, sb * 0.72).lerp(zodHemiSky, zb * 0.80);
     hemiLight.groundColor.copy(a.hemiGround).lerp(b.hemiGround, t).lerp(spHemiGround, sb * 0.72).lerp(zodHemiGround, zb * 0.82);
-    // 压低均质半球环境光，让暗部与金属槽缝真正沉下去
-    hemiLight.intensity = lerp(lerp(a.hemiIntensity, b.hemiIntensity, t), 0.22, zb * 0.88) * lerp(1.0, 0.82, sb);
+    // 星座态适度抬升蓝紫星光半球漫反射，让积雪自然披上一层梦幻星空色调
+    hemiLight.intensity = lerp(lerp(a.hemiIntensity, b.hemiIntensity, t), 0.34, zb * 0.88) * lerp(1.0, 0.82, sb);
 
     fillLight.color.copy(paperFillColor).lerp(spFillTint, sb * 0.65).lerp(zodFillTint, zb * 0.85);
     // 增强冷银蓝侧逆轮廓光，勾勒八芒金星、天文台穹顶与星辰列车棱线

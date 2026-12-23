@@ -307,11 +307,11 @@ function createWatercolorSkyDome() {
         float gDist = dot(d, mwN);
         vec3 flowCoord = vec3(dot(d, mwU) * 3.1, gDist * 5.2, dot(d, mwV) * 3.1);
 
-        // 2. 深普鲁士蓝 -> 午夜靛蓝湿画法水彩天幕基底（覆盖主视角 d.y ∈ [-0.26, +0.12] 渐变带）
+        // 2. 深普鲁士蓝 -> 午夜靛蓝湿画法水彩天幕基底（压深约 20%，增强星钻与银河暗裂隙戏剧反差）
         float skyGrad = smoothstep(-0.28, 0.20, d.y);
-        vec3 cHorizon = toLin(vec3(0.126, 0.184, 0.312));
-        vec3 cMidVoid = toLin(vec3(0.082, 0.128, 0.246));
-        vec3 cZenith  = toLin(vec3(0.044, 0.072, 0.158));
+        vec3 cHorizon = toLin(vec3(0.098, 0.148, 0.268));
+        vec3 cMidVoid = toLin(vec3(0.058, 0.096, 0.198));
+        vec3 cZenith  = toLin(vec3(0.028, 0.050, 0.122));
         vec3 skyBase = mix(cHorizon, cMidVoid, smoothstep(0.0, 0.50, skyGrad));
         skyBase = mix(skyBase, cZenith, smoothstep(0.42, 1.0, skyGrad));
 
@@ -361,21 +361,21 @@ function createWatercolorSkyDome() {
         // 水彩晕边颜料沉淀压暗，勾出有机湿画法层次
         nebCol = mix(nebCol, cEdgePool, bloomRim * 0.34);
 
-        // 5. 银河中脊羽毛状宇宙暗尘裂隙（Great Rift），显著拉开亮云团与暗尘带反差
-        float riftNoise = ridged3(flowCoord * 2.25 + vec3(w1 * 1.20, 3.6, -2.2));
-        float darkRift = smoothstep(0.48, 0.83, riftNoise) * exp(-distW * distW * 130.0);
+        // 5. 银河中脊羽毛状宇宙暗尘裂隙（Great Rift），加深加宽拉出参考图级暗脉对比
+        float riftNoise = ridged3(flowCoord * 2.45 + vec3(w1 * 1.25, 3.6, -2.2));
+        float darkRift = smoothstep(0.42, 0.80, riftNoise) * exp(-distW * distW * 105.0);
 
         float nebAlpha = clamp(
-          bandOuter * (0.24 + bloomLobe * 0.64) + bandMid * (0.30 + fineCloud * 0.52),
+          bandOuter * (0.22 + bloomLobe * 0.66) + bandMid * (0.30 + fineCloud * 0.56),
           0.0,
           0.95
         );
 
-        vec3 col = mix(skyBase, skyBase * 0.38 + nebCol, nebAlpha);
-        // 压入暗尘裂隙（保留水彩深靛底色，避免发黑脏块）
-        col = mix(col, cRiftDark, darkRift * 0.78);
+        vec3 col = mix(skyBase, skyBase * 0.32 + nebCol, nebAlpha);
+        // 压入暗尘裂隙（深靛暗脉而非死黑）
+        col = mix(col, cRiftDark, darkRift * 0.88);
         // 核心极细微局部提亮（保持克制，不触发大面积过曝泛白）
-        col += cCreamGold * (bandCore * goldPocket * (1.0 - darkRift * 0.85) * 0.24);
+        col += cCreamGold * (bandCore * goldPocket * (1.0 - darkRift * 0.88) * 0.28);
 
         // 6. 细腻冷压水彩纸纹颗粒（全 3D 平滑噪声，在星云颜料区更富手感，零方形噪点）
         float paper = (noise3(d * 115.0) * 0.62 + noise3(d * 215.0) * 0.38 - 0.5);
@@ -397,7 +397,7 @@ function createWatercolorSkyDome() {
 /**
  * 构造发丝级纤细发光星座星丝（采用 1.2px 珍珠白金芯 + 柔和香槟金微晕，避免过细亚像素断续或粗灯管感）。
  */
-function createDelicateConstellationLines(lineColor, segs, halfW = 0.092, hdrBoost = 1.32) {
+function createDelicateConstellationLines(lineColor, segs, halfW = 0.092, hdrBoost = 1.56) {
   const positions = [];
   const uvs = [];
   const indices = [];

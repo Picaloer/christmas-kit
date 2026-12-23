@@ -1258,19 +1258,19 @@ export function buildAccordionTreePlazaAsset(
     foldLinesOut.push(edges);
   });
 
-  // InstancedMesh 真实 3D 螺旋垂坠金珠串（一颗颗圆珠替代平滑粗管！同时记录树腰区 y∈[0.96, 2.08] 实例以便朋克态收隐）
+  // InstancedMesh 真实 3D 螺旋垂坠金珠串（加密至 220 颗覆盖全部 7 层；树腰区 y∈[0.96, 2.08] 朋克态自动收隐）
   const WAIST_Y_MIN = 0.96;
   const WAIST_Y_MAX = 2.08;
   const waistInstEntries = []; // { inst, index, x, y, z, baseScale }
-  const beadCount = 140;
-  const beadGeo = new THREE.SphereGeometry(0.036, 7, 7);
+  const beadCount = 220;
+  const beadGeo = new THREE.SphereGeometry(0.033, 7, 7);
   const beadInst = new THREE.InstancedMesh(beadGeo, m.goldFoil, beadCount);
   const dummy = new THREE.Object3D();
   for (let i = 0; i < beadCount; i++) {
     const t = i / (beadCount - 1);
-    const a = t * Math.PI * 10;
-    const y = 0.72 + t * 3.05 + Math.sin(a * 3.5) * 0.055;
-    const r = lerp(1.45, 0.3, t) + 0.045;
+    const a = t * Math.PI * 13;
+    const y = 0.68 + t * 3.16 + Math.sin(a * 3.2) * 0.05;
+    const r = lerp(1.48, 0.28, t) + 0.048;
     const bx = Math.cos(a) * r;
     const bz = Math.sin(a) * r;
     const sc = lerp(1.12, 0.72, t);
@@ -1285,45 +1285,46 @@ export function buildAccordionTreePlazaAsset(
   beadInst.instanceMatrix.needsUpdate = true;
   treeSpinGroup.add(beadInst);
 
-  // 36 颗呼吸彩灯（按 4 色合批为 4 个 InstancedMesh）+ 18 颗带金帽圣诞球（3 个 InstancedMesh）
-  const fairyColors = [0xffd166, 0xff7b6b, 0xfff3c4, 0x80d8ff];
+  // 108 颗全局暖金/奶油白主调呼吸彩灯串（3 倍密度，按 4 色合批；树腰区随朋克态自动收起零穿模）
+  const fairyColors = [0xffd66e, 0xfff3c8, 0xffbe52, 0xff7d62];
   const fairyMats = fairyColors.map((col, ci) => {
     const cMat = new THREE.MeshStandardMaterial({
       color: col,
       emissive: col,
-      emissiveIntensity: 0.9,
-      roughness: 0.2,
+      emissiveIntensity: 1.05,
+      roughness: 0.18,
     });
     treeFairyMats.push({ mat: cMat, phase: ci * 1.4 });
     return cMat;
   });
-  const sharedBulbGeo = new THREE.SphereGeometry(0.06, 7, 6);
+  const sharedBulbGeo = new THREE.SphereGeometry(0.048, 7, 6);
   const bulbGroups = [[], [], [], []];
   const haloSprites = [];
-  for (let i = 0; i < 36; i++) {
-    const t = i / 35;
-    const angle = t * Math.PI * 9.5 + 0.6;
-    const y = 0.72 + t * 3.1;
-    const r = lerp(1.42, 0.28, t) + 0.03;
+  for (let i = 0; i < 108; i++) {
+    const t = i / 107;
+    const strand = i % 2 === 0 ? 0 : Math.PI;
+    const angle = t * Math.PI * 13.5 + strand + 0.35;
+    const y = 0.66 + t * 3.22 + Math.sin(t * Math.PI * 14) * 0.04;
+    const r = lerp(1.48, 0.25, t) + 0.036;
     const ci = i % fairyColors.length;
     const px = Math.cos(angle) * r;
     const pz = Math.sin(angle) * r;
     bulbGroups[ci].push([px, y, pz]);
-    if (i % 6 === 0) {
+    if (i % 5 === 0) {
       const spMat = new THREE.SpriteMaterial({
         map: glowHaloMap,
         color: fairyColors[ci],
         transparent: true,
-        opacity: 0.22,
+        opacity: 0.26,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       });
       const sp = new THREE.Sprite(spMat);
-      sp.scale.set(0.42, 0.42, 1);
+      sp.scale.set(0.38, 0.38, 1);
       sp.position.set(px, y, pz);
       markIgnore(sp);
       treeSpinGroup.add(sp);
-      haloSprites.push({ mat: spMat, phase: i * 0.55, inWaist: y >= WAIST_Y_MIN && y <= WAIST_Y_MAX });
+      haloSprites.push({ mat: spMat, phase: i * 0.48, inWaist: y >= WAIST_Y_MIN && y <= WAIST_Y_MAX });
     }
   }
   bulbGroups.forEach((pts, ci) => {
@@ -1341,36 +1342,55 @@ export function buildAccordionTreePlazaAsset(
     treeSpinGroup.add(inst);
   });
 
-  const ballGeo = new THREE.SphereGeometry(0.095, 8, 8);
-  const capGeo = new THREE.CylinderGeometry(0.032, 0.032, 0.038, 6);
-  const redBalls = new THREE.InstancedMesh(ballGeo, m.crimson, 9);
-  const goldBalls = new THREE.InstancedMesh(ballGeo, m.goldFoil, 9);
-  const ballCaps = new THREE.InstancedMesh(capGeo, m.brass, 18);
-  for (let i = 0; i < 18; i++) {
-    const t = (i + 0.4) / 18;
-    const ang = i * 2.15;
-    const y = 0.88 + t * 2.65;
-    const r = lerp(1.38, 0.42, t);
+  // 30 颗带金帽立体圣诞球（绯红 12 + 香槟金 12 + 冰蓝珍珠 6，错落挂满 7 层）
+  const ballGeo = new THREE.SphereGeometry(0.092, 9, 8);
+  const capGeo = new THREE.CylinderGeometry(0.030, 0.030, 0.036, 6);
+  const pearlBallMat = new THREE.MeshStandardMaterial({ color: 0xe6f2ff, roughness: 0.22, metalness: 0.35 });
+  const redBalls = new THREE.InstancedMesh(ballGeo, m.crimson, 12);
+  const goldBalls = new THREE.InstancedMesh(ballGeo, m.goldFoil, 12);
+  const pearlBalls = new THREE.InstancedMesh(ballGeo, pearlBallMat, 6);
+  const ballCaps = new THREE.InstancedMesh(capGeo, m.brass, 30);
+  let rCnt = 0;
+  let gCnt = 0;
+  let pCnt = 0;
+  for (let i = 0; i < 30; i++) {
+    const t = (i + 0.35) / 30;
+    const ang = i * 2.39996; // 黄金角均匀分布，视觉上不重合不排竖列
+    const y = 0.78 + t * 2.86;
+    const r = lerp(1.42, 0.38, t);
     const bx = Math.cos(ang) * r;
     const bz = Math.sin(ang) * r;
-    const ballInst = i % 2 === 0 ? redBalls : goldBalls;
-    const ballIdx = Math.floor(i / 2);
+    const mod = i % 5;
+    let ballInst;
+    let ballIdx;
+    if (mod === 0 || mod === 2) {
+      ballInst = redBalls;
+      ballIdx = rCnt++;
+    } else if (mod === 1 || mod === 3) {
+      ballInst = goldBalls;
+      ballIdx = gCnt++;
+    } else {
+      ballInst = pearlBalls;
+      ballIdx = pCnt++;
+    }
+    const sc = lerp(1.06, 0.78, t);
     dummy.position.set(bx, y, bz);
-    dummy.scale.setScalar(1);
+    dummy.scale.setScalar(sc);
     dummy.updateMatrix();
     ballInst.setMatrixAt(ballIdx, dummy.matrix);
-    dummy.position.set(bx, y + 0.1, bz);
+    dummy.position.set(bx, y + 0.095 * sc, bz);
     dummy.updateMatrix();
     ballCaps.setMatrixAt(i, dummy.matrix);
     if (y >= WAIST_Y_MIN && y <= WAIST_Y_MAX) {
-      waistInstEntries.push({ inst: ballInst, index: ballIdx, x: bx, y, z: bz, baseScale: 1 });
-      waistInstEntries.push({ inst: ballCaps, index: i, x: bx, y: y + 0.1, z: bz, baseScale: 1 });
+      waistInstEntries.push({ inst: ballInst, index: ballIdx, x: bx, y, z: bz, baseScale: sc });
+      waistInstEntries.push({ inst: ballCaps, index: i, x: bx, y: y + 0.095 * sc, z: bz, baseScale: sc });
     }
   }
   redBalls.instanceMatrix.needsUpdate = true;
   goldBalls.instanceMatrix.needsUpdate = true;
+  pearlBalls.instanceMatrix.needsUpdate = true;
   ballCaps.instanceMatrix.needsUpdate = true;
-  treeSpinGroup.add(redBalls, goldBalls, ballCaps);
+  treeSpinGroup.add(redBalls, goldBalls, pearlBalls, ballCaps);
 
   const topSnowCap = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.28, 10), m.paperSnow);
   topSnowCap.position.y = 4.02;
@@ -1382,16 +1402,16 @@ export function buildAccordionTreePlazaAsset(
   starGroup.add(starOuter, starInner);
   treeSpinGroup.add(topSnowCap, starGroup);
 
-  const starLight = new THREE.PointLight(0xffcf6e, 0.25, 8.0, 1.5);
+  const starLight = new THREE.PointLight(0xffcf6e, 0.25, 9.0, 1.45);
   starLight.position.set(0, 4.3, 0);
   treeWrap.add(starLight);
-  // 星座态压低暖橙泛光倍增，避免把深孔雀青金带与祖母绿树冠洗成灰褐色
-  localLights.push({ light: starLight, day: 0.15, night: 2.8, zodMult: 0.36 });
+  // 星座态保留克制暖金光晕照亮树冠与金盘，避免过强洗灰孔雀青金带
+  localLights.push({ light: starLight, day: 0.25, night: 3.4, zodMult: 0.56 });
 
-  const bodyLight = new THREE.PointLight(0xffb454, 0.1, 6.8, 1.6);
+  const bodyLight = new THREE.PointLight(0xffb85c, 0.15, 7.6, 1.5);
   bodyLight.position.set(0, 2.2, 1.4);
   treeWrap.add(bodyLight);
-  localLights.push({ light: bodyLight, day: 0.0, night: 2.0, zodMult: 0.1 });
+  localLights.push({ light: bodyLight, day: 0.08, night: 2.5, zodMult: 0.26 });
 
   tagLandmark(treeWrap, 'tree');
   tagLandmark(leftPlazaGroup, 'tree');
