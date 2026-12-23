@@ -256,7 +256,8 @@ export function createLightingAndTime(scene, softDotMap, opts = {}) {
       lerp(0.24, 0.14, currentNightFactor) + sb * lerp(0.22, 0.16, currentNightFactor) + zb * lerp(0.42, 0.34, currentNightFactor);
 
     const nightStars = clamp((currentNightFactor - 0.35) / 0.65, 0, 0.95);
-    starMat.opacity = Math.max(nightStars, sb * 0.96, zb * 1.0);
+    // 星空星座主题拥有专属高精 360° 凹弧四芒星钻星场，进入星座态时平滑淡出通用圆点星空避免糊点混叠
+    starMat.opacity = Math.max(nightStars, sb * 0.96) * (1 - zb * 0.96);
 
     // 同步点亮/调暗木屋窗户、路灯、圣诞树与火车暖光点光源
     if (world) {
