@@ -368,6 +368,27 @@ export function createSoundscapeEngine() {
         window.setTimeout(() => playChime(f, 1.35, (idx - 2.5) * 0.2, 0.12), idx * 95);
       });
     },
+    /** 播放糖果姜饼风格转换轻快钢片琴八音盒琶音 */
+    playCandyMorph(toCandy = true) {
+      if (!ensureContext() || !state.enabled) return;
+      const notes = toCandy
+        ? [659.25, 783.99, 1046.5, 1318.5, 1567.98, 2093.0]
+        : [1567.98, 1318.5, 1046.5, 783.99, 659.25];
+      notes.forEach((f, idx) => {
+        window.setTimeout(() => playChime(f, 0.95, (idx - 2.5) * 0.18, 0.11), idx * 78);
+      });
+    },
+    /** 播放水墨雪韵风格转换中国五声羽调古筝/编磬泛音 */
+    playInkWinterMorph(toInk = true) {
+      if (!ensureContext() || !state.enabled) return;
+      // 宫商角徵羽五声音阶（C5-D5-E5-G5-A5-C6）
+      const notes = toInk
+        ? [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5]
+        : [1046.5, 880.0, 783.99, 659.25, 587.33, 523.25];
+      notes.forEach((f, idx) => {
+        window.setTimeout(() => playChime(f, 1.55, (idx - 2.5) * 0.22, 0.12), idx * 115);
+      });
+    },
     updateSpatial,
     drawWaveform,
     dispose() {

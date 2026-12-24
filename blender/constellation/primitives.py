@@ -121,13 +121,25 @@ def add_extruded_tube_along_points(
         tx, ty, tz = p_next[0] - p_prev[0], p_next[1] - p_prev[1], p_next[2] - p_prev[2]
         tlen = math.sqrt(tx * tx + ty * ty + tz * tz) + 1e-8
         tx, ty, tz = tx / tlen, ty / tlen, tz / tlen
-        rlen = math.hypot(px, py) + 1e-8
-        nx, ny, nz = px / rlen, py / rlen, 0.0
+        rlen = math.hypot(px, py)
+        if rlen < 1e-4:
+            # 当曲线点落在 Z 轴上时（如垂直灯柱/拐杖糖杆身），回退至 +X 法向避免截面半径坍缩为零
+            nx, ny, nz = 1.0, 0.0, 0.0
+        else:
+            nx, ny, nz = px / rlen, py / rlen, 0.0
+        # 若切线与参考法向近乎平行，切换参考法向防止叉积退化
+        dot_tn = tx * nx + ty * ny + tz * nz
+        if abs(dot_tn) > 0.92:
+            nx, ny, nz = 0.0, 1.0, 0.0
         bx = ty * nz - tz * ny
         by = tz * nx - tx * nz
         bz = tx * ny - ty * nx
         blen = math.sqrt(bx * bx + by * by + bz * bz) + 1e-8
         bx, by, bz = bx / blen, by / blen, bz / blen
+        # 正交化 nx,ny,nz = B x T，保证每个拐角截面都是标准正圆
+        nx = by * tz - bz * ty
+        ny = bz * tx - bx * tz
+        nz = bx * ty - by * tx
         ring = []
         for s in range(sides):
             ang = (s / sides) * math.pi * 2.0

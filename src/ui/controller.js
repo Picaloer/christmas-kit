@@ -212,7 +212,7 @@ export function buildAppUI(rootEl) {
                 <span class="phase-tag" id="theme-phase-tag">童话纸艺</span>
               </div>
 
-              <div class="btn-pair btn-trio">
+              <div class="btn-themes">
                 <button type="button" class="secondary-btn is-full is-active" data-theme-btn="papercraft">
                   <span>童话纸艺</span>
                 </button>
@@ -221,6 +221,12 @@ export function buildAppUI(rootEl) {
                 </button>
                 <button type="button" class="secondary-btn is-full" data-theme-btn="constellation">
                   <span>星空星座</span>
+                </button>
+                <button type="button" class="secondary-btn is-full" data-theme-btn="candyland">
+                  <span>糖果姜饼</span>
+                </button>
+                <button type="button" class="secondary-btn is-full" data-theme-btn="inkwinter">
+                  <span>水墨雪韵</span>
                 </button>
               </div>
 
@@ -572,21 +578,34 @@ export function buildAppUI(rootEl) {
     /** 更新场景风格过渡进度与顶栏/右侧按钮激活状态 */
     syncThemeUI(progress, phaseLabel, activeThemeId = 'papercraft') {
       const pct = Math.round(Math.max(0, Math.min(1, progress)) * 100);
-      const isSteam = activeThemeId === 'steampunk' && progress >= 0.5;
-      const isZod = activeThemeId === 'constellation' && progress >= 0.5;
-      const styleKey = isZod ? 'constellation' : isSteam ? 'steampunk' : 'papercraft';
+      const isStyle = activeThemeId !== 'papercraft' && progress >= 0.5;
+      const styleKey = isStyle ? activeThemeId : 'papercraft';
+      const defaultLabels = {
+        papercraft: '童话纸艺',
+        steampunk: '蒸汽朋克',
+        constellation: '星空星座',
+        candyland: '糖果姜饼',
+        inkwinter: '水墨雪韵',
+      };
+      const nextBtnLabels = {
+        papercraft: '蒸汽朋克',
+        steampunk: '星空星座',
+        constellation: '糖果姜饼',
+        candyland: '水墨雪韵',
+        inkwinter: '还原纸艺',
+      };
       const shell = q('.app-shell');
       if (shell) shell.dataset.style = styleKey;
       q('#slider-theme-morph').value = String(pct);
       q('#val-theme-morph').textContent = `${pct}%`;
-      q('#theme-phase-tag').textContent = phaseLabel || (isZod ? '星空星座' : isSteam ? '蒸汽朋克' : '童话纸艺');
+      q('#theme-phase-tag').textContent = phaseLabel || defaultLabels[styleKey] || '童话纸艺';
       rootEl.querySelectorAll('[data-theme-btn]').forEach((b) => {
         b.classList.toggle('is-active', b.dataset.themeBtn === styleKey);
       });
       const topBtn = q('#btn-toggle-theme');
       if (topBtn) {
-        topBtn.classList.toggle('is-active', isSteam || isZod);
-        const label = isZod ? '还原纸艺' : isSteam ? '星空星座' : '蒸汽朋克';
+        topBtn.classList.toggle('is-active', isStyle);
+        const label = nextBtnLabels[styleKey] || '切换主题';
         topBtn.innerHTML = `${icon('spark')}<span class="pill-label">${label}</span>`;
       }
     },

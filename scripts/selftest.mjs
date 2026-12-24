@@ -14,7 +14,14 @@ import {
   computePopUpKinematics,
 } from '../src/utils/math.js';
 import { LANDMARKS, EXPLODED_LAYERS, getLandmarkIllustration } from '../src/data/landmarks.js';
-import { SCENE_THEMES, computeSteampunkMorphWaves, computeConstellationMorphWaves, getMorphPhaseLabel } from '../src/scene/themeRegistry.js';
+import {
+  SCENE_THEMES,
+  computeSteampunkMorphWaves,
+  computeConstellationMorphWaves,
+  computeCandylandMorphWaves,
+  computeInkwinterMorphWaves,
+  getMorphPhaseLabel,
+} from '../src/scene/themeRegistry.js';
 
 // 数学基础与边界测试
 assert.equal(clamp(-5, 0, 10), 0);
@@ -81,13 +88,36 @@ assert.equal(computePopUpKinematics(0).itemsVisible, false, '0° 合拢时所有
 assert.ok(Math.abs(computePopUpKinematics(90).spineCenterRotZ + Math.PI / 4) < 1e-6, '90° 时圣诞树须倾斜 -45°');
 assert.ok(Math.abs(computePopUpKinematics(180).leftHingeRotZ) < 1e-6, '180° 时左页须完全平铺');
 
-// 场景风格主题注册与蒸汽朋克/星空星座过渡波次断言
-assert.ok(SCENE_THEMES.length >= 3, '至少应注册童话纸艺、蒸汽朋克与星空星座 3 套主题');
+// 场景风格主题注册与 5 主题过渡波次断言
+assert.ok(SCENE_THEMES.length >= 5, '至少应注册童话纸艺、蒸汽朋克、星空星座、糖果姜饼与水墨雪韵 5 套主题');
 assert.ok(
   SCENE_THEMES.some((t) => t.id === 'papercraft') &&
     SCENE_THEMES.some((t) => t.id === 'steampunk') &&
-    SCENE_THEMES.some((t) => t.id === 'constellation')
+    SCENE_THEMES.some((t) => t.id === 'constellation') &&
+    SCENE_THEMES.some((t) => t.id === 'candyland') &&
+    SCENE_THEMES.some((t) => t.id === 'inkwinter')
 );
+const c0 = computeCandylandMorphWaves(0);
+const cMid = computeCandylandMorphWaves(0.54);
+const c1 = computeCandylandMorphWaves(1);
+assert.equal(c0.core, 0, 'p=0 时糖果姜饼核心权重必须为 0');
+assert.equal(c1.core, 1, 'p=1 时糖果姜饼核心权重必须为 1');
+assert.equal(c1.topper, 1, 'p=1 时棒棒糖星冠必须完全展开');
+assert.equal(c1.aerial, 1, 'p=1 时糖霜热气球必须完全升空');
+assert.equal(c1.trainCandy, 1, 'p=1 时糖果专列必须完全接管');
+assert.ok(cMid.trainPaper + cMid.trainCandy > 0.35, '糖果列车交接期应保持可见衔接无断档');
+assert.equal(getMorphPhaseLabel(1, 'candyland'), '糖果姜饼');
+
+const ink0 = computeInkwinterMorphWaves(0);
+const inkMid = computeInkwinterMorphWaves(0.54);
+const ink1 = computeInkwinterMorphWaves(1);
+assert.equal(ink0.core, 0, 'p=0 时水墨雪韵核心权重必须为 0');
+assert.equal(ink1.core, 1, 'p=1 时水墨雪韵核心权重必须为 1');
+assert.equal(ink1.topper, 1, 'p=1 时六角宫灯树冠必须完全展开');
+assert.equal(ink1.aerial, 1, 'p=1 时立体孔明灯必须完全升浮');
+assert.equal(ink1.trainInk, 1, 'p=1 时朱砂飞檐专列必须完全接管');
+assert.ok(inkMid.trainPaper + inkMid.trainInk > 0.35, '水墨列车交接期应保持可见衔接无断档');
+assert.equal(getMorphPhaseLabel(1, 'inkwinter'), '水墨雪韵');
 const z0 = computeConstellationMorphWaves(0);
 const zMid = computeConstellationMorphWaves(0.54);
 const z1 = computeConstellationMorphWaves(1);

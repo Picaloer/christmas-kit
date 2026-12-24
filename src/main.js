@@ -9,8 +9,15 @@ import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { createCraftMaterialLibrary } from './textures/craftMaterials.js';
 import { createBookAndDesk, BOOK_HALF_W, BOOK_DEPTH } from './scene/bookAndDesk.js';
 import { createDioramaWorld } from './scene/dioramaWorld.js';
-import { loadHeroGlbAssets, loadSteampunkGlbAssets, loadConstellationGlbAssets, batchStaticGroup } from './scene/glbAssetLoader.js';
-import { getMorphPhaseLabel } from './scene/themeRegistry.js';
+import {
+  loadHeroGlbAssets,
+  loadSteampunkGlbAssets,
+  loadConstellationGlbAssets,
+  loadCandylandGlbAssets,
+  loadInkwinterGlbAssets,
+  batchStaticGroup,
+} from './scene/glbAssetLoader.js';
+import { SCENE_THEMES, getMorphPhaseLabel } from './scene/themeRegistry.js';
 import { createLightingAndTime } from './scene/lightingAndTime.js';
 import { createPostFX } from './scene/postfx.js';
 import { createSoundscapeEngine } from './audio/soundscape.js';
@@ -146,10 +153,12 @@ async function bootstrap() {
       return null;
     }
   };
-  const [glbAssets, steampunkAssets, constellationAssets, studioEnvRT] = await Promise.all([
+  const [glbAssets, steampunkAssets, constellationAssets, candylandAssets, inkwinterAssets, studioEnvRT] = await Promise.all([
     loadHeroGlbAssets('./assets/models/', maxAniso),
     loadSteampunkGlbAssets('./assets/models/', maxAniso),
     loadConstellationGlbAssets('./assets/models/', maxAniso, { isMobile: isMobileDevice }),
+    loadCandylandGlbAssets('./assets/models/', maxAniso, { isMobile: isMobileDevice }),
+    loadInkwinterGlbAssets('./assets/models/', maxAniso, { isMobile: isMobileDevice }),
     loadStudioEnv(),
   ]);
   const activeDefaultEnv = studioEnvRT ? studioEnvRT.texture : fallbackEnvRT.texture;
@@ -158,8 +167,10 @@ async function bootstrap() {
     fallbackEnvRT.dispose();
   }
   pmrem.dispose();
-  const syncThemeEnv = (zodP) => {
-    const nextEnv = zodP >= 0.35 ? zodEnvRT.texture : activeDefaultEnv;
+  const syncThemeEnv = (zodP, cndP = 0, inkP = 0) => {
+    // 星空星座、糖果姜饼、水墨雪韵使用纯净中性棚拍反射，确保奶油糖霜与宣纸青瓷零琥珀偏色
+    const useNeutral = Math.max(zodP, cndP, inkP) >= 0.35;
+    const nextEnv = useNeutral ? zodEnvRT.texture : activeDefaultEnv;
     if (scene.environment !== nextEnv) scene.environment = nextEnv;
   };
   const world = createDioramaWorld(
@@ -172,7 +183,9 @@ async function bootstrap() {
     },
     glbAssets,
     steampunkAssets,
-    constellationAssets
+    constellationAssets,
+    candylandAssets,
+    inkwinterAssets
   );
   const lighting = createLightingAndTime(scene, matLib.softDotMap, { isMobile: isMobileDevice });
   const postfx = createPostFX(renderer, scene, camera);
@@ -237,10 +250,16 @@ async function bootstrap() {
     contextLost: isContextLost,
   });
 
-  // 5. 核心运行时状态
-  let currentHour = 14.2;
-  let bookAngle = 52; // 首次加载时自动从 52° 利落展开至 180°
-  let bookAnim = { active: true, from: 52, to: 180, t: 0, dur: 1.45 };
+  // 5. 核心运行时状态（支持可选 URL 直达参数 ?theme=<id>&hour=<6..24>）
+  const urlParams = new URLSearchParams(window.location.search);
+  const urlHour = Number(urlParams.get('hour'));
+  const urlTheme = (urlParams.get('theme') || '').trim().toLowerCase();
+  const validInitTheme = SCENE_THEMES.some((t) => t.id === urlTheme) ? urlTheme : '';
+  let currentHour = Number.isFinite(urlHour) && urlHour >= 6 && urlHour <= 24 ? urlHour : 14.2;
+  let bookAngle = validInitTheme ? 180 : 52; // 默认开场从 52° 利落展开至 180°；直达主题时直接平展就绪
+  let bookAnim = validInitTheme
+    ? { active: false, from: 180, to: 180, t: 1, dur: 1.45 }
+    : { active: true, from: 52, to: 180, t: 0, dur: 1.45 };
   let camAnim = null;
   let selectedId = null;
   let blueprintVisible = false;
@@ -250,16 +269,34 @@ async function bootstrap() {
   let tourTimer = 0;
   let pointerDownPos = { x: 0, y: 0 };
 
-  let nightFactor = lighting.applyHour(currentHour, world, world.state.steampunkProgress, world.state.constellationProgress);
+  if (validInitTheme && validInitTheme !== 'papercraft') {
+    world.setThemeProgress(1.0, validInitTheme);
+    syncThemeEnv(world.state.constellationProgress, world.state.candylandProgress, world.state.inkwinterProgress);
+  }
+  let nightFactor = lighting.applyHour(
+    currentHour,
+    world,
+    world.state.steampunkProgress,
+    world.state.constellationProgress,
+    world.state.candylandProgress,
+    world.state.inkwinterProgress
+  );
+  if (validInitTheme && validInitTheme !== 'papercraft') {
+    renderer.toneMappingExposure = 1.06;
+  }
   let currentKin = book.updateOpenAngle(bookAngle);
   world.state.openAngleDeg = bookAngle;
-  // 预热编译全部着色器（含蒸汽朋克 & 星空星座材质），消除首次切换时的同步编译卡顿
+  // 预热编译全部着色器（含全部 5 套主题材质），消除首次切换时的同步编译卡顿
   world.setSteampunkPrewarmVisible(true);
   renderer.compile(scene, camera);
   world.setSteampunkPrewarmVisible(false);
   ui.syncTimeUI(currentHour);
   ui.syncBookUI(180);
-  ui.syncThemeUI(0, getMorphPhaseLabel(0), 'papercraft');
+  ui.syncThemeUI(
+    world.state.themeProgress,
+    getMorphPhaseLabel(world.state.themeProgress, world.state.activeStyleId),
+    world.state.themeId
+  );
 
   /** 将相机距离线性换算为 1.0x~10.0x 缩放倍率 */
   function getZoomFactor() {
@@ -386,25 +423,36 @@ async function bootstrap() {
     selectLandmark(lm.id);
   }
 
+  /** 统一同步当前 5 主题的光照、环境贴图与曝光参数 */
+  function syncThemeLighting() {
+    const sp = world.state.steampunkProgress;
+    const zod = world.state.constellationProgress;
+    const cnd = world.state.candylandProgress;
+    const ink = world.state.inkwinterProgress;
+    syncThemeEnv(zod, cnd, ink);
+    nightFactor = lighting.applyHour(currentHour, world, sp, zod, cnd, ink);
+    renderer.toneMappingExposure = lerp(0.94, 1.06, Math.max(sp, zod, cnd, ink));
+    postfx.setBloomForNight(nightFactor);
+  }
+
   /** 设置昼夜时间线并更新光照与暖光辉光强度 */
   function setHour(hour) {
     currentHour = clamp(hour, 6, 24);
-    syncThemeEnv(world.state.constellationProgress);
-    nightFactor = lighting.applyHour(currentHour, world, world.state.steampunkProgress, world.state.constellationProgress);
-    renderer.toneMappingExposure = lerp(0.94, 1.06, Math.max(world.state.steampunkProgress, world.state.constellationProgress));
-    postfx.setBloomForNight(nightFactor);
+    syncThemeLighting();
     ui.syncTimeUI(currentHour);
   }
   postfx.setBloomForNight(nightFactor);
 
-  /** 触发场景风格平滑过渡（童话纸艺 ↔ 蒸汽朋克 ↔ 星空星座） */
+  /** 触发场景风格平滑过渡（童话纸艺 ↔ 蒸汽朋克 ↔ 星空星座 ↔ 糖果姜饼 ↔ 水墨雪韵） */
   function switchTheme(themeId) {
-    if (themeId === 'steampunk' && !world.steampunkAvailable) {
-      ui.showToast('蒸汽朋克模型包未加载（请通过本地 HTTP 服务打开）');
-      return;
-    }
-    if (themeId === 'constellation' && !world.constellationAvailable) {
-      ui.showToast('星空星座模型包未加载（请通过本地 HTTP 服务打开）');
+    const availMap = {
+      steampunk: world.steampunkAvailable,
+      constellation: world.constellationAvailable,
+      candyland: world.candylandAvailable,
+      inkwinter: world.inkwinterAvailable,
+    };
+    if (themeId !== 'papercraft' && !availMap[themeId]) {
+      ui.showToast('该主题模型包未加载（请通过本地 HTTP 服务打开）');
       return;
     }
     if (bookAngle < 150) animateBookTo(180, 1.35);
@@ -415,6 +463,12 @@ async function bootstrap() {
     } else if (themeId === 'steampunk') {
       audio.playClockworkMorph(true);
       ui.showToast('正在启动发条机械，过渡至蒸汽朋克场景…');
+    } else if (themeId === 'candyland') {
+      audio.playCandyMorph(true);
+      ui.showToast('正在凝结奶油糖霜与棒棒糖，过渡至糖果姜饼仙境…');
+    } else if (themeId === 'inkwinter') {
+      audio.playInkWinterMorph(true);
+      ui.showToast('正在铺展宣纸山水与红灯笼，过渡至水墨雪韵冬景…');
     } else {
       audio.playCelestialMorph(false);
       ui.showToast('正在收起主题机关，还原童话纸艺圣诞…');
@@ -423,10 +477,17 @@ async function bootstrap() {
   }
 
   function cycleNextTheme() {
-    const cur = world.state.themeId;
-    if (cur === 'papercraft') switchTheme(world.steampunkAvailable ? 'steampunk' : 'constellation');
-    else if (cur === 'steampunk') switchTheme(world.constellationAvailable ? 'constellation' : 'papercraft');
-    else switchTheme('papercraft');
+    const avail = SCENE_THEMES.map((t) => t.id).filter(
+      (id) =>
+        id === 'papercraft' ||
+        (id === 'steampunk' && world.steampunkAvailable) ||
+        (id === 'constellation' && world.constellationAvailable) ||
+        (id === 'candyland' && world.candylandAvailable) ||
+        (id === 'inkwinter' && world.inkwinterAvailable)
+    );
+    const idx = avail.indexOf(world.state.themeId);
+    const nextId = avail[(idx + 1) % avail.length];
+    switchTheme(nextId);
   }
 
   /** 触发地标专属机关与音效 */
@@ -464,13 +525,15 @@ async function bootstrap() {
   el.sliderThemeMorph.addEventListener('input', (e) => {
     const p = Number(e.target.value) / 100;
     const styleId = world.state.activeStyleId || 'steampunk';
-    if (styleId === 'steampunk' && !world.steampunkAvailable && p > 0) return;
-    if (styleId === 'constellation' && !world.constellationAvailable && p > 0) return;
+    const availMap = {
+      steampunk: world.steampunkAvailable,
+      constellation: world.constellationAvailable,
+      candyland: world.candylandAvailable,
+      inkwinter: world.inkwinterAvailable,
+    };
+    if (!availMap[styleId] && p > 0) return;
     world.setThemeProgress(p, styleId);
-    syncThemeEnv(world.state.constellationProgress);
-    nightFactor = lighting.applyHour(currentHour, world, world.state.steampunkProgress, world.state.constellationProgress);
-    renderer.toneMappingExposure = lerp(0.94, 1.06, Math.max(world.state.steampunkProgress, world.state.constellationProgress));
-    postfx.setBloomForNight(nightFactor);
+    syncThemeLighting();
     ui.syncThemeUI(p, getMorphPhaseLabel(p, styleId), world.state.themeId);
   });
   el.btnToggleBook.addEventListener('click', () => {
@@ -924,15 +987,19 @@ async function bootstrap() {
 
     const prevSp = world.state.steampunkProgress;
     const prevZod = world.state.constellationProgress;
+    const prevCnd = world.state.candylandProgress;
+    const prevInk = world.state.inkwinterProgress;
     lighting.update(elapsed);
     world.update(dt, elapsed, nightFactor, currentKin);
-    if (Math.abs(world.state.steampunkProgress - prevSp) > 1e-5 || Math.abs(world.state.constellationProgress - prevZod) > 1e-5) {
+    if (
+      Math.abs(world.state.steampunkProgress - prevSp) > 1e-5 ||
+      Math.abs(world.state.constellationProgress - prevZod) > 1e-5 ||
+      Math.abs(world.state.candylandProgress - prevCnd) > 1e-5 ||
+      Math.abs(world.state.inkwinterProgress - prevInk) > 1e-5
+    ) {
       const mp = world.state.themeProgress;
       const activeStyle = world.state.activeStyleId;
-      syncThemeEnv(world.state.constellationProgress);
-      nightFactor = lighting.applyHour(currentHour, world, world.state.steampunkProgress, world.state.constellationProgress);
-      renderer.toneMappingExposure = lerp(0.94, 1.06, Math.max(world.state.steampunkProgress, world.state.constellationProgress));
-    postfx.setBloomForNight(nightFactor);
+      syncThemeLighting();
       // 过渡期间节流更新 DOM（~65ms），到达终点立刻同步精确值
       if (!world.state.themeAnimActive || nowMs - lastHudSync > 65) {
         lastHudSync = nowMs;

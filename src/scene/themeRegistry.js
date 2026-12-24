@@ -1,10 +1,11 @@
 /**
  * 模块职责：可扩展的多风格场景主题注册表与分阶段过渡波次编排（纯逻辑层，无 DOM/WebGL 依赖）。
  * 设计说明（类比 Python/Go）：
- *   - SCENE_THEMES 用于注册所有场景风格（papercraft / steampunk / constellation），
- *     后续新增赛博朋克/糖果童话/水墨冬景等只需追加条目与对应 Layer；
- *   - computeSteampunkMorphWaves(p) / computeConstellationMorphWaves(p) 将单一归一化进度 p ∈ [0, 1]
- *     拆解为错峰过渡曲线，保证每个地标按清晰波次切换且火车交接无空窗断档。
+ *   - SCENE_THEMES 注册全部 5 套场景风格：
+ *       papercraft（童话纸艺）/ steampunk（蒸汽朋克）/ constellation（星空星座）/
+ *       candyland（糖果姜饼）/ inkwinter（水墨雪韵）；
+ *   - compute*MorphWaves(p) 将单一归一化进度 p ∈ [0, 1] 拆解为错峰过渡曲线，
+ *     保证每个地标按清晰波次切换且火车交接无空窗断档。
  */
 import { clamp, smoothstep } from '../utils/math.js';
 
@@ -31,7 +32,24 @@ export const SCENE_THEMES = [
     subtitle: '星轨天盘 · 天文小屋与银河列车',
     accent: '#5a78c8',
   },
+  {
+    id: 'candyland',
+    name: '糖果姜饼仙境',
+    shortName: '糖果姜饼',
+    subtitle: '焦糖姜饼 · 拐杖糖与马卡龙气球',
+    accent: '#c85076',
+  },
+  {
+    id: 'inkwinter',
+    name: '水墨雪韵冬景',
+    shortName: '水墨雪韵',
+    subtitle: '宣纸青绿 · 朱砂飞檐与孔明灯',
+    accent: '#b4322a',
+  },
 ];
+
+/** 非纸艺风格主题 ID 列表（均通过独立 Layer 从纸艺基座平滑变形） */
+export const STYLE_THEME_IDS = ['steampunk', 'constellation', 'candyland', 'inkwinter'];
 
 /**
  * 将全局过渡进度 p ∈ [0, 1] 映射为蒸汽朋克各机械波次的局部权重 [0, 1]。
@@ -74,26 +92,80 @@ export function computeSteampunkMorphWaves(progress) {
 export function computeConstellationMorphWaves(progress) {
   const p = clamp(progress, 0, 1);
   return {
-    /** 午夜靛蓝星夜与书封深蓝烫金过渡权重 */
     atmosphere: smoothstep(0.0, 0.45, p),
-    /** 十二宫星盘底座半环与绕树螺旋金带展开权重 */
+    core: smoothstep(0.04, 0.38, p),
+    treeStarOut: 1 - smoothstep(0.12, 0.32, p),
+    topper: smoothstep(0.22, 0.56, p),
+    pond: smoothstep(0.16, 0.54, p),
+    buildings: smoothstep(0.26, 0.70, p),
+    market: smoothstep(0.28, 0.64, p),
+    trainPaper: 1 - smoothstep(0.42, 0.62, p),
+    trainZodiac: smoothstep(0.46, 0.74, p),
+    sky: smoothstep(0.40, 0.96, p),
+  };
+}
+
+/**
+ * 将全局过渡进度 p ∈ [0, 1] 映射为糖果姜饼仙境各甜点波次的局部权重 [0, 1]。
+ * @param {number} progress [0, 1]（0=纯童话纸艺，1=纯糖果姜饼）
+ */
+export function computeCandylandMorphWaves(progress) {
+  const p = clamp(progress, 0, 1);
+  return {
+    /** 草莓棉花糖暖光与书封焦糖莓色融合权重 */
+    atmosphere: smoothstep(0.0, 0.45, p),
+    /** 薄荷旋转底座半环与拐杖糖螺旋丝带展开权重 */
     core: smoothstep(0.04, 0.38, p),
     /** 原纸艺五角星退场权重 */
     treeStarOut: 1 - smoothstep(0.12, 0.32, p),
-    /** 树顶八芒金星与倾斜星轨环展开权重 */
+    /** 树顶漩涡棒棒糖星冠展开权重 */
     topper: smoothstep(0.22, 0.56, p),
-    /** 冰湖冰下发光星图显现权重 */
+    /** 冰湖薄荷热可可漩涡纹显现权重 */
     pond: smoothstep(0.16, 0.54, p),
-    /** 天文台小屋穹顶、木马星穹顶棚、星辰飞马与天文台风车切换权重 */
+    /** 姜饼小屋、马卡龙木马、姜饼人守卫与威化风车切换权重 */
     buildings: smoothstep(0.26, 0.70, p),
-    /** 冬日市集 4 根原木灯柱原位替换星辉灯柱权重 */
+    /** 冬日市集 4 根原木灯柱原位替换拐杖糖灯柱权重 */
     market: smoothstep(0.28, 0.64, p),
     /** 原纸艺列车退场权重 */
     trainPaper: 1 - smoothstep(0.42, 0.62, p),
-    /** 午夜蓝星辰列车接管权重（与纸艺车饱满交叠无断档） */
-    trainZodiac: smoothstep(0.46, 0.74, p),
-    /** 远景银河星云、星座连线与流星雨显现权重 */
-    sky: smoothstep(0.40, 0.96, p),
+    /** 薄荷姜饼糖果专列接管权重（与纸艺车饱满交叠无断档） */
+    trainCandy: smoothstep(0.46, 0.74, p),
+    /** 三只高空糖霜马卡龙热气球升空权重 */
+    aerial: smoothstep(0.52, 0.98, p),
+    /** 360° 棉花糖天空、甜点城堡与棒棒糖远景显现权重 */
+    sky: smoothstep(0.28, 0.90, p),
+  };
+}
+
+/**
+ * 将全局过渡进度 p ∈ [0, 1] 映射为水墨雪韵冬景各画卷波次的局部权重 [0, 1]。
+ * @param {number} progress [0, 1]（0=纯童话纸艺，1=纯水墨雪韵）
+ */
+export function computeInkwinterMorphWaves(progress) {
+  const p = clamp(progress, 0, 1);
+  return {
+    /** 宣纸青绿光影与墨青书封过渡权重 */
+    atmosphere: smoothstep(0.0, 0.45, p),
+    /** 青瓷八卦底座半环与朱砂鎏金祥云丝带展开权重 */
+    core: smoothstep(0.04, 0.38, p),
+    /** 原纸艺五角星退场权重 */
+    treeStarOut: 1 - smoothstep(0.12, 0.32, p),
+    /** 树顶六角御制宫灯与玉环展开权重 */
+    topper: smoothstep(0.22, 0.56, p),
+    /** 冰湖水墨波纹与双尾锦鲤显现权重 */
+    pond: smoothstep(0.16, 0.54, p),
+    /** 东方亭阁小屋、八角飞檐木马、丹顶仙鹤与宝塔风车切换权重 */
+    buildings: smoothstep(0.26, 0.70, p),
+    /** 冬日市集 4 根原木灯柱原位替换朱砂宫灯柱权重 */
+    market: smoothstep(0.28, 0.64, p),
+    /** 原纸艺列车退场权重 */
+    trainPaper: 1 - smoothstep(0.42, 0.62, p),
+    /** 朱砂飞檐瑞雪专列接管权重 */
+    trainInk: smoothstep(0.46, 0.74, p),
+    /** 三盏高空立体孔明灯升浮权重 */
+    aerial: smoothstep(0.52, 0.98, p),
+    /** 360° 千里江山水墨远山、流云与祈福孔明灯海显现权重 */
+    sky: smoothstep(0.28, 0.90, p),
   };
 }
 
@@ -112,6 +184,22 @@ export function getMorphPhaseLabel(progress, themeId = 'steampunk') {
     if (p < 0.80) return '星辰接轨';
     if (p < 0.96) return '银河降临';
     return '星空星座';
+  }
+  if (themeId === 'candyland') {
+    if (p < 0.22) return '糖霜初凝';
+    if (p < 0.42) return '彩糖缠树';
+    if (p < 0.62) return '姜饼落成';
+    if (p < 0.80) return '甜点发车';
+    if (p < 0.96) return '气球升空';
+    return '糖果姜饼';
+  }
+  if (themeId === 'inkwinter') {
+    if (p < 0.22) return '铺纸研墨';
+    if (p < 0.42) return '祥云绕松';
+    if (p < 0.62) return '飞檐亭起';
+    if (p < 0.80) return '朱砂瑞车';
+    if (p < 0.96) return '明灯入画';
+    return '水墨雪韵';
   }
   if (p < 0.22) return '发条觉醒';
   if (p < 0.42) return '齿轮延展';

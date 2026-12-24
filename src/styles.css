@@ -148,6 +148,53 @@ input {
   color: #f4f7ff;
   border-color: transparent;
 }
+/* 糖果姜饼主题微调：草莓覆盆子莓红 + 奶油暖粉强调色 */
+.app-shell[data-style="candyland"] {
+  --amber-glow: #ec86a8;
+}
+.app-shell[data-style="candyland"] #btn-toggle-theme.is-active,
+.app-shell[data-style="candyland"] [data-theme-btn="candyland"].is-active {
+  background: #b84266;
+  border-color: #f49ab6;
+  color: #fff6f8;
+}
+[data-theme-btn="candyland"].is-active {
+  background: #b84266;
+  color: #fff6f8;
+  border-color: transparent;
+}
+/* 水墨雪韵主题微调：朱砂宫红 + 古金强调色 */
+.app-shell[data-style="inkwinter"] {
+  --amber-glow: #dfb052;
+}
+.app-shell[data-style="inkwinter"] #btn-toggle-theme.is-active,
+.app-shell[data-style="inkwinter"] [data-theme-btn="inkwinter"].is-active {
+  background: #a42a24;
+  border-color: #e4b862;
+  color: #fff6ea;
+}
+[data-theme-btn="inkwinter"].is-active {
+  background: #a42a24;
+  color: #fff6ea;
+  border-color: transparent;
+}
+/* 5 主题均衡双排栅格：首排 3 项（各占 2 列）、次排 2 项（各占 3 列），填满侧栏无孤项 */
+.btn-themes {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+  margin-top: var(--s-1);
+}
+.btn-themes .secondary-btn {
+  grid-column: span 2;
+  padding-left: 4px;
+  padding-right: 4px;
+  font-size: 12px;
+}
+.btn-themes .secondary-btn:nth-child(4),
+.btn-themes .secondary-btn:nth-child(5) {
+  grid-column: span 3;
+}
 .btn-trio {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

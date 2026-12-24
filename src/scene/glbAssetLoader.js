@@ -36,6 +36,20 @@ export const CONSTELLATION_GLB_FILES = {
   carouselWindmill: 'zod_carousel_windmill.glb',
 };
 
+export const CANDYLAND_GLB_FILES = {
+  treeCandy: 'cnd_tree_candy.glb',
+  train: 'cnd_train.glb',
+  cottageKit: 'cnd_cottage_kit.glb',
+  carouselWindmill: 'cnd_carousel_windmill.glb',
+};
+
+export const INKWINTER_GLB_FILES = {
+  treeInkwinter: 'ink_tree_inkwinter.glb',
+  train: 'ink_train.glb',
+  cottageKit: 'ink_cottage_kit.glb',
+  carouselWindmill: 'ink_carousel_windmill.glb',
+};
+
 /**
  * 不可向上合并进父节点的动画/查询/克隆边界（精确正则匹配，绝不误伤子节点如 Market_Stall_Bakery_Post_0）。
  */
@@ -82,6 +96,36 @@ const PROTECTED_PATTERNS = [
   /^ZOD_Market_StarPole$/,
   /^ZOD_Pegasus_Root$/,
   /^ZOD_Peg_Wing[LR]$/,
+  // cnd_*.glb 糖果姜饼资产拆件与动画边界
+  /^CND_TreePlaza_(Left|Right)$/,
+  /^CND_TreeSpiral_Root$/,
+  /^CND_CandyTopper_Root$/,
+  /^CND_Top_Lollipop$/,
+  /^CND_CandyOrbit_[01]$/,
+  /^CND_Train_(Engine|Tender|Rod_L|Rod_R|Coach_\d+|Wheel_\d+)$/,
+  /^CND_Cottage_(Wall|Roof)_[ABC]$/,
+  /^CND_CotB_Pinwheel$/,
+  /^CND_Carousel_(Kit|RingGear|Canopy|Crown)$/,
+  /^CND_Windmill_(Root|Rotor)$/,
+  /^CND_Market_CandyPole$/,
+  /^CND_Gingerbread_Root$/,
+  /^CND_Gingy_Arm[LR]$/,
+  /^CND_Balloon_(Pink|Mint|Lemon)$/,
+  // ink_*.glb 水墨雪韵资产拆件与动画边界
+  /^INK_TreePlaza_(Left|Right)$/,
+  /^INK_TreeSpiral_Root$/,
+  /^INK_LanternTopper_Root$/,
+  /^INK_Top_Lantern$/,
+  /^INK_CloudOrbit_[01]$/,
+  /^INK_Train_(Engine|Tender|Rod_L|Rod_R|Coach_\d+|Wheel_\d+)$/,
+  /^INK_Cottage_(Wall|Roof)_[ABC]$/,
+  /^INK_CotB_CloudVane$/,
+  /^INK_Carousel_(Kit|RingGear|Canopy|Crown)$/,
+  /^INK_Windmill_(Root|Rotor)$/,
+  /^INK_Market_LanternPole$/,
+  /^INK_Crane_Root$/,
+  /^INK_Crane_Wing[LR]$/,
+  /^INK_SkyLantern_\d+$/,
 ];
 
 function isProtectedNode(name) {
@@ -330,7 +374,10 @@ function normalizeGlbMaterials(root, maxAnisotropy = 8, opts = {}) {
       }
     }
     if (mat.aoMap) {
-      mat.aoMapIntensity = mName.includes('Mat_SP_') || mName.includes('Mat_ZOD_') ? 1.2 : 1.12;
+      mat.aoMapIntensity =
+        mName.includes('Mat_SP_') || mName.includes('Mat_ZOD_') || mName.includes('Mat_CND_') || mName.includes('Mat_INK_')
+          ? 1.18
+          : 1.12;
     }
 
     if (mName.includes('SailCloth')) {
@@ -432,6 +479,18 @@ function normalizeGlbMaterials(root, maxAnisotropy = 8, opts = {}) {
       mat.metalness = 0.68;
       mat.roughness = mat.roughnessMap ? 0.36 : 0.30;
       mat.envMapIntensity = 2.0;
+    } else if (mName.includes('Mat_CND_CaramelGold') || mName.includes('Mat_INK_Gold')) {
+      mat.metalness = 0.80;
+      mat.roughness = mat.roughnessMap ? 0.28 : 0.24;
+      mat.envMapIntensity = 2.35;
+    } else if (mName.includes('Mat_CND_Peppermint') || mName.includes('Mat_CND_BerryRed') || mName.includes('Mat_CND_Strawberry')) {
+      mat.metalness = 0.08;
+      mat.roughness = 0.22;
+      mat.envMapIntensity = 1.65;
+    } else if (mName.includes('Mat_INK_Vermilion') || mName.includes('Mat_INK_Celadon') || mName.includes('Mat_INK_CanopyTile')) {
+      mat.metalness = 0.16;
+      mat.roughness = 0.24;
+      mat.envMapIntensity = 1.85;
     }
     // 桌面端为星座珐琅/表盘/星穹顶棚/星纹车厢升级清漆物理材质，补齐珠宝烤漆高光层次（移动端跳过保帧率）
     if (
@@ -472,17 +531,25 @@ function normalizeGlbMaterials(root, maxAnisotropy = 8, opts = {}) {
     } else if (mName.includes('Bulb')) {
       mat.emissiveIntensity = 0.72;
       obj.castShadow = false;
+    } else if (mName.includes('Mat_INK_SkyLanternGlow')) {
+      // 孔明灯呈现温润琥珀橘金透光纸感，白昼与雪夜均极具东方祈福灯火辨识度
+      mat.color.setHex(0xffa042);
+      mat.emissive.setHex(0xff6a1a);
+      mat.emissiveIntensity = 1.15;
+      obj.castShadow = false;
     } else if (
       mName.includes('FilamentGlow') ||
       mName.includes('MoonGlow') ||
       mName.includes('SunGlow') ||
       mName.includes('BurnerGlow') ||
       mName.includes('StarGlow') ||
-      mName.includes('CyanGlow')
+      mName.includes('CyanGlow') ||
+      mName.includes('SugarGlow') ||
+      mName.includes('LanternGlow')
     ) {
       mat.emissiveIntensity = 1.55;
       obj.castShadow = false;
-    } else if (mName.includes('RibbonGlow')) {
+    } else if (mName.includes('RibbonGlow') || mName.includes('CND_Ribbon') || mName.includes('INK_Ribbon')) {
       // 深孔雀青丝绒珐琅带压低金属度与环境反射，避免午后暖 HDRI 把青绿洗成灰褐色
       mat.metalness = 0.06;
       mat.roughness = 0.52;
@@ -590,6 +657,60 @@ export async function loadConstellationGlbAssets(baseUrl = './assets/models/', m
 }
 
 /**
+ * 浏览器端并行加载全部糖果姜饼仙境 Blender .glb 资产。
+ */
+export async function loadCandylandGlbAssets(baseUrl = './assets/models/', maxAnisotropy = 8, opts = {}) {
+  if (typeof window === 'undefined' || window.location.protocol === 'file:') {
+    return null;
+  }
+  const isMobile = Boolean(opts.isMobile);
+  const loader = new GLTFLoader();
+  const entries = Object.entries(CANDYLAND_GLB_FILES);
+  try {
+    const loaded = await Promise.all(
+      entries.map(async ([key, filename]) => {
+        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=52`);
+        const castShadow = isMobile ? key === 'train' || key === 'carouselWindmill' : true;
+        normalizeGlbMaterials(gltf.scene, maxAnisotropy, { defaultCastShadow: castShadow, isMobile });
+        optimizeGlbSubtree(gltf.scene);
+        return [key, gltf.scene];
+      })
+    );
+    return Object.fromEntries(loaded);
+  } catch (err) {
+    console.warn('[糖果GLB加载] 加载失败，跳过糖果姜饼风格层:', err?.message || err);
+    return null;
+  }
+}
+
+/**
+ * 浏览器端并行加载全部水墨雪韵冬景 Blender .glb 资产。
+ */
+export async function loadInkwinterGlbAssets(baseUrl = './assets/models/', maxAnisotropy = 8, opts = {}) {
+  if (typeof window === 'undefined' || window.location.protocol === 'file:') {
+    return null;
+  }
+  const isMobile = Boolean(opts.isMobile);
+  const loader = new GLTFLoader();
+  const entries = Object.entries(INKWINTER_GLB_FILES);
+  try {
+    const loaded = await Promise.all(
+      entries.map(async ([key, filename]) => {
+        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=52`);
+        const castShadow = isMobile ? key === 'train' || key === 'carouselWindmill' : true;
+        normalizeGlbMaterials(gltf.scene, maxAnisotropy, { defaultCastShadow: castShadow, isMobile });
+        optimizeGlbSubtree(gltf.scene);
+        return [key, gltf.scene];
+      })
+    );
+    return Object.fromEntries(loaded);
+  } catch (err) {
+    console.warn('[水墨GLB加载] 加载失败，跳过水墨雪韵风格层:', err?.message || err);
+    return null;
+  }
+}
+
+/**
  * 从已加载的 GLB 场景根节点中按名称克隆子树（保留原有局部坐标归零与可选材质独立克隆）。
  * @param {THREE.Object3D} sceneRoot GLB 根场景
  * @param {string} nodeName Blender 导出对象/空物体名
@@ -617,7 +738,10 @@ export function cloneGlbNode(sceneRoot, nodeName, cloneEmissiveMat = false) {
         mn.includes('BurnerGlow') ||
         mn.includes('StarGlow') ||
         mn.includes('CyanGlow') ||
-        mn.includes('RibbonGlow')
+        mn.includes('RibbonGlow') ||
+        mn.includes('SugarGlow') ||
+        mn.includes('LanternGlow') ||
+        mn.includes('SkyLanternGlow')
       ) {
         if (!seen.has(child.material.uuid)) {
           seen.set(child.material.uuid, child.material.clone());

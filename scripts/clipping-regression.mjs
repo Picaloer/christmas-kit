@@ -41,7 +41,13 @@ if (typeof globalThis.document === 'undefined') {
 import { createCraftMaterialLibrary } from '../src/textures/craftMaterials.js';
 import { createBookAndDesk, BOOK_HALF_W, BOOK_DEPTH } from '../src/scene/bookAndDesk.js';
 import { createDioramaWorld } from '../src/scene/dioramaWorld.js';
-import { HERO_GLB_FILES, STEAMPUNK_GLB_FILES, CONSTELLATION_GLB_FILES } from '../src/scene/glbAssetLoader.js';
+import {
+  HERO_GLB_FILES,
+  STEAMPUNK_GLB_FILES,
+  CONSTELLATION_GLB_FILES,
+  CANDYLAND_GLB_FILES,
+  INKWINTER_GLB_FILES,
+} from '../src/scene/glbAssetLoader.js';
 import { scanClippingFrame } from '../src/debug/clippingKit.js';
 
 /**
@@ -103,11 +109,13 @@ const modelsDir = path.resolve(import.meta.dirname, '..', 'assets', 'models');
 const glbAssets = await loadGlbAssetsForNode(modelsDir, HERO_GLB_FILES);
 const spAssets = await loadGlbAssetsForNode(modelsDir, STEAMPUNK_GLB_FILES);
 const zodAssets = await loadGlbAssetsForNode(modelsDir, CONSTELLATION_GLB_FILES);
+const cndAssets = await loadGlbAssetsForNode(modelsDir, CANDYLAND_GLB_FILES);
+const inkAssets = await loadGlbAssetsForNode(modelsDir, INKWINTER_GLB_FILES);
 const world = createDioramaWorld(matLib, foldLines, {
   leftPageSurface: book.leftPageSurface,
   rightPageSurface: book.rightPageSurface,
   spineCenterGroup: book.spineCenterGroup,
-}, glbAssets, spAssets, zodAssets);
+}, glbAssets, spAssets, zodAssets, cndAssets, inkAssets);
 scene.add(book.deskGroup);
 scene.add(book.bookRoot);
 scene.add(world.worldRoot);
@@ -277,6 +285,27 @@ for (const deg of foldAngles) {
       checkSolidOverlap: deg === 180,
     })
   );
+}
+for (const extraTheme of ['candyland', 'inkwinter']) {
+  world.setThemeProgress(1.0, extraTheme);
+  for (const deg of foldAngles) {
+    stepWorld(deg, { trainProgress: 0.14, roofOpen: false });
+    allFindings.push(
+      ...scanClippingFrame({
+        bookRoot: book.bookRoot,
+        leftPageSurface: book.leftPageSurface,
+        rightPageSurface: book.rightPageSurface,
+        spineCenterGroup: book.spineCenterGroup,
+        fxRoot: world.worldRoot,
+        bookAngleDeg: deg,
+        bookHalfW: BOOK_HALF_W,
+        bookDepth: BOOK_DEPTH,
+        camera,
+        label: `${extraTheme} fold=${deg}°`,
+        checkSolidOverlap: deg === 180,
+      })
+    );
+  }
 }
 world.setThemeProgress(0.0, 'papercraft');
 stepWorld(180, { trainProgress: 0.14, roofOpen: false });
@@ -623,6 +652,119 @@ if (!zodSpiral) {
       console.log(
         `[全主题灯带vs朋克树腰检测] PASS sp=[${spMinY.toFixed(3)},${spMaxY.toFixed(3)}] minGap=${minGap.toFixed(3)}`
       );
+    }
+  }
+}
+
+// 4.10 糖果姜饼 & 水墨雪韵螺旋带与 7 层树冠净空 + 半圆星盘底座 vs 溜冰场净空扫描
+{
+  const treeTiers = [
+    { r: 1.48, h: 0.96, y: 1.02 },
+    { r: 1.30, h: 0.90, y: 1.54 },
+    { r: 1.12, h: 0.85, y: 2.04 },
+    { r: 0.94, h: 0.80, y: 2.52 },
+    { r: 0.76, h: 0.74, y: 2.98 },
+    { r: 0.58, h: 0.68, y: 3.40 },
+    { r: 0.39, h: 0.60, y: 3.78 },
+  ];
+  const vTmp = new THREE.Vector3();
+  const mTmp = new THREE.Matrix4();
+  let minPondDist = Infinity;
+  book.leftPageSurface.traverse((obj) => {
+    if (obj.userData?.clipEntity !== 'pond-base') return;
+    obj.updateMatrixWorld(true);
+    obj.traverse((ch) => {
+      if (!ch.isMesh || !ch.geometry?.attributes?.position) return;
+      const pos = ch.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        vTmp.fromBufferAttribute(pos, i).applyMatrix4(ch.matrixWorld);
+        if (vTmp.y > 0.25) continue;
+        const d = Math.hypot(vTmp.x, vTmp.z + 0.35);
+        if (d < minPondDist) minPondDist = d;
+      }
+    });
+  });
+
+  const extraChecks = [
+    { label: '糖果姜饼', asset: cndAssets.treeCandy, prefix: 'CND' },
+    { label: '水墨雪韵', asset: inkAssets.treeInkwinter, prefix: 'INK' },
+  ];
+  for (const cfg of extraChecks) {
+    const spiral = cfg.asset?.getObjectByName(`${cfg.prefix}_TreeSpiral_Root`);
+    if (!spiral) {
+      internalIssues.push({ partA: `${cfg.prefix}_TreeSpiral_Root`, partB: 'MISSING', depth: 1, reason: `未找到 ${cfg.label} 螺旋带节点` });
+    } else {
+      spiral.updateMatrixWorld(true);
+      const invS = spiral.matrixWorld.clone().invert();
+      let maxPen = 0;
+      let worstY = 0;
+      let worstMesh = `${cfg.prefix}_TreeDecor`;
+      // 全量扫描树饰根节点内所有网格顶点（含翻糖波浪花边/马卡龙/挑檐宫灯架/垂挂红宫灯/青玉祥云）与 7 层树冠包络净空
+      spiral.traverse((ch) => {
+        if (!ch.isMesh || !ch.geometry?.attributes?.position) return;
+        mTmp.multiplyMatrices(invS, ch.matrixWorld);
+        const pos = ch.geometry.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          vTmp.fromBufferAttribute(pos, i).applyMatrix4(mTmp);
+          const r = Math.hypot(vTmp.x, vTmp.z);
+          for (const t of treeTiers) {
+            const yBot = t.y - t.h * 0.5;
+            const yTop = t.y + t.h * 0.5;
+            if (vTmp.y >= yBot && vTmp.y <= yTop) {
+              const coneR = t.r * ((yTop - vTmp.y) / t.h) + 0.032 * (1 - (vTmp.y - yBot) / t.h);
+              const pen = coneR - r;
+              if (pen > maxPen) {
+                maxPen = pen;
+                worstY = vTmp.y;
+                worstMesh = ch.name || worstMesh;
+              }
+            }
+          }
+        }
+      });
+      if (maxPen > INTERNAL_TOL) {
+        internalIssues.push({
+          partA: worstMesh,
+          partB: 'Tree_Accordion_Tiers',
+          depth: maxPen,
+          reason: `${cfg.prefix}-tree-decor pen=${maxPen.toFixed(3)} at y=${worstY.toFixed(2)}`,
+        });
+      } else {
+        console.log(`[${cfg.label}树饰全量穿模检测] PASS maxPen=${maxPen.toFixed(4)} tol=${INTERNAL_TOL}`);
+      }
+    }
+
+    const plazas = [
+      cfg.asset?.getObjectByName(`${cfg.prefix}_TreePlaza_Left`),
+      cfg.asset?.getObjectByName(`${cfg.prefix}_TreePlaza_Right`),
+    ].filter(Boolean);
+    if (plazas.length < 2) {
+      internalIssues.push({ partA: `${cfg.prefix}_TreePlaza`, partB: 'MISSING', depth: 1, reason: `缺少 ${cfg.label} 左右底座节点` });
+    } else {
+      let maxR = 0;
+      for (const pn of plazas) {
+        pn.updateMatrixWorld(true);
+        pn.traverse((ch) => {
+          if (!ch.isMesh || !ch.geometry?.attributes?.position) return;
+          const pos = ch.geometry.attributes.position;
+          for (let i = 0; i < pos.count; i++) {
+            vTmp.fromBufferAttribute(pos, i).applyMatrix4(ch.matrixWorld);
+            const r = Math.hypot(vTmp.x, vTmp.z);
+            if (r > maxR) maxR = r;
+          }
+        });
+      }
+      const pen = maxR - minPondDist;
+      if (pen > INTERNAL_TOL) {
+        internalIssues.push({
+          partA: `${cfg.prefix}_TreePlaza`,
+          partB: 'pond-base',
+          depth: pen,
+          reason: `${cfg.prefix}-plaza-pond pen=${pen.toFixed(3)} plazaR=${maxR.toFixed(3)} minPondD=${minPondDist.toFixed(3)}`,
+        });
+      } else {
+        console.log(`[${cfg.label}底座穿模检测] PASS plazaR=${maxR.toFixed(3)} minPondD=${minPondDist.toFixed(3)} gap=${(minPondDist - maxR).toFixed(3)}`);
+      }
     }
   }
 }
