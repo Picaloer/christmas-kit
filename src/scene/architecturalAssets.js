@@ -1067,11 +1067,12 @@ export function buildWindmillAsset(rightParent, m, foldLinesOut, tagLandmark, ma
   tower.add(line);
   foldLinesOut.push(line);
 
-  // 真木格栅透空 4 叶风帆（对应参考图镂空木格）
+  // 真木格栅透空 4 叶风帆（前伸水平轴推出至 z=0.62，360° 转动完全零穿模塔身与中层阳台）
   const rotor = new THREE.Group();
-  rotor.position.set(0, 1.84, 0.44);
-  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.2, 10), m.barkDark);
+  rotor.position.set(0, 1.84, 0.62);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.088, 0.36, 10), m.barkDark);
   hub.rotation.x = Math.PI * 0.5;
+  hub.position.z = -0.11;
   rotor.add(hub);
 
   for (let i = 0; i < 4; i++) {

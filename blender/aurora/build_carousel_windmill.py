@@ -181,8 +181,9 @@ def build_aurora_carousel_windmill(mats: dict):
     add_beveled_box("AUR_WM_DoorFrame", (0.32, 0.07, 0.46), (0, -0.54, 0.44), (0, 0, 0), mats["silver_bright"], col, wm, bevel=0.02, segs=1)
     add_beveled_box("AUR_WM_Door", (0.24, 0.05, 0.38), (0, -0.565, 0.41), (0, 0, 0), mats["cyan_glow"], col, wm, bevel=0.012, segs=1)
 
-    # 铂银镂空格栅四叶风车帆（AUR_Windmill_Rotor）
-    rotor = make_empty("AUR_Windmill_Rotor", (0, -0.44, 1.88), col, wm)
+    # 铂银水平传动主轴 + 镂空格栅四叶风车帆（推至 y=-0.58，确保 360° 转动完全零穿模棱柱塔身）
+    add_cyl("AUR_WM_Shaft", 0.064, 0.064, 0.28, 12, (0, -0.45, 1.88), (math.pi * 0.5, 0, 0), mats["silver_bright"], col, wm)
+    rotor = make_empty("AUR_Windmill_Rotor", (0, -0.58, 1.88), col, wm)
     add_cyl("AUR_WM_Hub", 0.14, 0.14, 0.10, 12, (0, 0, 0), (math.pi * 0.5, 0, 0), mats["silver_bright"], col, rotor)
     add_sphere("AUR_WM_HubCenter", 0.078, (0, -0.055, 0), (1, 0.6, 1), (0, 0, 0), mats["crystal_ice"], col, rotor, 8, 6)
     for i in range(4):

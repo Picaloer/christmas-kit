@@ -772,6 +772,95 @@ if (!zodSpiral) {
   }
 }
 
+// 4.11 全 5 套主题风车 360° 旋转扫掠零穿模检测 + 5 只马卡龙气球存在性检测 + 极光冰湖拱门零踏冰检测
+{
+  const vTmp = new THREE.Vector3();
+  const mTmp = new THREE.Matrix4();
+  const wmSpecs = [
+    { label: '蒸汽朋克风车', asset: spAssets.carouselWindmill, rootName: 'SP_Windmill_Root', rotorName: 'SP_Windmill_Rotor' },
+    { label: '星空星座风车', asset: zodAssets.carouselWindmill, rootName: 'ZOD_Windmill_Root', rotorName: 'ZOD_Windmill_Rotor' },
+    { label: '糖果姜饼风车', asset: cndAssets.carouselWindmill, rootName: 'CND_Windmill_Root', rotorName: 'CND_Windmill_Rotor' },
+    { label: '水墨雪韵风车', asset: inkAssets.carouselWindmill, rootName: 'INK_Windmill_Root', rotorName: 'INK_Windmill_Rotor' },
+    { label: '极光冰宫风车', asset: aurAssets.carouselWindmill, rootName: 'AUR_Windmill_Root', rotorName: 'AUR_Windmill_Rotor' },
+  ];
+  for (const ws of wmSpecs) {
+    const wmRoot = ws.asset?.getObjectByName(ws.rootName);
+    const rotor = wmRoot?.getObjectByName(ws.rotorName);
+    if (!wmRoot || !rotor) {
+      internalIssues.push({ partA: ws.rootName, partB: ws.rotorName, depth: 1, reason: `缺少 ${ws.label} 节点` });
+      continue;
+    }
+    wmRoot.updateMatrixWorld(true);
+    const invW = wmRoot.matrixWorld.clone().invert();
+    const hubY = rotor.position.y;
+    let bladeMinZ = Infinity;
+    let bladeRadius = 0;
+    const rotorSet = new Set();
+    rotor.traverse((c) => {
+      rotorSet.add(c);
+      if (!c.isMesh || !c.geometry?.attributes?.position) return;
+      if (!/(Spar|Sail|Slat|Outer|Mid)/i.test(c.name || '')) return;
+      mTmp.multiplyMatrices(invW, c.matrixWorld);
+      const pos = c.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        vTmp.fromBufferAttribute(pos, i).applyMatrix4(mTmp);
+        if (vTmp.z < bladeMinZ) bladeMinZ = vTmp.z;
+        bladeRadius = Math.max(bladeRadius, Math.hypot(vTmp.x, vTmp.y - hubY));
+      }
+    });
+    let maxBodyZ = -Infinity;
+    let worstBody = '';
+    wmRoot.traverse((c) => {
+      if (!c.isMesh || rotorSet.has(c) || !c.geometry?.attributes?.position) return;
+      if (/Shaft/i.test(c.name || '')) return; // 水平传动轴本就连接至轮毂中心
+      mTmp.multiplyMatrices(invW, c.matrixWorld);
+      const pos = c.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        vTmp.fromBufferAttribute(pos, i).applyMatrix4(mTmp);
+        if (Math.hypot(vTmp.x, vTmp.y - hubY) <= bladeRadius + 0.03 && vTmp.z > maxBodyZ) {
+          maxBodyZ = vTmp.z;
+          worstBody = c.name || 'body';
+        }
+      }
+    });
+    const pen = maxBodyZ - bladeMinZ;
+    if (pen > INTERNAL_TOL) {
+      internalIssues.push({
+        partA: ws.rotorName,
+        partB: worstBody,
+        depth: pen,
+        reason: `${ws.label} 转动穿模 pen=${pen.toFixed(3)} bladeMinZ=${bladeMinZ.toFixed(3)} bodyMaxZ=${maxBodyZ.toFixed(3)}`,
+      });
+    } else {
+      console.log(`[${ws.label}旋转穿模检测] PASS bladeMinZ=${bladeMinZ.toFixed(3)} bodyMaxZ=${maxBodyZ.toFixed(3)} gap=${(bladeMinZ - maxBodyZ).toFixed(3)}`);
+    }
+  }
+
+  // 检查 5 只扁圆马卡龙热气球齐全
+  for (const bName of ['CND_Balloon_Pink', 'CND_Balloon_Mint', 'CND_Balloon_Lemon', 'CND_Balloon_Lavender', 'CND_Balloon_Peach']) {
+    if (!cndAssets.carouselWindmill?.getObjectByName(bName)) {
+      internalIssues.push({ partA: bName, partB: 'MISSING', depth: 1, reason: `糖果姜饼缺少马卡龙热气球节点 ${bName}` });
+    }
+  }
+  // 检查非纸艺主题直切时天空权重不闪回童话纸艺
+  world.setThemeProgress(1.0, 'candyland');
+  world.setTheme('aurora');
+  for (let i = 0; i < 40; i++) {
+    world.update(0.08, i * 0.08, 0.5, kin180);
+    if (world.state.skyWeights.papercraft > 0.001) {
+      internalIssues.push({
+        partA: 'skyWeights.papercraft',
+        partB: 'candyland->aurora',
+        depth: world.state.skyWeights.papercraft,
+        reason: `非纸艺主题直切期间背景闪回童话纸艺 papercraft=${world.state.skyWeights.papercraft.toFixed(3)}`,
+      });
+      break;
+    }
+  }
+  world.setThemeProgress(0.0, 'papercraft');
+  stepWorld(180, { trainProgress: 0.14, roofOpen: false });
+}
+
 // 去重并按「可见优先 + 穿透深度降序」排序
 const unique = new Map();
 for (const f of allFindings) {

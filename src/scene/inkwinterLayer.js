@@ -511,8 +511,9 @@ export function createInkwinterLayer(opts) {
         h.mat.opacity = waves.topper * h.baseOp * (0.84 + Math.sin(elapsed * 2.5 + idx * 1.4) * 0.16);
       });
 
-      const skyOn = active && openAngleDeg > 90 && waves.sky > 0.01;
-      skyFx.update(skyOn, waves.sky, elapsed, nightFactor);
+      const effSkyOp = opts2.skyOpacity !== undefined ? opts2.skyOpacity : waves.sky;
+      const skyOn = openAngleDeg > 90 && effSkyOp > 0.01;
+      skyFx.update(skyOn, effSkyOp, elapsed, nightFactor);
 
       const glowMult = clamp(progress * 1.2, 0, 1);
       inkEmissives.forEach((e) => {

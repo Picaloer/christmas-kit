@@ -432,13 +432,14 @@ async function bootstrap() {
     selectLandmark(lm.id);
   }
 
-  /** 统一同步当前 6 主题的光照、环境贴图与曝光参数 */
+  /** 统一同步当前 6 主题的光照、环境贴图与曝光参数（改用无闪回 skyWeights 驱动氛围，非纸艺直切不闪纸艺光） */
   function syncThemeLighting() {
-    const sp = world.state.steampunkProgress;
-    const zod = world.state.constellationProgress;
-    const cnd = world.state.candylandProgress;
-    const ink = world.state.inkwinterProgress;
-    const aur = world.state.auroraProgress;
+    const sw = world.state.skyWeights;
+    const sp = sw.steampunk;
+    const zod = sw.constellation;
+    const cnd = sw.candyland;
+    const ink = sw.inkwinter;
+    const aur = sw.aurora;
     syncThemeEnv(zod, cnd, ink, aur);
     nightFactor = lighting.applyHour(currentHour, world, sp, zod, cnd, ink, aur);
     renderer.toneMappingExposure = lerp(0.94, 1.06, Math.max(sp, zod, cnd, ink, aur));
@@ -952,8 +953,9 @@ async function bootstrap() {
     if (pageHidden) return;
     scheduleNextFrame();
 
-    // 节能帧率控制：交互/翻书/运镜/环绕/风格过渡时满帧，常规静置观赏按 ~30 FPS 渲染降低核显占用
-    const needsFullRate = isInteracting || bookAnim.active || Boolean(camAnim) || controls.autoRotate || world.state.themeAnimActive;
+    // 帧率调度：机关运行/交互/翻书/运镜/环绕/风格过渡时满帧丝滑渲染，仅完全暂停且静置时降为 30 FPS 节能
+    const needsFullRate =
+      world.state.playing || isInteracting || bookAnim.active || Boolean(camAnim) || controls.autoRotate || world.state.themeAnimActive;
     if (!needsFullRate && nowMs - lastRenderTime < 31) {
       return;
     }
@@ -1006,14 +1008,29 @@ async function bootstrap() {
     const prevCnd = world.state.candylandProgress;
     const prevInk = world.state.inkwinterProgress;
     const prevAur = world.state.auroraProgress;
+    const prevSkySig =
+      world.state.skyWeights.papercraft +
+      world.state.skyWeights.steampunk * 2 +
+      world.state.skyWeights.constellation * 3 +
+      world.state.skyWeights.candyland * 4 +
+      world.state.skyWeights.inkwinter * 5 +
+      world.state.skyWeights.aurora * 6;
     lighting.update(elapsed);
     world.update(dt, elapsed, nightFactor, currentKin);
+    const curSkySig =
+      world.state.skyWeights.papercraft +
+      world.state.skyWeights.steampunk * 2 +
+      world.state.skyWeights.constellation * 3 +
+      world.state.skyWeights.candyland * 4 +
+      world.state.skyWeights.inkwinter * 5 +
+      world.state.skyWeights.aurora * 6;
     if (
       Math.abs(world.state.steampunkProgress - prevSp) > 1e-5 ||
       Math.abs(world.state.constellationProgress - prevZod) > 1e-5 ||
       Math.abs(world.state.candylandProgress - prevCnd) > 1e-5 ||
       Math.abs(world.state.inkwinterProgress - prevInk) > 1e-5 ||
-      Math.abs(world.state.auroraProgress - prevAur) > 1e-5
+      Math.abs(world.state.auroraProgress - prevAur) > 1e-5 ||
+      Math.abs(curSkySig - prevSkySig) > 1e-5
     ) {
       const mp = world.state.themeProgress;
       const activeStyle = world.state.activeStyleId;
@@ -1024,9 +1041,9 @@ async function bootstrap() {
         ui.syncThemeUI(mp, getMorphPhaseLabel(mp, activeStyle), world.state.themeId);
       }
     }
-    // 阴影贴图按需节流刷新：翻书/过渡时每 3 帧，常规运行每 6 帧刷新（砍掉 83% 阴影重绘开销！）
+    // 桌面端运动时每帧丝滑更新阴影（消除火车/风车/滑冰人投影卡顿），移动端每 2 帧刷新兼顾流畅与功耗
     shadowFrameTick++;
-    const shadowInterval = bookAnim.active || world.state.themeAnimActive ? 3 : 6;
+    const shadowInterval = isMobileDevice ? 2 : 1;
     if (shadowFrameTick >= shadowInterval) {
       shadowFrameTick = 0;
       renderer.shadowMap.needsUpdate = true;

@@ -117,7 +117,7 @@ const PROTECTED_PATTERNS = [
   /^CND_Market_CandyPole$/,
   /^CND_Gingerbread_Root$/,
   /^CND_Gingy_Arm[LR]$/,
-  /^CND_Balloon_(Pink|Mint|Lemon)$/,
+  /^CND_Balloon_(Pink|Mint|Lemon|Lavender|Peach)$/,
   // ink_*.glb 水墨雪韵资产拆件与动画边界
   /^INK_TreePlaza_(Left|Right)$/,
   /^INK_TreeSpiral_Root$/,
@@ -433,18 +433,19 @@ function normalizeGlbMaterials(root, maxAnisotropy = 8, opts = {}) {
       obj.castShadow = false;
       return;
     } else if (mName.includes('IcePond')) {
-      // 使用轻量高质感 MeshStandardMaterial 替代 MeshPhysicalMaterial，减少重着色器变体与采样开销
+      // 清透亮丽的冰川晶面材质：必须保留 DoubleSide（hero_pond.glb 冰面顶面依赖双面渲染，缺此项会被背面剔除露出暗底！）
       const iceMat = new THREE.MeshStandardMaterial({
         name: mat.name,
-        color: 0xaad8f0,
-        emissive: new THREE.Color(0x1f526e),
-        emissiveIntensity: 0.14,
+        color: 0xdcf4ff,
+        emissive: new THREE.Color(0x4cb0e6),
+        emissiveIntensity: 0.28,
         map: mat.map || null,
         bumpMap: mat.bumpMap || null,
         bumpScale: 0.005,
-        roughness: 0.2,
-        metalness: 0.06,
-        envMapIntensity: 0.55,
+        roughness: 0.18,
+        metalness: 0.08,
+        envMapIntensity: 0.95,
+        side: THREE.DoubleSide,
       });
       obj.material = iceMat;
       obj.castShadow = false;
@@ -671,7 +672,7 @@ export async function loadSteampunkGlbAssets(baseUrl = './assets/models/', maxAn
   try {
     const loaded = await Promise.all(
       entries.map(async ([key, filename]) => {
-        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=25`);
+        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=55`);
         // 细碎装饰套件/空中编队默认关闭投影以大幅减轻 Shadow Map 通路开销；列车与风车保留立体投影
         const castShadow = key === 'train' || key === 'carouselWindmill';
         normalizeGlbMaterials(gltf.scene, maxAnisotropy, { defaultCastShadow: castShadow });
@@ -702,7 +703,7 @@ export async function loadConstellationGlbAssets(baseUrl = './assets/models/', m
   try {
     const loaded = await Promise.all(
       entries.map(async ([key, filename]) => {
-        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=48`);
+        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=55`);
         // 桌面端为树饰/天文台穹顶/列车/木马风车全面开启投影，补回贴合立体感；发光珠灯已自动排除投影
         const castShadow = isMobile ? key === 'train' || key === 'carouselWindmill' : true;
         normalizeGlbMaterials(gltf.scene, maxAnisotropy, { defaultCastShadow: castShadow, isMobile });
@@ -730,7 +731,7 @@ export async function loadCandylandGlbAssets(baseUrl = './assets/models/', maxAn
   try {
     const loaded = await Promise.all(
       entries.map(async ([key, filename]) => {
-        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=52`);
+        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=55`);
         const castShadow = isMobile ? key === 'train' || key === 'carouselWindmill' : true;
         normalizeGlbMaterials(gltf.scene, maxAnisotropy, { defaultCastShadow: castShadow, isMobile });
         optimizeGlbSubtree(gltf.scene);
@@ -757,7 +758,7 @@ export async function loadInkwinterGlbAssets(baseUrl = './assets/models/', maxAn
   try {
     const loaded = await Promise.all(
       entries.map(async ([key, filename]) => {
-        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=52`);
+        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=55`);
         const castShadow = isMobile ? key === 'train' || key === 'carouselWindmill' : true;
         normalizeGlbMaterials(gltf.scene, maxAnisotropy, { defaultCastShadow: castShadow, isMobile });
         optimizeGlbSubtree(gltf.scene);
@@ -784,7 +785,7 @@ export async function loadAuroraGlbAssets(baseUrl = './assets/models/', maxAniso
   try {
     const loaded = await Promise.all(
       entries.map(async ([key, filename]) => {
-        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=53`);
+        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=55`);
         const castShadow = isMobile ? key === 'train' || key === 'carouselWindmill' : true;
         normalizeGlbMaterials(gltf.scene, maxAnisotropy, { defaultCastShadow: castShadow, isMobile });
         optimizeGlbSubtree(gltf.scene);

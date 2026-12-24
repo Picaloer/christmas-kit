@@ -449,6 +449,15 @@ export function createDioramaWorld(
     candylandProgress: 0,
     inkwinterProgress: 0,
     auroraProgress: 0,
+    /** 独立的 6 主题天空/氛围交叉权重：非纸艺主题直切时直接 A -> B 交叉淡入淡出，绝不中途闪回童话纸艺！ */
+    skyWeights: {
+      papercraft: 1,
+      steampunk: 0,
+      constellation: 0,
+      candyland: 0,
+      inkwinter: 0,
+      aurora: 0,
+    },
     themeAnimActive: false,
     themeTransitionDur: 3.4,
     rpm: 28,
@@ -506,7 +515,9 @@ export function createDioramaWorld(
     state.themeId = v >= 0.5 ? chosen : 'papercraft';
     for (const id of STYLE_THEME_IDS) {
       state[STYLE_PROGRESS_KEY[id]] = id === chosen ? v : 0;
+      state.skyWeights[id] = id === chosen ? v : 0;
     }
+    state.skyWeights.papercraft = 1 - v;
   }
 
   function setFoldBlueprintVisible(visible) {
@@ -627,10 +638,14 @@ export function createDioramaWorld(
     // 6. 冬日市集村民与串灯
     marketResult.update(elapsed, nightFactor, state.marketCheerTime > 0);
 
-    // 0. 多风格平滑过渡推进（先快速收起所有非目标旧主题至 <0.12 再展开新主题，彻底消除双主题中段互穿）
+    // 0. 多风格平滑过渡推进：
+    //    - 建筑层：先快速收起非目标旧主题至 <0.12 再展开新主题，杜绝两套建筑中段互穿；
+    //    - 天空/氛围层（skyWeights）：直接从当前旧主题平滑交叉淡入目标新主题，绝不中途闪回童话纸艺雪山！
     if (state.themeAnimActive) {
       const step = dt / Math.max(0.5, state.themeTransitionDur);
+      const skyStep = dt / 1.45;
       const targetStyle = STYLE_THEME_IDS.includes(state.themeId) ? state.themeId : null;
+      const targetSkyId = targetStyle || 'papercraft';
       let maxOtherOut = 0;
       for (const id of STYLE_THEME_IDS) {
         if (id !== targetStyle) {
@@ -649,11 +664,23 @@ export function createDioramaWorld(
         }
         if (Math.abs(state[key] - targetVal) > 1e-4) allDone = false;
       }
+      for (const skyId of ['papercraft', ...STYLE_THEME_IDS]) {
+        const targetSky = skyId === targetSkyId ? 1 : 0;
+        const curSky = state.skyWeights[skyId] ?? 0;
+        if (curSky < targetSky) {
+          state.skyWeights[skyId] = Math.min(targetSky, curSky + skyStep);
+        } else if (curSky > targetSky) {
+          state.skyWeights[skyId] = Math.max(targetSky, curSky - skyStep);
+        }
+        if (Math.abs(state.skyWeights[skyId] - targetSky) > 1e-4) allDone = false;
+      }
       state.themeProgress = state[STYLE_PROGRESS_KEY[state.activeStyleId]] ?? 0;
       if (allDone) {
         for (const id of STYLE_THEME_IDS) {
           state[STYLE_PROGRESS_KEY[id]] = id === targetStyle ? 1 : 0;
+          state.skyWeights[id] = id === targetStyle ? 1 : 0;
         }
+        state.skyWeights.papercraft = targetStyle ? 0 : 1;
         state.themeProgress = targetStyle ? 1 : 0;
         state.themeAnimActive = false;
       }
@@ -664,12 +691,13 @@ export function createDioramaWorld(
     snowSystem.update(dt, elapsed, state.snowEnabled && state.openAngleDeg > 90, state.confettiMode, state.snowDensity, state.windSpeed);
     ringSystem.update(elapsed, state.selectedLandmarkId, state.showAudioNodes, trainResult.currentPos, state.explodedAmount);
 
-    // 8. 五大扩展风格转换层（共享纸艺构件由下方统一仲裁，杜绝互抢状态）
+    // 8. 五大扩展风格转换层（共享纸艺构件由下方统一仲裁，天空使用无闪回直切交叉权重 skyWeights）
     const spP = state.steampunkProgress;
     const zodP = state.constellationProgress;
     const cndP = state.candylandProgress;
     const inkP = state.inkwinterProgress;
     const aurP = state.auroraProgress;
+    const sw = state.skyWeights;
     const sharedUpdateArgs = {
       dt,
       elapsed,
@@ -680,11 +708,11 @@ export function createDioramaWorld(
       trainProgress: state.trainProgress,
       windmillAngle: state.windmillAngle,
     };
-    steampunkLayer.update({ progress: spP, ...sharedUpdateArgs });
-    constellationLayer.update({ progress: zodP, ...sharedUpdateArgs });
-    candylandLayer.update({ progress: cndP, ...sharedUpdateArgs });
-    inkwinterLayer.update({ progress: inkP, ...sharedUpdateArgs });
-    auroraLayer.update({ progress: aurP, ...sharedUpdateArgs });
+    steampunkLayer.update({ progress: spP, skyOpacity: sw.steampunk, ...sharedUpdateArgs });
+    constellationLayer.update({ progress: zodP, skyOpacity: sw.constellation, ...sharedUpdateArgs });
+    candylandLayer.update({ progress: cndP, skyOpacity: sw.candyland, ...sharedUpdateArgs });
+    inkwinterLayer.update({ progress: inkP, skyOpacity: sw.inkwinter, ...sharedUpdateArgs });
+    auroraLayer.update({ progress: aurP, skyOpacity: sw.aurora, ...sharedUpdateArgs });
 
     // 统一仲裁共享纸艺元素（树顶原星 / 原列车 / 原风车 / 原市集木灯柱 / 书封色 / 树冠折边色 / 纸艺360°雪山背景）
     const spW = computeSteampunkMorphWaves(spP);
@@ -693,9 +721,7 @@ export function createDioramaWorld(
     const inkW = computeInkwinterMorphWaves(inkP);
     const aurW = computeAuroraMorphWaves(aurP);
     const foldShow = state.openAngleDeg > 20;
-    const otherSky = Math.max(spW.sky ?? spW.atmosphere, zodW.sky, cndW.sky, inkW.sky, aurW.sky);
-    const paperSkyWeight = clamp(1 - otherSky * 1.25, 0, 1);
-    papercraftSkyFx.update(state.openAngleDeg > 90, paperSkyWeight, elapsed, nightFactor);
+    papercraftSkyFx.update(state.openAngleDeg > 90 && sw.papercraft > 0.01, sw.papercraft, elapsed, nightFactor);
 
     if (m.bookCover && baseBookCoverColor) {
       m.bookCover.color

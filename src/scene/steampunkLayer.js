@@ -656,9 +656,10 @@ export function createSteampunkLayer(opts) {
         });
       }
 
-      // 8. 360° 蒸汽朋克维多利亚黄昏世界背景（天幕 + 旋转巨型时钟齿轮 + 远景剪影天际线 + 暖铜蒸汽雾）
-      const spSkyOn = progress > 0.002 && openAngleDeg > 90 && (waves.sky ?? waves.atmosphere) > 0.01;
-      spSkyFx.update(spSkyOn, waves.sky ?? waves.atmosphere, elapsed, gSpeed);
+      // 8. 360° 蒸汽朋克维多利亚黄昏世界背景（支持非纸艺主题直切无缝交叉，绝不闪回纸艺）
+      const effSkyOp = opts2.skyOpacity !== undefined ? opts2.skyOpacity : (waves.sky ?? waves.atmosphere);
+      const spSkyOn = openAngleDeg > 90 && effSkyOp > 0.01;
+      spSkyFx.update(spSkyOn, effSkyOp, elapsed, gSpeed);
 
       // 9. 同步蒸汽朋克发光材质
       const glowMult = clamp(progress * 1.25, 0, 1);

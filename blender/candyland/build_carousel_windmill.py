@@ -68,18 +68,18 @@ def _add_peppermint_finial_disc(name: str, loc, radius: float, mats: dict, col, 
 
 
 def _build_macaron_balloon(name: str, shell_mat, mats: dict, col):
-    """1:1 对齐 02_candyland_assets.jpg 右下：真实分层法式草莓马卡龙热气球（双圆饼壳+花边裙脚+厚奶油夹心+威化吊篮）。"""
+    """正宗扁圆法式双层马卡龙热气球（扁平上下饼壳 scaleZ=0.33 + 蕾丝花边裙脚 + 厚奶油夹心 + 金丝吊绳 + 威化吊篮）。"""
     root = make_empty(name, (0, 0, 0), col)
-    # 下壳 + 奶油夹心 + 上壳
-    add_sphere(f"{name}_BotShell", 0.54, (0, 0, 0.62), (1.0, 1.0, 0.48), (0, 0, 0), shell_mat, col, root, 20, 10)
-    add_torus(f"{name}_BotRuffle", 0.51, 0.055, 22, 6, (0, 0, 0.72), (0, 0, 0), shell_mat, col, root)
-    add_torus(f"{name}_CreamLayer", 0.52, 0.075, 22, 8, (0, 0, 0.80), (0, 0, 0), mats["icing"], col, root)
-    add_torus(f"{name}_TopRuffle", 0.51, 0.055, 22, 6, (0, 0, 0.88), (0, 0, 0), shell_mat, col, root)
-    add_sphere(f"{name}_TopShell", 0.54, (0, 0, 0.98), (1.0, 1.0, 0.48), (0, 0, 0), shell_mat, col, root, 20, 10)
+    # 扁圆上下马卡龙饼壳 + 双圈裙边 + 厚实奶油夹心（整体扁圆宽幅比例，一眼辨识为法式马卡龙！）
+    add_sphere(f"{name}_BotShell", 0.58, (0, 0, 0.56), (1.0, 1.0, 0.32), (0, 0, 0), shell_mat, col, root, 22, 10)
+    add_torus(f"{name}_BotRuffle", 0.55, 0.044, 24, 6, (0, 0, 0.64), (0, 0, 0), shell_mat, col, root)
+    add_torus(f"{name}_CreamLayer", 0.56, 0.068, 24, 8, (0, 0, 0.71), (0, 0, 0), mats["icing"], col, root)
+    add_torus(f"{name}_TopRuffle", 0.55, 0.044, 24, 6, (0, 0, 0.78), (0, 0, 0), shell_mat, col, root)
+    add_sphere(f"{name}_TopShell", 0.58, (0, 0, 0.86), (1.0, 1.0, 0.32), (0, 0, 0), shell_mat, col, root, 22, 10)
     # 4 根细金丝吊绳 + 编织威化吊篮
     for i in range(4):
         a = (i / 4.0) * math.pi * 2.0 + math.pi * 0.25
-        p0 = Vector((math.cos(a) * 0.22, math.sin(a) * 0.22, 0.42))
+        p0 = Vector((math.cos(a) * 0.24, math.sin(a) * 0.24, 0.42))
         p1 = Vector((math.cos(a) * 0.13, math.sin(a) * 0.13, -0.05))
         vec = p1 - p0
         add_cyl(f"{name}_Rope_{i}", 0.007, 0.007, vec.length, 5, tuple((p0 + p1) * 0.5), tuple(vec.to_track_quat("Z", "Y").to_euler()), mats["caramel_gold"], col, root)
@@ -160,8 +160,9 @@ def build_candyland_carousel_windmill(mats: dict):
     add_torus("CND_WM_CapIcing", 0.465, 0.036, 18, 6, (0, 0, 2.05), (0, 0, 0), mats["icing"], col, wm)
     add_sphere("CND_WM_CapPeak", 0.095, (0, 0, 2.55), (0.85, 0.85, 1.25), (0, 0, 0), mats["icing"], col, wm, 10, 8)
 
-    # 4 叶焦糖威化饼干格栅风帆（对齐 02_candyland_assets.jpg 右下）
-    rotor = make_empty("CND_Windmill_Rotor", (0, -0.46, 1.84), col, wm)
+    # 4 叶焦糖威化饼干格栅风帆（前伸焦糖传动轴推至 y=-0.60，确保 360° 转动完全零穿模塔身与糖霜腰带）
+    add_cyl("CND_WM_Shaft", 0.068, 0.068, 0.28, 12, (0, -0.47, 1.84), (math.pi * 0.5, 0, 0), mats["ginger_dark"], col, wm)
+    rotor = make_empty("CND_Windmill_Rotor", (0, -0.60, 1.84), col, wm)
     add_cyl("CND_WM_Hub", 0.14, 0.14, 0.10, 14, (0, 0, 0), (math.pi * 0.5, 0, 0), mats["ginger_dark"], col, rotor)
     add_torus("CND_WM_HubRim", 0.145, 0.018, 14, 5, (0, -0.04, 0), (math.pi * 0.5, 0, 0), mats["icing"], col, rotor)
     for i in range(4):
@@ -221,9 +222,11 @@ def build_candyland_carousel_windmill(mats: dict):
     add_sphere("CND_Nut_EpR", 0.038, (0, 0, 0.02), (1, 1, 0.7), (0, 0, 0), mats["caramel_gold"], col, arm_r, 8, 6)
     add_cyl("CND_Nut_ArmRMesh", 0.034, 0.030, 0.21, 8, (0.02, 0, -0.09), (0, -0.12, 0), mats["nutcracker_coat"], col, arm_r)
 
-    # ==================== 5. 三只法式甜点热气球（含真实双层草莓马卡龙热气球！） ====================
+    # ==================== 5. 五只正宗扁圆法式马卡龙热气球（五色齐聚，彻底去除圆球造型！） ====================
     _build_macaron_balloon("CND_Balloon_Pink", mats["strawberry"], mats, col)
-    _build_striped_balloon("CND_Balloon_Mint", mats["mint"], mats["icing"], mats, col)
-    _build_striped_balloon("CND_Balloon_Lemon", mats["strawberry"], mats["lemon"], mats, col)
+    _build_macaron_balloon("CND_Balloon_Mint", mats["mint"], mats, col)
+    _build_macaron_balloon("CND_Balloon_Lemon", mats["lemon"], mats, col)
+    _build_macaron_balloon("CND_Balloon_Lavender", mats["lavender"], mats, col)
+    _build_macaron_balloon("CND_Balloon_Peach", mats["peach"], mats, col)
 
     return col

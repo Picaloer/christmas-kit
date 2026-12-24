@@ -220,6 +220,7 @@ def build_candyland_materials() -> dict:
         "mint": make_solid_material("Mat_CND_Mint", (0.56, 0.85, 0.74), roughness=0.26, metallic=0.04),
         "lemon": make_solid_material("Mat_CND_Lemon", (0.97, 0.85, 0.44), roughness=0.26, metallic=0.04),
         "lavender": make_solid_material("Mat_CND_Lavender", (0.78, 0.66, 0.92), roughness=0.26, metallic=0.04),
+        "peach": make_solid_material("Mat_CND_Peach", (0.98, 0.72, 0.56), roughness=0.26, metallic=0.04),
         "caramel_gold": make_solid_material("Mat_CND_CaramelGold", (0.90, 0.70, 0.30), roughness=0.24, metallic=0.80),
         "chocolate": make_solid_material("Mat_CND_Chocolate", (0.24, 0.13, 0.08), roughness=0.34, metallic=0.06),
         "nutcracker_coat": make_solid_material("Mat_CND_NutcrackerRed", (0.76, 0.14, 0.16), roughness=0.30, metallic=0.08),

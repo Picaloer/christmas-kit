@@ -108,7 +108,10 @@ def build_inkwinter_carousel_windmill(mats: dict):
     add_sphere("INK_WM_WinGlow", 0.115, (0.0, -0.45, 1.32), (0.95, 0.35, 1.05), (0, 0, 0), mats["window_glow"], col, wm, 10, 8)
     add_torus("INK_WM_WinRing", 0.122, 0.018, 14, 5, (0.0, -0.46, 1.32), (math.pi * 0.5, 0, 0), mats["gold"], col, wm)
 
-    rotor = make_empty("INK_Windmill_Rotor", (0, -0.46, 1.84), col, wm)
+    # 朱砂漆出挑轴匣 + 鎏金传动主轴，将叶片推至 y=-0.86 彻底避开宝塔三层宽飞檐（r<=0.78）实现 360° 零穿模！
+    add_beveled_box("INK_WM_ShaftHouse", (0.20, 0.34, 0.20), (0, -0.52, 1.88), (0, 0, 0), mats["vermilion"], col, wm, bevel=0.025, segs=1)
+    add_cyl("INK_WM_Shaft", 0.060, 0.060, 0.36, 12, (0, -0.70, 1.88), (math.pi * 0.5, 0, 0), mats["gold"], col, wm)
+    rotor = make_empty("INK_Windmill_Rotor", (0, -0.86, 1.88), col, wm)
     add_cyl("INK_WM_Hub", 0.14, 0.14, 0.10, 12, (0, 0, 0), (math.pi * 0.5, 0, 0), mats["gold"], col, rotor)
     add_sphere("INK_WM_HubCenter", 0.075, (0, -0.05, 0), (1, 0.6, 1), (0, 0, 0), mats["vermilion"], col, rotor, 8, 6)
     for i in range(4):

@@ -67,8 +67,9 @@ def build_carousel_and_windmill(mats: dict):
     add_cyl("SP_WM_Flue", 0.036, 0.032, 0.56, 8, (0.28, 0.24, 2.38), (0, 0, 0), mats["copper"], col, wm)
     add_torus("SP_WM_FlueCap", 0.046, 0.010, 10, 5, (0.28, 0.24, 2.66), (0, 0, 0), mats["brass"], col, wm)
 
-    # 古铜齿轮轮毂 + 4 叶木格栅奶白布帆（独立旋转节点 SP_Windmill_Rotor）
-    rotor = make_empty("SP_Windmill_Rotor", (0, -0.46, 1.84), col, wm)
+    # 古铜齿轮轮毂 + 前伸传动轴 + 4 叶木格栅奶白布帆（独立旋转节点 SP_Windmill_Rotor，确保 360° 旋转零穿模塔身与窗环）
+    add_cyl("SP_WM_Shaft", 0.068, 0.068, 0.28, 12, (0, -0.47, 1.84), (math.pi * 0.5, 0, 0), mats["bronze"], col, wm)
+    rotor = make_empty("SP_Windmill_Rotor", (0, -0.60, 1.84), col, wm)
     add_spur_gear("SP_WM_HubGear", 0.22, 14, 0.070, 0.05, 5, 0.046, (0, 0, 0), (math.pi * 0.5, 0, 0), mats["brass"], mats["bronze"], col, rotor, with_rivets=False)
     for i in range(4):
         blade = make_empty(f"SP_WM_Blade_{i}", (0, 0, 0), col, rotor)

@@ -116,7 +116,9 @@ def build_constellation_carousel_windmill(mats: dict):
         add_torus(f"ZOD_WM_CapRib_{ri}", 0.442, 0.012, 20, 5, (0, 0, 2.08), (math.pi * 0.5, 0, a), mats["gold"], col, wm)
     add_faceted_octa_star("ZOD_WM_TopStar", 0.22, inner_r=0.068, thickness=0.055, loc=(0, 0, 2.66), mat=mats["star_glow"], col=col, parent=wm, points=8)
 
-    rotor = make_empty("ZOD_Windmill_Rotor", (0, -0.46, 1.84), col, wm)
+    # 前伸鎏金传动轴 + 旋转叶片组（推至 y=-0.62 彻底避开中层阳台环栏 r=0.556）
+    add_cyl("ZOD_WM_Shaft", 0.064, 0.064, 0.30, 12, (0, -0.48, 1.84), (math.pi * 0.5, 0, 0), mats["gold"], col, wm)
+    rotor = make_empty("ZOD_Windmill_Rotor", (0, -0.62, 1.84), col, wm)
     add_sphere("ZOD_WM_Hub", 0.14, (0, 0, 0), (1, 0.5, 1), (0, 0, 0), mats["gold"], col, rotor, 10, 8)
     add_faceted_octa_star("ZOD_WM_HubStar", 0.10, loc=(0, -0.06, 0), mat=mats["star_glow"], col=col, parent=rotor, points=8)
     for i in range(4):

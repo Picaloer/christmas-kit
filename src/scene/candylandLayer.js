@@ -329,11 +329,13 @@ export function createCandylandLayer(opts) {
   });
   const trackLen = trackCurve.getLength();
 
-  // ==================== 5. 三只高空糖霜热气球（对齐 candyland_master_ref.jpg 舒展比例与站位） ====================
+  // ==================== 5. 五只高空扁圆法式马卡龙热气球（五色齐聚，左右后高空错落悬浮不遮树顶） ====================
   const balloonSpecs = [
-    { name: 'CND_Balloon_Pink', pos: [-3.8, 5.4, -3.5], scale: 0.84, delay: 0.0, amp: 0.20, freq: 1.0, phase: 0.4 },
-    { name: 'CND_Balloon_Mint', pos: [-5.6, 5.9, -4.4], scale: 0.68, delay: 0.14, amp: 0.18, freq: 0.92, phase: 2.1 },
-    { name: 'CND_Balloon_Lemon', pos: [4.2, 5.6, -3.2], scale: 0.86, delay: 0.24, amp: 0.22, freq: 1.08, phase: 3.8 },
+    { name: 'CND_Balloon_Pink', pos: [-3.9, 5.2, -3.4], scale: 0.86, delay: 0.0, amp: 0.20, freq: 1.0, phase: 0.4 },
+    { name: 'CND_Balloon_Mint', pos: [-6.0, 5.8, -4.3], scale: 0.74, delay: 0.10, amp: 0.18, freq: 0.92, phase: 1.8 },
+    { name: 'CND_Balloon_Lemon', pos: [4.0, 5.4, -3.2], scale: 0.88, delay: 0.16, amp: 0.22, freq: 1.08, phase: 3.1 },
+    { name: 'CND_Balloon_Lavender', pos: [6.2, 5.9, -4.2], scale: 0.76, delay: 0.22, amp: 0.19, freq: 0.96, phase: 4.5 },
+    { name: 'CND_Balloon_Peach', pos: [-1.8, 6.2, -4.9], scale: 0.72, delay: 0.28, amp: 0.17, freq: 1.04, phase: 5.4 },
   ];
   const balloons = [];
   balloonSpecs.forEach((sp) => {
@@ -367,7 +369,7 @@ export function createCandylandLayer(opts) {
       skyFx.skyRoot.visible = on;
     },
     update(opts2) {
-      const { progress, dt, elapsed, nightFactor, speedFactor, openAngleDeg, explodedAmt, trainProgress, windmillAngle } = opts2;
+      const { progress, dt, elapsed, nightFactor, speedFactor, openAngleDeg, explodedAmt, trainProgress, windmillAngle, skyOpacity } = opts2;
       const waves = computeCandylandMorphWaves(progress);
       const isFlatOpen = openAngleDeg >= 166;
       const foldShow = openAngleDeg > 20;
@@ -485,8 +487,9 @@ export function createCandylandLayer(opts) {
         h.mat.opacity = waves.topper * h.baseOp * (0.85 + Math.sin(elapsed * 2.8 + idx) * 0.15);
       });
 
-      const skyOn = active && openAngleDeg > 90 && waves.sky > 0.01;
-      skyFx.update(skyOn, waves.sky, elapsed, nightFactor);
+      const effSkyOp = skyOpacity !== undefined ? skyOpacity : waves.sky;
+      const skyOn = openAngleDeg > 90 && effSkyOp > 0.01;
+      skyFx.update(skyOn, effSkyOp, elapsed, nightFactor);
 
       const glowMult = clamp(progress * 1.2, 0, 1);
       cndEmissives.forEach((e) => {

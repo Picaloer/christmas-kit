@@ -475,9 +475,10 @@ export function createConstellationLayer(opts) {
         h.mat.opacity = waves.topper * h.baseOp * twinkle;
       });
 
-      // 8. 远景星座夜空、银河星云、树顶星轨金粉弧与多色彗尾流星
-      const skyOn = active && openAngleDeg > 90 && waves.sky > 0.01;
-      skyFx.update(skyOn, waves.sky, elapsed);
+      // 8. 远景星座夜空、银河星云、树顶星轨金粉弧与多色彗尾流星（支持跨主题直切无缝交叉）
+      const effSkyOp = opts2.skyOpacity !== undefined ? opts2.skyOpacity : waves.sky;
+      const skyOn = openAngleDeg > 90 && effSkyOp > 0.01;
+      skyFx.update(skyOn, effSkyOp, elapsed);
 
       // 9. 同步自发光材质亮度
       const glowMult = clamp(progress * 1.2, 0, 1);

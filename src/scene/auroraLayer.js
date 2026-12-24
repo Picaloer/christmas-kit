@@ -168,8 +168,8 @@ function createIceCrystalMorphController({
   const cFrostSnow = new THREE.Color(0xf0f8ff);
   const cSilver = new THREE.Color(0xd8e6f4);
   const cSilverTimber = new THREE.Color(0x7c96b0);
-  const cPondBlue = new THREE.Color(0x7cd8fc);
-  const cPondEmit = new THREE.Color(0x2896cc);
+  const cPondBlue = new THREE.Color(0x90e4ff);
+  const cPondEmit = new THREE.Color(0x3cb6ec);
 
   let lastApplied = -1;
 
@@ -243,10 +243,10 @@ function createIceCrystalMorphController({
         } else if (kind === 'pondIce') {
           mat.color.copy(orig.color).lerp(cPondBlue, p);
           mat.emissive.copy(orig.emissive).lerp(cPondEmit, p);
-          mat.emissiveIntensity = lerp(orig.emissiveIntensity, 0.44, p);
-          mat.roughness = lerp(orig.roughness, 0.06, p);
-          mat.metalness = lerp(orig.metalness, 0.16, p);
-          mat.envMapIntensity = lerp(orig.envMapIntensity, 2.4, p);
+          mat.emissiveIntensity = lerp(orig.emissiveIntensity, 0.58, p);
+          mat.roughness = lerp(orig.roughness, 0.14, p);
+          mat.metalness = lerp(orig.metalness, 0.10, p);
+          mat.envMapIntensity = lerp(orig.envMapIntensity, 1.85, p);
         } else if (kind === 'silverMetal') {
           mat.color.copy(orig.color).lerp(cSilver, p);
           mat.emissive.copy(orig.emissive).lerp(cIceEmit, p * 0.12);
@@ -404,10 +404,10 @@ export function createAuroraLayer(opts) {
   // ==================== 2. 05 冰湖标志性雕花水晶银丝拱门 + 冰面极光雪花光纹 ====================
   const pondArch = cloneGlbNode(aurAssets.carouselWindmill, 'AUR_PondArch_Root', false);
   if (pondArch) {
-    // 严格复用 SP_PondBridge_Root 经全帧校验的冰湖窄口安全位，零穿滑冰小人与铁轨！
-    pondArch.position.set(-4.08, 0.04, 0.88);
-    pondArch.rotation.y = 0.52;
-    pondArch.scale.setScalar(0.92);
+    // 精准居中摆放在溜冰场正北开放雪岸外沿（左柱 x=-3.74, 右柱 x=-2.36, z=0.54），端正对称零歪斜、绝不踏入冰面！
+    pondArch.position.set(-3.05, 0.02, 0.54);
+    pondArch.rotation.y = 0.0;
+    pondArch.scale.setScalar(0.88);
     pondArch.visible = false;
     markIgnore(pondArch);
     collectEmissiveEntries(pondArch, aurEmissives, 1.1, 2.8);
@@ -571,6 +571,7 @@ export function createAuroraLayer(opts) {
     explodedAmt,
     trainProgress,
     windmillAngle,
+    skyOpacity,
   }) {
     const w = computeAuroraMorphWaves(progress);
     const foldShow = openAngleDeg > 20;
@@ -608,7 +609,7 @@ export function createAuroraLayer(opts) {
     const pondE = easeOutCrystal(w.pond);
     if (pondArch) {
       pondArch.visible = foldShow && w.pond > 0.01;
-      pondArch.scale.set(0.92 * Math.max(0.01, pondE), 0.92 * Math.max(0.01, pondE), 0.92 * Math.max(0.01, pondE));
+      pondArch.scale.set(0.88 * Math.max(0.01, pondE), 0.88 * Math.max(0.01, pondE), 0.88 * Math.max(0.01, pondE));
     }
     if (pondShimmer) {
       pondShimmer.grp.visible = foldShow && w.pond > 0.02;
@@ -676,7 +677,8 @@ export function createAuroraLayer(opts) {
 
     // 5. 360° 动态极光与北欧峡湾雪山背景 + 全村建筑/松树/冰湖平滑半透明冰晶化
     iceMorphCtrl.update(w.buildings);
-    backdrop.update(openAngleDeg > 90, w.sky, elapsed, nightFactor);
+    const effSkyOp = skyOpacity !== undefined ? skyOpacity : w.sky;
+    backdrop.update(openAngleDeg > 90 && effSkyOp > 0.01, effSkyOp, elapsed, nightFactor);
   }
 
   return {
