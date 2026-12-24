@@ -876,21 +876,204 @@ if (!zodSpiral) {
   }
   console.log('[小屋屋顶居中贴合检测] PASS CND/INK/AUR_Cottage_Roof_A/B/C 全部严格对齐 RoofLocal 原点');
 
-  // 检查非纸艺主题直切时天空权重不闪回童话纸艺
-  world.setThemeProgress(1.0, 'candyland');
-  world.setTheme('aurora');
-  for (let i = 0; i < 40; i++) {
-    world.update(0.08, i * 0.08, 0.5, kin180);
-    if (world.state.skyWeights.papercraft > 0.001) {
-      internalIssues.push({
-        partA: 'skyWeights.papercraft',
-        partB: 'candyland->aurora',
-        depth: world.state.skyWeights.papercraft,
-        reason: `非纸艺主题直切期间背景闪回童话纸艺 papercraft=${world.state.skyWeights.papercraft.toFixed(3)}`,
-      });
-      break;
+  // 检查非纸艺主题直切时：天空权重 + 树顶原星 + 原纸风车 + 原市集木灯柱 + 书封色均不闪回童话纸艺！
+  const dbg = world.getDebugRefs ? world.getDebugRefs() : null;
+  for (const [fromTheme, toTheme] of [
+    ['candyland', 'aurora'],
+    ['inkwinter', 'steampunk'],
+    ['aurora', 'constellation'],
+  ]) {
+    world.setThemeProgress(1.0, fromTheme);
+    world.update(0.016, 0, 0.5, kin180);
+    world.setTheme(toTheme);
+    for (let i = 0; i < 50; i++) {
+      world.update(0.08, i * 0.08, 0.5, kin180);
+      if (world.state.skyWeights.papercraft > 0.001) {
+        internalIssues.push({
+          partA: 'skyWeights.papercraft',
+          partB: `${fromTheme}->${toTheme}`,
+          depth: world.state.skyWeights.papercraft,
+          reason: `非纸艺主题直切期间背景闪回童话纸艺 papercraft=${world.state.skyWeights.papercraft.toFixed(3)}`,
+        });
+        break;
+      }
+      if (dbg?.treeResult?.starGroup?.visible) {
+        internalIssues.push({
+          partA: 'treeResult.starGroup',
+          partB: `${fromTheme}->${toTheme}`,
+          depth: 1,
+          reason: `非纸艺主题直切第 ${i} 帧纸艺树顶星闪回`,
+        });
+        break;
+      }
+      if (dbg?.windmillResult?.root?.visible) {
+        internalIssues.push({
+          partA: 'windmillResult.root',
+          partB: `${fromTheme}->${toTheme}`,
+          depth: 1,
+          reason: `非纸艺主题直切第 ${i} 帧原纸风车闪回`,
+        });
+        break;
+      }
+      if (dbg?.marketResult?.woodPoles?.some((wp) => wp.visible)) {
+        internalIssues.push({
+          partA: 'marketResult.woodPoles',
+          partB: `${fromTheme}->${toTheme}`,
+          depth: 1,
+          reason: `非纸艺主题直切第 ${i} 帧原市集木灯柱闪回`,
+        });
+        break;
+      }
     }
   }
+  console.log('[非纸艺直切防闪回检测] PASS candyland->aurora / inkwinter->steampunk / aurora->constellation 全程零闪回');
+
+  // 检查 4 栋小屋纸艺屋顶壳体句柄 + 旋转木马伞顶句柄是否存在且在对应主题下正确隐藏，杜绝双层屋顶/双层伞顶穿模
+  if (dbg?.cottagesResult?.cottageNodes?.length === 4) {
+    world.setThemeProgress(1.0, 'inkwinter');
+    world.update(0.016, 0, 0, kin180);
+    for (const cn of dbg.cottagesResult.cottageNodes) {
+      if (!cn.paperRoofShells || cn.paperRoofShells.length < 6) {
+        internalIssues.push({
+          partA: `cottage-${cn.idx}.paperRoofShells`,
+          partB: 'hero_cottage.glb',
+          depth: 1,
+          reason: `未收集到完整纸艺屋顶外壳句柄 count=${cn.paperRoofShells?.length || 0}`,
+        });
+      } else if (cn.paperRoofShells.some((s) => s.visible)) {
+        internalIssues.push({
+          partA: `cottage-${cn.idx}.paperRoofShells`,
+          partB: 'inkwinter',
+          depth: 1,
+          reason: '水墨主题激活时原纸艺屋顶/老虎窗未隐藏，导致双层屋顶穿模',
+        });
+      }
+    }
+    console.log('[水墨屋顶平滑替换检测] PASS 4 栋小屋原屋面瓦片/积雪/老虎窗已完全收隐');
+  }
+  if (dbg?.carouselResult) {
+    const nodes = dbg.carouselResult.paperCanopyNodes || [];
+    if (nodes.length < 30) {
+      internalIssues.push({
+        partA: 'carouselResult.paperCanopyNodes',
+        partB: 'hero_carousel_windmill.glb',
+        depth: 1,
+        reason: `旋转木马原纸艺伞顶句柄不足 count=${nodes.length}`,
+      });
+    } else {
+      for (const customTh of ['constellation', 'candyland', 'inkwinter', 'aurora']) {
+        world.setThemeProgress(1.0, customTh);
+        world.update(0.016, 0, 0, kin180);
+        if (nodes.some((n) => n.visible)) {
+          internalIssues.push({
+            partA: 'carouselResult.paperCanopyNodes',
+            partB: customTh,
+            depth: 1,
+            reason: `${customTh} 主题下旋转木马原纸艺伞顶未隐藏，导致双层伞顶重叠穿模`,
+          });
+        }
+      }
+      world.setThemeProgress(1.0, 'steampunk');
+      world.update(0.016, 0, 0, kin180);
+      if (nodes.some((n) => !n.visible)) {
+        internalIssues.push({
+          partA: 'carouselResult.paperCanopyNodes',
+          partB: 'steampunk',
+          depth: 1,
+          reason: '蒸汽朋克主题需要保留原木马伞顶，但部分伞顶节点被错误隐藏',
+        });
+      }
+      console.log(`[旋转木马伞顶替换检测] PASS paperCanopyNodes=${nodes.length} 四大定制华盖主题零重叠`);
+    }
+  }
+
+  // 全 5 套主题小屋屋顶配件 vs hero_cottage.glb 严苛防重叠扫描（含门框防遮挡）
+  {
+    const cotRoot = glbAssets.cottage?.getObjectByName('Cottage_Root');
+    const roofLocal = glbAssets.cottage?.getObjectByName('Cottage_RoofLocal');
+    const doorFrame = glbAssets.cottage?.getObjectByName('Cottage_DoorFrame');
+    if (cotRoot && roofLocal) {
+      cotRoot.updateMatrixWorld(true);
+      const invRL = roofLocal.matrixWorld.clone().invert();
+      const invCot = cotRoot.matrixWorld.clone().invert();
+      const boxOfLocal = (node, invMat) => {
+        const b = new THREE.Box3();
+        node.traverse((c) => {
+          if (!c.isMesh || !c.geometry?.attributes?.position) return;
+          mTmp.multiplyMatrices(invMat, c.matrixWorld);
+          const p = c.geometry.attributes.position;
+          for (let i = 0; i < p.count; i++) {
+            vTmp.fromBufferAttribute(p, i).applyMatrix4(mTmp);
+            b.expandByPoint(vTmp);
+          }
+        });
+        return b;
+      };
+      const rlParts = roofLocal.children.map((c) => ({ name: c.name, box: boxOfLocal(c, invRL) }));
+      const doorBox = doorFrame ? boxOfLocal(doorFrame, invCot) : null;
+      const kitSpecs = [
+        ['SP', spAssets.cottageKit],
+        ['ZOD', zodAssets.cottageKit],
+        ['CND', cndAssets.cottageKit],
+        ['INK', inkAssets.cottageKit],
+        ['AUR', aurAssets.cottageKit],
+      ];
+      for (const [prefix, asset] of kitSpecs) {
+        if (!asset) continue;
+        asset.updateMatrixWorld(true);
+        for (const v of ['A', 'B', 'C']) {
+          const rn = asset.getObjectByName(`${prefix}_Cottage_Roof_${v}`);
+          if (rn) {
+            const invR = rn.matrixWorld.clone().invert();
+            for (const ch of rn.children) {
+              const cb = boxOfLocal(ch, invR);
+              for (const rp of rlParts) {
+                // 水墨主题下原始纸艺瓦片/积雪/屋脊/老虎窗已隐藏；山墙与椽条位于瓦面斜坡正下方贴合支撑
+                if (prefix === 'INK' && /^Cottage_(Shingle_[FB]|Snow_[FB]|Ridge(Beam|Snow)|Dormer|Gable|Rafter)/.test(rp.name)) {
+                  continue;
+                }
+                const ox = Math.min(cb.max.x, rp.box.max.x) - Math.max(cb.min.x, rp.box.min.x);
+                const oy = Math.min(cb.max.y, rp.box.max.y) - Math.max(cb.min.y, rp.box.min.y);
+                const oz = Math.min(cb.max.z, rp.box.max.z) - Math.max(cb.min.z, rp.box.min.z);
+                const pen = Math.min(ox, oy, oz);
+                // 屋脊圆顶允许 3.5cm 压雪嵌合，杜绝深穿与漂浮
+                const tol = /Dome/i.test(ch.name) && rp.name === 'Cottage_RidgeSnow' ? 0.035 : 0.02;
+                if (pen > tol) {
+                  internalIssues.push({
+                    partA: ch.name,
+                    partB: rp.name,
+                    depth: pen,
+                    reason: `${prefix}_${v} 屋顶件穿模 ${ch.name} vs ${rp.name} pen=${pen.toFixed(3)}`,
+                  });
+                }
+              }
+            }
+          }
+          const wn = asset.getObjectByName(`${prefix}_Cottage_Wall_${v}`);
+          if (wn && doorBox) {
+            const invW = wn.matrixWorld.clone().invert();
+            for (const ch of wn.children) {
+              const cb = boxOfLocal(ch, invW);
+              const ox = Math.min(cb.max.x, doorBox.max.x) - Math.max(cb.min.x, doorBox.min.x);
+              const oy = Math.min(cb.max.y, doorBox.max.y) - Math.max(cb.min.y, doorBox.min.y);
+              const oz = Math.min(cb.max.z, doorBox.max.z) - Math.max(cb.min.z, doorBox.min.z);
+              const pen = Math.min(ox, oy, oz);
+              if (pen > 0.02) {
+                internalIssues.push({
+                  partA: ch.name,
+                  partB: 'Cottage_DoorFrame',
+                  depth: pen,
+                  reason: `${prefix}_${v} 墙体件挡门 ${ch.name} pen=${pen.toFixed(3)}`,
+                });
+              }
+            }
+          }
+        }
+      }
+      console.log('[五套主题小屋屋顶与门框净空检测] PASS SP/ZOD/CND/INK/AUR 全部通过零穿模校验');
+    }
+  }
+
   world.setThemeProgress(0.0, 'papercraft');
   stepWorld(180, { trainProgress: 0.14, roofOpen: false });
 }

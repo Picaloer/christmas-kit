@@ -109,12 +109,19 @@ export function buildCottagesGlb(
 
     const model = cloneGlbNode(glbAssets.cottage, 'Cottage_Root', sp.interactive);
     let roofLocal = null;
+    const paperRoofShells = [];
     if (model) {
       root.add(model);
       registerEmissives(model, emissiveWindows, 0.68, 2.55, 0.65, 2.6);
 
       const roofPivot = model.getObjectByName('Cottage_RoofPivot');
       roofLocal = model.getObjectByName('Cottage_RoofLocal') || roofPivot || model;
+      // 收集原始纸艺屋面瓦片、积雪板、屋脊与老虎窗节点，供水墨飞檐瓦顶主题平滑替换隐藏，彻底杜绝双层屋顶穿模
+      roofLocal.children.forEach((ch) => {
+        if (/^Cottage_(Shingle_[FB]|Snow_[FB]|Ridge(Beam|Snow)|Dormer)$/.test(ch.name || '')) {
+          paperRoofShells.push(ch);
+        }
+      });
       const tipParent = roofLocal;
       const tip = new THREE.Object3D();
       tip.position.set(0.52, 1.24, -0.22);
@@ -150,7 +157,7 @@ export function buildCottagesGlb(
     root.add(outline);
     foldLinesOut.push(outline);
 
-    cottageNodes.push({ root, roofLocal, interactive: sp.interactive, idx });
+    cottageNodes.push({ root, roofLocal, paperRoofShells, interactive: sp.interactive, idx });
     sp.parent.add(root);
   });
 
@@ -335,10 +342,19 @@ export function buildCarouselGlb(leftParent, m, glbAssets, foldLinesOut, tagLand
   let deck = null;
   const horses = [];
   const bulbs = [];
+  const paperCanopyNodes = [];
 
   if (model) {
     root.add(model);
     deck = model.getObjectByName('Carousel_Deck');
+    if (deck) {
+      // 收集原始纸艺旋转木马伞顶、檐口画框与跑马灯珠，供星座/糖果/水墨/极光定制伞顶平滑隐藏替换，消除重叠穿模
+      deck.children.forEach((ch) => {
+        if (/^Car_(Roof|Finial|FinialSpike|Frieze|FriezeTop|FriezeBot|FriezeCorner_\d+|Bulb(Mid|Top)_\d+)$/.test(ch.name || '')) {
+          paperCanopyNodes.push(ch);
+        }
+      });
+    }
     for (let i = 0; i < 6; i++) {
       const h = model.getObjectByName(`Carousel_Horse_${i}`);
       if (h) horses.push({ group: h, baseY: h.position.y, phase: i * 1.05 });
@@ -358,6 +374,7 @@ export function buildCarouselGlb(leftParent, m, glbAssets, foldLinesOut, tagLand
   return {
     root,
     deck,
+    paperCanopyNodes,
     update(angle, elapsed, nightFactor, boosted) {
       // Blender 导出的马头朝 Three.js +Z（+X 处顺时针切线），故需取负角绕 Y 顺时针旋转
       if (deck) deck.rotation.y = -angle;

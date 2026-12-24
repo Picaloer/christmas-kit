@@ -47,9 +47,9 @@ def build_cottage_kit(mats: dict):
     _slim_downspout("SP_CotA_Pipe_L", -W * 0.5 - 0.025, front_y - 0.022, base_z + 0.04, base_z + H + 0.02, 0.026, mats["copper"], mats["brass"], col, wall_a)
 
     roof_a = make_empty("SP_Cottage_Roof_A", (0, 0, 0), col)
-    # 屋顶左坡小巧红铜通风烟帽（对齐 RoofLocal 局部坐标）
-    add_cyl("SP_CotA_Vent", 0.052, 0.052, 0.18, 10, (-0.52, -0.92, 0.48), (0, 0, 0), mats["copper"], col, roof_a)
-    add_cyl("SP_CotA_VentCap", 0.095, 0.020, 0.055, 10, (-0.52, -0.92, 0.59), (0, 0, 0), mats["brass"], col, roof_a)
+    # 屋顶左屋脊小巧红铜通风烟帽（对齐 RoofLocal 原点 y=0.0，稳坐屋脊上方避开老虎窗与右烟囱）
+    add_cyl("SP_CotA_Vent", 0.052, 0.052, 0.18, 10, (-0.54, 0.0, 0.99), (0, 0, 0), mats["copper"], col, roof_a)
+    add_cyl("SP_CotA_VentCap", 0.095, 0.020, 0.055, 10, (-0.54, 0.0, 1.10), (0, 0, 0), mats["brass"], col, roof_a)
 
     # ==================== Variant B：细铜檐沟落水管 + 屋脊精致无字黄铜风向标 ====================
     wall_b = make_empty("SP_Cottage_Wall_B", (0, 0, 0), col)
@@ -59,8 +59,8 @@ def build_cottage_kit(mats: dict):
     _slim_downspout("SP_CotB_Pipe_R", W * 0.5 + 0.025, front_y - 0.022, base_z + 0.04, base_z + H - 0.02, 0.022, mats["copper"], mats["bronze"], col, wall_b)
 
     roof_b = make_empty("SP_Cottage_Roof_B", (0, 0, 0), col)
-    # 屋脊右侧精致无字黄铜风向标（细杆 + 十字横臂 + 箭羽 + 顶球）
-    vane = make_empty("SP_CotB_Vane", (0.42, -0.68, 0.72), col, roof_b)
+    # 屋脊左侧精致无字黄铜风向标（对齐 RoofLocal 原点 y=0.0，稳坐屋脊上方零穿模）
+    vane = make_empty("SP_CotB_Vane", (-0.42, 0.0, 0.91), col, roof_b)
     add_cyl("SP_Vane_Mast", 0.015, 0.012, 0.42, 6, (0, 0, 0.21), (0, 0, 0), mats["brass"], col, vane)
     add_cyl("SP_Vane_CrossX", 0.008, 0.008, 0.24, 5, (0, 0, 0.28), (0, math.pi * 0.5, 0), mats["bronze"], col, vane)
     add_cyl("SP_Vane_CrossY", 0.008, 0.008, 0.24, 5, (0, 0, 0.28), (math.pi * 0.5, 0, 0), mats["bronze"], col, vane)
@@ -85,9 +85,9 @@ def build_cottage_kit(mats: dict):
         )
 
     roof_c = make_empty("SP_Cottage_Roof_C", (0, 0, 0), col)
-    # 屋顶右坡修长锥帽红铜烟囱（对齐 03_steampunk_cottages.jpg 右屋造型）
-    add_cyl("SP_CotC_Flue", 0.068, 0.058, 0.42, 10, (0.52, -0.88, 0.72), (0, 0, 0), mats["copper"], col, roof_c)
-    add_torus("SP_CotC_FlueCollar", 0.074, 0.012, 12, 5, (0.52, -0.88, 0.56), (0, 0, 0), mats["brass"], col, roof_c)
-    add_cyl("SP_CotC_FlueCap", 0.115, 0.022, 0.075, 10, (0.52, -0.88, 0.96), (0, 0, 0), mats["copper"], col, roof_c)
+    # 屋顶左屋脊修长锥帽红铜烟囱（对齐 RoofLocal 原点 y=0.0，避开右侧原砖烟囱与前坡老虎窗）
+    add_cyl("SP_CotC_Flue", 0.068, 0.058, 0.40, 10, (-0.50, 0.0, 1.10), (0, 0, 0), mats["copper"], col, roof_c)
+    add_torus("SP_CotC_FlueCollar", 0.074, 0.012, 12, 5, (-0.50, 0.0, 0.94), (0, 0, 0), mats["brass"], col, roof_c)
+    add_cyl("SP_CotC_FlueCap", 0.115, 0.022, 0.075, 10, (-0.50, 0.0, 1.33), (0, 0, 0), mats["copper"], col, roof_c)
 
     return col

@@ -178,7 +178,8 @@ function createIceCrystalMorphController({
       const p = clamp(pRaw, 0, 1);
       if (Math.abs(p - lastApplied) < 1e-4) return;
       lastApplied = p;
-      const stripTex = p > 0.35;
+      // 等材质已充分提亮接近纯冰蓝后再摘除原木纹/瓦片贴图，避免中段 0.35 出现明显贴图跳变
+      const stripTex = p > 0.68;
       const isIce = p > 0.02;
 
       for (const e of entries) {

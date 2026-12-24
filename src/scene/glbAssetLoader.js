@@ -63,8 +63,10 @@ export const AURORA_GLB_FILES = {
 const PROTECTED_PATTERNS = [
   // hero_*.glb 纸艺资产
   /^Cottage_(Root|RoofPivot|RoofLocal|Interior|Flame)$/,
+  /^Cottage_(Shingle_[FB]|Snow_[FB]|Ridge(Beam|Snow)|Dormer)$/,
   /^Train_(Engine|Tender|Rod_L|Rod_R|Coach_(Red|Green)|Wheel_\d+)$/,
   /^Carousel_(Root|Deck|Horse_\d+)$/,
+  /^Car_(Roof|Finial|FinialSpike|Frieze|FriezeTop|FriezeBot|FriezeCorner_\d+|Bulb(Mid|Top)_\d+)$/,
   /^Windmill_(Root|Rotor)$/,
   /^Market_(Stall_(Cocoa|Bakery|Gifts|Florist)|Villager_\d+)$/,
   /^Pond_Base$/,
@@ -672,7 +674,7 @@ export async function loadSteampunkGlbAssets(baseUrl = './assets/models/', maxAn
   try {
     const loaded = await Promise.all(
       entries.map(async ([key, filename]) => {
-        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=56`);
+        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=57`);
         // 细碎装饰套件/空中编队默认关闭投影以大幅减轻 Shadow Map 通路开销；列车与风车保留立体投影
         const castShadow = key === 'train' || key === 'carouselWindmill';
         normalizeGlbMaterials(gltf.scene, maxAnisotropy, { defaultCastShadow: castShadow });
@@ -703,7 +705,7 @@ export async function loadConstellationGlbAssets(baseUrl = './assets/models/', m
   try {
     const loaded = await Promise.all(
       entries.map(async ([key, filename]) => {
-        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=56`);
+        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=57`);
         // 桌面端为树饰/天文台穹顶/列车/木马风车全面开启投影，补回贴合立体感；发光珠灯已自动排除投影
         const castShadow = isMobile ? key === 'train' || key === 'carouselWindmill' : true;
         normalizeGlbMaterials(gltf.scene, maxAnisotropy, { defaultCastShadow: castShadow, isMobile });
@@ -731,7 +733,7 @@ export async function loadCandylandGlbAssets(baseUrl = './assets/models/', maxAn
   try {
     const loaded = await Promise.all(
       entries.map(async ([key, filename]) => {
-        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=56`);
+        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=57`);
         const castShadow = isMobile ? key === 'train' || key === 'carouselWindmill' : true;
         normalizeGlbMaterials(gltf.scene, maxAnisotropy, { defaultCastShadow: castShadow, isMobile });
         optimizeGlbSubtree(gltf.scene);
@@ -758,7 +760,7 @@ export async function loadInkwinterGlbAssets(baseUrl = './assets/models/', maxAn
   try {
     const loaded = await Promise.all(
       entries.map(async ([key, filename]) => {
-        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=56`);
+        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=57`);
         const castShadow = isMobile ? key === 'train' || key === 'carouselWindmill' : true;
         normalizeGlbMaterials(gltf.scene, maxAnisotropy, { defaultCastShadow: castShadow, isMobile });
         optimizeGlbSubtree(gltf.scene);
@@ -785,7 +787,7 @@ export async function loadAuroraGlbAssets(baseUrl = './assets/models/', maxAniso
   try {
     const loaded = await Promise.all(
       entries.map(async ([key, filename]) => {
-        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=56`);
+        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=57`);
         const castShadow = isMobile ? key === 'train' || key === 'carouselWindmill' : true;
         normalizeGlbMaterials(gltf.scene, maxAnisotropy, { defaultCastShadow: castShadow, isMobile });
         optimizeGlbSubtree(gltf.scene);

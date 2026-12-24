@@ -482,8 +482,9 @@ export function buildNanoBananaDetails(leftTerrain, rightTerrain, leftArch, righ
   rightArch.add(rackRight);
 
   const rackLeft = createFirewoodRackAndBarrel(m);
-  rackLeft.position.set(-2.22, 0.02, -2.96);
-  rackLeft.rotation.y = 0.16;
+  // 移至左屋前开阔雪地，确保与铁轨包络、0 号小屋及旋转木马均保留充足净空
+  rackLeft.position.set(-3.26, 0.02, -3.02);
+  rackLeft.rotation.y = 0.24;
   markIgnore(rackLeft);
   leftArch.add(rackLeft);
 

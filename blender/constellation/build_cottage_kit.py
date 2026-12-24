@@ -39,7 +39,8 @@ def build_constellation_cottage_kit(mats: dict):
     add_faceted_octa_star("ZOD_Crest_Star", 0.088, loc=(0, -0.022, 0), mat=mats["star_glow"], col=col, parent=crest, points=8)
 
     roof_a = make_empty("ZOD_Cottage_Roof_A", (0, 0, 0), col)
-    add_observatory_dome("ZOD_CotA_Dome", (-0.42, -0.82, 0.59), 0.96, mats, col, roof_a)
+    # 稳坐屋脊左侧安全位（y=0.0, z=0.91），彻底避开中央老虎窗(x∈[-0.26,0.26])与右侧烟囱(x∈[0.35,0.69])
+    add_observatory_dome("ZOD_CotA_Dome", (-0.52, 0.0, 0.91), 0.76, mats, col, roof_a)
 
     # ==================== Variant B：屋脊旋转双环黄铜浑天仪 + 墙角八芒星灯 ====================
     wall_b = make_empty("ZOD_Cottage_Wall_B", (0, 0, 0), col)
@@ -52,7 +53,7 @@ def build_constellation_cottage_kit(mats: dict):
         )
 
     roof_b = make_empty("ZOD_Cottage_Roof_B", (0, 0, 0), col)
-    mast = make_empty("ZOD_CotB_Astrolabe", (0.28, -0.68, 0.72), col, roof_b)
+    mast = make_empty("ZOD_CotB_Astrolabe", (-0.36, 0.0, 0.91), col, roof_b)
     add_cyl("ZOD_Mast_Post", 0.018, 0.014, 0.36, 8, (0, 0, 0.18), (0, 0, 0), mats["gold"], col, mast)
     orb = make_empty("ZOD_OrbitRing_CotB", (0, 0, 0.44), col, mast)
     add_torus("ZOD_CotB_Ring0", 0.145, 0.012, 20, 5, (0, 0, 0), (0.45, 0.25, 0), mats["gold"], col, orb)
@@ -66,6 +67,6 @@ def build_constellation_cottage_kit(mats: dict):
     add_faceted_octa_star("ZOD_CotC_StarCore", 0.068, loc=(0, front_y - 0.042, base_z + H - 0.11), mat=mats["cyan_glow"], col=col, parent=wall_c, points=8)
 
     roof_c = make_empty("ZOD_Cottage_Roof_C", (0, 0, 0), col)
-    add_observatory_dome("ZOD_CotC_Dome", (0.0, -0.68, 0.74), 0.78, mats, col, roof_c)
+    add_observatory_dome("ZOD_CotC_Dome", (-0.44, 0.0, 0.91), 0.68, mats, col, roof_c)
 
     return col

@@ -45,25 +45,29 @@ def _add_chinese_eaves_and_pillars(name: str, W: float, D: float, H: float, base
 
 def _add_flying_eave_roof_shell(name: str, mats: dict, col, parent):
     """1:1 精准贴合 hero_cottage.glb Cottage_RoofLocal 原点(屋脊中心 y=0)：
-    黛青琉璃瓦坡顶薄壳 + 四角鎏金翘檐 + 鎏金正脊吻兽（完整随 RoofLocal 掀开，零错位）。"""
-    # 前后两片严丝合缝贴合原木屋斜坡的黛青琉璃瓦坡壳（原坡倾角 ~40.5° = 0.70 rad，x∈[-1.06, 1.06]）
-    add_beveled_box(f"{name}_TileFront", (2.14, 1.18, 0.044), (0, -0.46, 0.49), (0.70, 0, 0), mats["canopy_tile"], col, parent, bevel=0.012, segs=1)
-    add_beveled_box(f"{name}_TileBack", (2.14, 1.18, 0.044), (0, 0.46, 0.49), (-0.70, 0, 0), mats["canopy_tile"], col, parent, bevel=0.012, segs=1)
+    运行时会平滑收隐原纸艺屋顶瓦片/雪坡/老虎窗，由本水墨黛青琉璃瓦飞檐顶干净独占；
+    同时后坡精确避让右侧烟囱(x∈[0.34,0.70], y∈[0.04,0.40])，实现 0 重叠、0 穿模！"""
+    # 前坡完整黛青琉璃瓦坡壳（斜坡倾角 0.70 rad，完整遮盖屋顶前坡）
+    add_beveled_box(f"{name}_TileFront", (2.14, 1.22, 0.046), (0, -0.46, 0.45), (0.70, 0, 0), mats["canopy_tile"], col, parent, bevel=0.012, segs=1)
+    # 后坡拆分为左主坡 + 右边坡 + 烟囱下方檐条，精准给原红砖烟囱预留干净烟道开口（0 穿插！）
+    add_beveled_box(f"{name}_TileBackL", (1.40, 1.22, 0.046), (-0.37, 0.46, 0.45), (-0.70, 0, 0), mats["canopy_tile"], col, parent, bevel=0.012, segs=1)
+    add_beveled_box(f"{name}_TileBackR", (0.36, 1.22, 0.046), (0.89, 0.46, 0.45), (-0.70, 0, 0), mats["canopy_tile"], col, parent, bevel=0.012, segs=1)
+    add_beveled_box(f"{name}_TileBackLow", (0.38, 0.56, 0.046), (0.52, 0.70, 0.24), (-0.70, 0, 0), mats["canopy_tile"], col, parent, bevel=0.010, segs=1)
     # 屋脊正脊黛青脊瓦 + 鎏金脊线 + 两端翘尾金吻兽（精确居中于 y=0.0 屋脊正上方）
-    add_beveled_box(f"{name}_Ridge", (2.14, 0.10, 0.11), (0, 0.0, 0.88), (0, 0, 0), mats["ink_roof"], col, parent, bevel=0.018, segs=1)
-    add_beveled_box(f"{name}_RidgeGold", (2.16, 0.11, 0.028), (0, 0.0, 0.94), (0, 0, 0), mats["gold"], col, parent, bevel=0.006, segs=1)
+    add_beveled_box(f"{name}_Ridge", (2.16, 0.11, 0.12), (0, 0.0, 0.87), (0, 0, 0), mats["ink_roof"], col, parent, bevel=0.018, segs=1)
+    add_beveled_box(f"{name}_RidgeGold", (2.18, 0.12, 0.028), (0, 0.0, 0.94), (0, 0, 0), mats["gold"], col, parent, bevel=0.006, segs=1)
     for sx in [-1, 1]:
-        add_beveled_box(f"{name}_Chiwen_{sx}", (0.12, 0.095, 0.20), (sx * 1.02, 0.0, 1.01), (0, sx * 0.28, 0), mats["gold"], col, parent, bevel=0.024, segs=1)
-        # 四角优雅上翘飞檐（精准对称落在前后左右 4 个檐角 x=±1.08, y=±0.88）
-        for sy, ey in [(-1, -0.88), (1, 0.88)]:
+        add_beveled_box(f"{name}_Chiwen_{sx}", (0.12, 0.095, 0.20), (sx * 1.03, 0.0, 1.01), (0, sx * 0.28, 0), mats["gold"], col, parent, bevel=0.024, segs=1)
+        # 四角优雅上翘飞檐（与黛青瓦壳四角 x=±1.07, y=±0.93 无缝衔接，零悬空缝隙）
+        for sy, ey in [(-1, -0.89), (1, 0.89)]:
             add_beveled_box(
                 f"{name}_FlyEave_{sx}_{sy}", (0.28, 0.24, 0.036),
-                (sx * 1.10, ey, 0.16), (sy * -0.42, sx * 0.42, 0),
+                (sx * 1.04, ey, 0.085), (sy * -0.40, sx * 0.40, 0),
                 mats["ink_roof"], col, parent, bevel=0.010, segs=1,
             )
             add_beveled_box(
                 f"{name}_FlyTip_{sx}_{sy}", (0.14, 0.12, 0.026),
-                (sx * 1.20, ey + sy * 0.08, 0.22), (sy * -0.56, sx * 0.56, 0),
+                (sx * 1.15, ey + sy * 0.08, 0.145), (sy * -0.54, sx * 0.54, 0),
                 mats["gold"], col, parent, bevel=0.008, segs=1,
             )
 

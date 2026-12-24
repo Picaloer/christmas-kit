@@ -424,13 +424,56 @@ export function createDioramaWorld(
     markIgnore,
   });
 
-  // 备份纸艺原始书封颜色，供 6 大主题平滑统一染色
+  // 预分配 6 大主题配色常量（基于 skyWeights 做 A->B 直切线性混合，避免每帧分配对象且彻底杜绝非纸艺切换闪回原色）
   const baseBookCoverColor = m.bookCover ? m.bookCover.color.clone() : null;
-  const coverColors = {
+  const coverPalette = {
+    papercraft: baseBookCoverColor ? baseBookCoverColor.clone() : new THREE.Color(0x284e3d),
+    steampunk: baseBookCoverColor ? baseBookCoverColor.clone() : new THREE.Color(0x284e3d),
     constellation: new THREE.Color(0x0f1f44),
     candyland: new THREE.Color(0x6b283c),
     inkwinter: new THREE.Color(0x1b2a34),
     aurora: new THREE.Color(0x527592),
+  };
+  const trimPalette = {
+    papercraft: new THREE.Color(0xf5f2ea),
+    steampunk: new THREE.Color(0xd8a848),
+    constellation: new THREE.Color(0xdab86a),
+    candyland: new THREE.Color(0xfff0f4),
+    inkwinter: new THREE.Color(0xe0b454),
+    aurora: new THREE.Color(0xf0f8ff),
+  };
+  const treeDarkPalette = {
+    papercraft: treeResult?.baseGreenDarkColor ? treeResult.baseGreenDarkColor.clone() : new THREE.Color(0x2d5a45),
+    steampunk: treeResult?.baseGreenDarkColor ? treeResult.baseGreenDarkColor.clone() : new THREE.Color(0x2d5a45),
+    constellation: new THREE.Color(0x0b4032),
+    candyland: new THREE.Color(0x287862),
+    inkwinter: new THREE.Color(0x163834),
+    aurora: new THREE.Color(0xaed8f4),
+  };
+  const treeLightPalette = {
+    papercraft: treeResult?.baseGreenLightColor ? treeResult.baseGreenLightColor.clone() : new THREE.Color(0x41745c),
+    steampunk: treeResult?.baseGreenLightColor ? treeResult.baseGreenLightColor.clone() : new THREE.Color(0x41745c),
+    constellation: new THREE.Color(0x145e49),
+    candyland: new THREE.Color(0x4ba88d),
+    inkwinter: new THREE.Color(0x2d5e56),
+    aurora: new THREE.Color(0xe4f6ff),
+  };
+  const cAuroraEmit = new THREE.Color(0x62bef2);
+  const ALL_THEME_KEYS = ['papercraft', 'steampunk', 'constellation', 'candyland', 'inkwinter', 'aurora'];
+  const blendColorByWeights = (target, palette, weights) => {
+    let sum = 0;
+    for (const k of ALL_THEME_KEYS) sum += weights[k] || 0;
+    const inv = sum > 1e-5 ? 1 / sum : 1;
+    target.setRGB(0, 0, 0);
+    for (const k of ALL_THEME_KEYS) {
+      const w = (weights[k] || 0) * inv;
+      if (w > 1e-5) {
+        const c = palette[k];
+        target.r += c.r * w;
+        target.g += c.g * w;
+        target.b += c.b * w;
+      }
+    }
   };
 
   // 童话纸艺专属 360° 折纸雪山灯箱世界背景（默认展示，切入其他主题背景时平滑淡出）
@@ -714,35 +757,44 @@ export function createDioramaWorld(
     inkwinterLayer.update({ progress: inkP, skyOpacity: sw.inkwinter, ...sharedUpdateArgs });
     auroraLayer.update({ progress: aurP, skyOpacity: sw.aurora, ...sharedUpdateArgs });
 
-    // 统一仲裁共享纸艺元素（树顶原星 / 原列车 / 原风车 / 原市集木灯柱 / 书封色 / 树冠折边色 / 纸艺360°雪山背景）
+    // 统一仲裁共享纸艺元素（树顶原星 / 原列车 / 原风车 / 原市集木灯柱 / 原小屋屋顶 / 原木马伞顶 / 书封色 / 树冠色）
     const spW = computeSteampunkMorphWaves(spP);
     const zodW = computeConstellationMorphWaves(zodP);
     const cndW = computeCandylandMorphWaves(cndP);
     const inkW = computeInkwinterMorphWaves(inkP);
     const aurW = computeAuroraMorphWaves(aurP);
     const foldShow = state.openAngleDeg > 20;
+    // 非纸艺主题直切期间 sw.papercraft 恒为 0，用 paperGate 彻底阻断原纸艺构件在切换中段闪回！
+    const paperGate = smoothstep(0.02, 0.28, sw.papercraft);
     papercraftSkyFx.update(state.openAngleDeg > 90 && sw.papercraft > 0.01, sw.papercraft, elapsed, nightFactor);
 
     if (m.bookCover && baseBookCoverColor) {
-      m.bookCover.color
-        .copy(baseBookCoverColor)
-        .lerp(coverColors.constellation, zodW.atmosphere)
-        .lerp(coverColors.candyland, cndW.atmosphere)
-        .lerp(coverColors.inkwinter, inkW.atmosphere)
-        .lerp(coverColors.aurora, aurW.atmosphere);
+      blendColorByWeights(m.bookCover.color, coverPalette, sw);
     }
 
     if (treeResult?.starGroup) {
-      const sOut = Math.min(spW.treeStarOut, zodW.treeStarOut, cndW.treeStarOut, inkW.treeStarOut, aurW.treeStarOut);
+      const sWave = Math.min(spW.treeStarOut, zodW.treeStarOut, cndW.treeStarOut, inkW.treeStarOut, aurW.treeStarOut);
+      const sOut = Math.min(sWave, paperGate);
       treeResult.starGroup.visible = sOut > 0.02;
       treeResult.starGroup.scale.setScalar(Math.max(0.01, sOut));
     }
     if (treeResult?.topSnowCap) {
-      const sOut = Math.min(spW.treeStarOut, zodW.treeStarOut, cndW.treeStarOut, inkW.treeStarOut, aurW.treeStarOut);
+      const sWave = Math.min(spW.treeStarOut, zodW.treeStarOut, cndW.treeStarOut, inkW.treeStarOut, aurW.treeStarOut);
+      const sOut = Math.min(sWave, paperGate);
       treeResult.topSnowCap.scale.setScalar(lerp(0.65, 1.0, sOut));
     }
     if (globalGarlandsRoot) {
-      globalGarlandsRoot.visible = foldShow;
+      // 仅在纸艺 / 蒸汽朋克 / 星空星座下展示金珠垂坠灯带；糖果 / 水墨 / 极光自带全树垂饰，平滑收隐避免双层杂乱叠穿
+      const garlandKeep = clamp(
+        Math.min(
+          1 - Math.max(cndW.core, inkW.core, aurW.core) * 1.25,
+          smoothstep(0.02, 0.35, sw.papercraft + sw.steampunk + sw.constellation)
+        ),
+        0,
+        1
+      );
+      globalGarlandsRoot.visible = foldShow && garlandKeep > 0.02;
+      globalGarlandsRoot.scale.setScalar(Math.max(0.01, garlandKeep));
     }
     if (globalGarlandsWaist) {
       // 蒸汽朋克态同步收隐第 1、2 层垂坠灯带，避免穿入树腰齿轮画廊与爱迪生提灯
@@ -752,10 +804,12 @@ export function createDioramaWorld(
       globalGarlandsWaist.scale.set(wScale, lerp(0.6, 1.0, wShrink), wScale);
     }
     if (trainResult?.setMorphScale) {
-      trainResult.setMorphScale(Math.min(spW.trainPaper, zodW.trainPaper, cndW.trainPaper, inkW.trainPaper, aurW.trainPaper));
+      const tWave = Math.min(spW.trainPaper, zodW.trainPaper, cndW.trainPaper, inkW.trainPaper, aurW.trainPaper);
+      trainResult.setMorphScale(Math.min(tWave, paperGate));
     }
     if (windmillResult?.root) {
-      const pOut = clamp(1 - Math.max(spW.buildings, zodW.buildings, cndW.buildings, inkW.buildings, aurW.buildings) * 1.25, 0, 1);
+      const pWave = clamp(1 - Math.max(spW.buildings, zodW.buildings, cndW.buildings, inkW.buildings, aurW.buildings) * 1.25, 0, 1);
+      const pOut = Math.min(pWave, paperGate);
       windmillResult.root.visible = foldShow && pOut > 0.02;
       windmillResult.root.scale.setScalar(0.76 * Math.max(0.01, pOut));
     }
@@ -764,62 +818,57 @@ export function createDioramaWorld(
       marketResult.woodPoles.forEach((wp, idx) => {
         const delay = idx * 0.06;
         const localT = clamp((mOut - delay) / Math.max(0.1, 1 - delay), 0, 1);
-        const out = clamp(1 - localT * 1.35, 0, 1);
+        const out = Math.min(clamp(1 - localT * 1.35, 0, 1), paperGate);
         wp.visible = out > 0.02;
         wp.scale.set(1, Math.max(0.01, out), 1);
       });
     }
-    if (treeResult?.treeTrimMat) {
-      const cSnow = new THREE.Color(0xf5f2ea);
-      const cSp = new THREE.Color(0xd8a848);
-      const cZod = new THREE.Color(0xdab86a);
-      const cCnd = new THREE.Color(0xfff0f4);
-      const cInk = new THREE.Color(0xe0b454);
-      const cAur = new THREE.Color(0xf0f8ff);
-      treeResult.treeTrimMat.color
-        .copy(cSnow)
-        .lerp(cSp, spW.core)
-        .lerp(cZod, zodW.core)
-        .lerp(cCnd, cndW.core)
-        .lerp(cInk, inkW.core)
-        .lerp(cAur, aurW.core);
-      const metalMix = clamp(Math.max(spW.core, zodW.core, inkW.core, aurW.core), 0, 1);
-      treeResult.treeTrimMat.metalness = lerp(0.0, 0.78, metalMix);
-      treeResult.treeTrimMat.roughness = lerp(0.92, 0.22, Math.max(metalMix, cndW.core * 0.55));
+    // 水墨雪韵主题使用完整琉璃飞檐瓦顶替换原纸艺瓦片/积雪/老虎窗，平滑收隐原屋顶外壳杜绝双屋顶穿模
+    if (cottagesResult?.cottageNodes?.length) {
+      const paperRoofKeep = clamp(1 - inkW.buildings * 1.5, 0, 1);
+      const roofVisible = paperRoofKeep > 0.02;
+      const roofSy = Math.max(0.01, paperRoofKeep);
+      for (const cn of cottagesResult.cottageNodes) {
+        if (!cn.paperRoofShells?.length) continue;
+        for (const sh of cn.paperRoofShells) {
+          sh.visible = roofVisible;
+          sh.scale.set(1, roofSy, 1);
+        }
+      }
     }
-    // 主题化圣诞树树冠色（星座=深祖母绿 / 糖果=薄荷奶油松绿 / 水墨=松烟青黛 / 极光=晶莹半透明水晶冰树！）
+    // 星座 / 糖果 / 水墨 / 极光均替换了旋转木马整顶华盖，平滑隐藏原纸艺伞顶/檐板/灯珠，彻底消除双层伞顶穿模
+    if (carouselResult?.paperCanopyNodes?.length) {
+      const customCanopyAmt = Math.max(zodW.buildings, cndW.buildings, inkW.buildings, aurW.buildings);
+      const keepGate = smoothstep(0.02, 0.35, sw.papercraft + sw.steampunk);
+      const canopyKeep = Math.min(clamp(1 - customCanopyAmt * 1.45, 0, 1), keepGate);
+      const canopyVis = canopyKeep > 0.02;
+      const canopyS = Math.max(0.01, canopyKeep);
+      for (const node of carouselResult.paperCanopyNodes) {
+        node.visible = canopyVis;
+        node.scale.setScalar(canopyS);
+      }
+    }
+    if (treeResult?.treeTrimMat) {
+      blendColorByWeights(treeResult.treeTrimMat.color, trimPalette, sw);
+      const metalMix = clamp(sw.steampunk + sw.constellation + sw.inkwinter + sw.aurora, 0, 1);
+      treeResult.treeTrimMat.metalness = lerp(0.0, 0.78, metalMix);
+      treeResult.treeTrimMat.roughness = lerp(0.92, 0.22, clamp(metalMix + sw.candyland * 0.55, 0, 1));
+    }
+    // 主题化圣诞树树冠色（按 skyWeights 连续混合，彻底消除 A->B 切换途中绿树闪回）
     if (treeResult?.treeGreenDarkMat && treeResult?.treeGreenLightMat) {
-      const emDark = new THREE.Color(0x0b4032);
-      const emLight = new THREE.Color(0x145e49);
-      const mintDark = new THREE.Color(0x287862);
-      const mintLight = new THREE.Color(0x4ba88d);
-      const inkDark = new THREE.Color(0x163834);
-      const inkLight = new THREE.Color(0x2d5e56);
-      const aurDark = new THREE.Color(0xaed8f4);
-      const aurLight = new THREE.Color(0xe4f6ff);
-      const aurEmit = new THREE.Color(0x62bef2);
-      treeResult.treeGreenDarkMat.color
-        .copy(treeResult.baseGreenDarkColor)
-        .lerp(emDark, zodW.core)
-        .lerp(mintDark, cndW.core)
-        .lerp(inkDark, inkW.core)
-        .lerp(aurDark, aurW.core);
-      treeResult.treeGreenLightMat.color
-        .copy(treeResult.baseGreenLightColor)
-        .lerp(emLight, zodW.core)
-        .lerp(mintLight, cndW.core)
-        .lerp(inkLight, inkW.core)
-        .lerp(aurLight, aurW.core);
-      const roughMix = Math.max(zodW.core, cndW.core, inkW.core);
-      treeResult.treeGreenDarkMat.roughness = lerp(lerp(0.92, 0.78, roughMix), 0.08, aurW.core);
-      treeResult.treeGreenLightMat.roughness = lerp(lerp(0.92, 0.78, roughMix), 0.06, aurW.core);
-      treeResult.treeGreenDarkMat.metalness = lerp(0.0, 0.24, aurW.core);
-      treeResult.treeGreenLightMat.metalness = lerp(0.0, 0.20, aurW.core);
-      treeResult.treeGreenDarkMat.emissive.setHex(0x000000).lerp(aurEmit, aurW.core);
-      treeResult.treeGreenLightMat.emissive.setHex(0x000000).lerp(aurEmit, aurW.core);
-      treeResult.treeGreenDarkMat.emissiveIntensity = 0.24 * aurW.core;
-      treeResult.treeGreenLightMat.emissiveIntensity = 0.26 * aurW.core;
-      const treeIceTrans = aurW.core > 0.05;
+      blendColorByWeights(treeResult.treeGreenDarkMat.color, treeDarkPalette, sw);
+      blendColorByWeights(treeResult.treeGreenLightMat.color, treeLightPalette, sw);
+      const roughMix = clamp(sw.constellation + sw.candyland + sw.inkwinter, 0, 1);
+      const aurMix = clamp(Math.max(aurW.core, sw.aurora * 0.85), 0, 1);
+      treeResult.treeGreenDarkMat.roughness = lerp(lerp(0.92, 0.78, roughMix), 0.08, aurMix);
+      treeResult.treeGreenLightMat.roughness = lerp(lerp(0.92, 0.78, roughMix), 0.06, aurMix);
+      treeResult.treeGreenDarkMat.metalness = lerp(0.0, 0.24, aurMix);
+      treeResult.treeGreenLightMat.metalness = lerp(0.0, 0.20, aurMix);
+      treeResult.treeGreenDarkMat.emissive.setHex(0x000000).lerp(cAuroraEmit, aurMix);
+      treeResult.treeGreenLightMat.emissive.setHex(0x000000).lerp(cAuroraEmit, aurMix);
+      treeResult.treeGreenDarkMat.emissiveIntensity = 0.24 * aurMix;
+      treeResult.treeGreenLightMat.emissiveIntensity = 0.26 * aurMix;
+      const treeIceTrans = aurMix > 0.05;
       if (treeResult.treeGreenDarkMat.transparent !== treeIceTrans) {
         treeResult.treeGreenDarkMat.transparent = treeIceTrans;
         treeResult.treeGreenDarkMat.needsUpdate = true;
@@ -828,8 +877,8 @@ export function createDioramaWorld(
         treeResult.treeGreenLightMat.transparent = treeIceTrans;
         treeResult.treeGreenLightMat.needsUpdate = true;
       }
-      treeResult.treeGreenDarkMat.opacity = lerp(1.0, 0.56, aurW.core);
-      treeResult.treeGreenLightMat.opacity = lerp(1.0, 0.62, aurW.core);
+      treeResult.treeGreenDarkMat.opacity = lerp(1.0, 0.56, aurMix);
+      treeResult.treeGreenLightMat.opacity = lerp(1.0, 0.62, aurMix);
     }
   }
 
@@ -855,6 +904,15 @@ export function createDioramaWorld(
       if (auroraLayer.setPrewarmVisible) auroraLayer.setPrewarmVisible(on);
     },
     getThemeProgress: () => state.themeProgress,
+    getDebugRefs: () => ({
+      cottagesResult,
+      carouselResult,
+      windmillResult,
+      marketResult,
+      treeResult,
+      trainResult,
+      trackCurve,
+    }),
     getTrainPosition: () => trainResult.currentPos.clone(),
     getExplodedOffset: (id) => {
       const idx = EXPLODED_LAYERS.findIndex((l) => l.id === id);
@@ -1113,11 +1171,12 @@ function buildKidneyPond(leftParent, m, foldLinesOut, emissiveWindows, localLigh
 
 /** Layer 3E: 严控位置避开铁轨/木屋/风车/木马的雪边手风琴折纸松树群 */
 function buildPineForest(leftParent, rightParent, m, foldLinesOut, rng, markEntity, markIgnore) {
+  // 严格拉开松树间距（pine-2/3、pine-7/8 净空 >= 0.25m；pine-4/9 避让后排小屋屋檐）
   const coords = [
-    [-6.95, -4.4], [-6.9, 1.55], [-6.8, 3.65], [-6.7, 4.45],
-    [-0.48, -4.45],
-    [6.95, -1.75], [6.85, 1.55], [6.8, 3.65], [6.7, 4.45],
-    [0.48, -4.45],
+    [-6.95, -4.4], [-6.9, 1.55], [-6.85, 3.32], [-6.68, 4.52],
+    [-0.54, -4.58],
+    [6.95, -1.75], [6.85, 1.55], [6.85, 3.32], [6.68, 4.52],
+    [0.54, -4.58],
   ];
   coords.forEach(([px, pz], i) => {
     const g = new THREE.Group();

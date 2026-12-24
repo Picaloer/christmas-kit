@@ -159,6 +159,11 @@ def main():
         bake_collection_orm("SP_CarouselWindmill", resolution=512, ao_distance=0.55)
         export_collection_glb("SP_CarouselWindmill", os.path.join(MODELS_DIR, "sp_carousel_windmill.glb"))
         return
+    if only_filter == "cottage":
+        build_cottage_kit(mats)
+        bake_collection_orm("SP_CottageKit", resolution=512, ao_distance=0.40)
+        export_collection_glb("SP_CottageKit", os.path.join(MODELS_DIR, "sp_cottage_kit.glb"))
+        return
 
     build_tree_clockwork(mats)
     build_steampunk_train(mats)

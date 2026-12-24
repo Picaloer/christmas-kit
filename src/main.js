@@ -469,6 +469,7 @@ async function bootstrap() {
     }
     if (bookAngle < 150) animateBookTo(180, 1.35);
     world.setTheme(themeId);
+    ui.syncThemeUI(world.state.themeProgress, null, themeId, true);
     if (themeId === 'constellation') {
       audio.playCelestialMorph(true);
       ui.showToast('正在点亮十二宫星盘与银河，过渡至星空星座奇境…');
@@ -1038,7 +1039,12 @@ async function bootstrap() {
       // 过渡期间节流更新 DOM（~65ms），到达终点立刻同步精确值
       if (!world.state.themeAnimActive || nowMs - lastHudSync > 65) {
         lastHudSync = nowMs;
-        ui.syncThemeUI(mp, getMorphPhaseLabel(mp, activeStyle), world.state.themeId);
+        // 非纸艺主题直切收旧阶段（mp < 0.04）跳过「童话纸艺」阶段文案，直接显示目标主题名
+        const phaseLbl =
+          world.state.themeAnimActive && world.state.themeId !== 'papercraft' && mp < 0.04
+            ? null
+            : getMorphPhaseLabel(mp, activeStyle);
+        ui.syncThemeUI(mp, phaseLbl, world.state.themeId, world.state.themeAnimActive);
       }
     }
     // 桌面端运动时每帧丝滑更新阴影（消除火车/风车/滑冰人投影卡顿），移动端每 2 帧刷新兼顾流畅与功耗

@@ -579,9 +579,10 @@ export function buildAppUI(rootEl) {
     },
 
     /** 更新场景风格过渡进度与顶栏/右侧按钮激活状态 */
-    syncThemeUI(progress, phaseLabel, activeThemeId = 'papercraft') {
+    syncThemeUI(progress, phaseLabel, activeThemeId = 'papercraft', isTransitioning = false) {
       const pct = Math.round(Math.max(0, Math.min(1, progress)) * 100);
-      const isStyle = activeThemeId !== 'papercraft' && progress >= 0.5;
+      // 主题自动切换进行中直接锁定目标主题高亮，杜绝 A->B 非纸艺直切途中按钮/标签闪回「童话纸艺」
+      const isStyle = activeThemeId !== 'papercraft' && (isTransitioning || progress >= 0.5);
       const styleKey = isStyle ? activeThemeId : 'papercraft';
       const defaultLabels = {
         papercraft: '童话纸艺',
