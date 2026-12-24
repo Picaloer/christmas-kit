@@ -74,7 +74,8 @@ async function bootstrap() {
         : isDiscreteOrAppleGpu
           ? 'high'
           : 'smooth';
-  let maxDpr = isMobileDevice ? 1.0 : qualityTier === 'high' ? 1.5 : 1.2;
+  // 移动端放宽至 2.0x Retina 清晰度（390×844 竖屏仅约 132 万像素，低于桌面 1080p，兼顾锐利清晰与流畅帧率）
+  let maxDpr = isMobileDevice ? 2.0 : qualityTier === 'high' ? 1.5 : 1.25;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = qualityTier === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
@@ -168,7 +169,11 @@ async function bootstrap() {
   const foldLines = [];
   const matLib = createCraftMaterialLibrary();
   const book = createBookAndDesk(matLib, foldLines);
-  const maxAniso = isMobileDevice ? 2 : qualityTier === 'high' ? Math.min(8, renderer.capabilities.getMaxAnisotropy() || 4) : 4;
+  const maxAniso = isMobileDevice
+    ? Math.min(4, renderer.capabilities.getMaxAnisotropy() || 4)
+    : qualityTier === 'high'
+      ? Math.min(8, renderer.capabilities.getMaxAnisotropy() || 4)
+      : 4;
   const loadStudioEnv = async () => {
     if (window.location.protocol === 'file:') return null;
     try {
