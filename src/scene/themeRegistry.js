@@ -46,10 +46,17 @@ export const SCENE_THEMES = [
     subtitle: '宣纸青绿 · 朱砂飞檐与孔明灯',
     accent: '#b4322a',
   },
+  {
+    id: 'aurora',
+    name: '北欧极光水晶冰宫',
+    shortName: '极光冰宫',
+    subtitle: '冰晶雪花 · 拉丝铂银与北极极光',
+    accent: '#4da8c9',
+  },
 ];
 
 /** 非纸艺风格主题 ID 列表（均通过独立 Layer 从纸艺基座平滑变形） */
-export const STYLE_THEME_IDS = ['steampunk', 'constellation', 'candyland', 'inkwinter'];
+export const STYLE_THEME_IDS = ['steampunk', 'constellation', 'candyland', 'inkwinter', 'aurora'];
 
 /**
  * 将全局过渡进度 p ∈ [0, 1] 映射为蒸汽朋克各机械波次的局部权重 [0, 1]。
@@ -170,6 +177,36 @@ export function computeInkwinterMorphWaves(progress) {
 }
 
 /**
+ * 将全局过渡进度 p ∈ [0, 1] 映射为北欧极光水晶冰宫各冰晶波次的局部权重 [0, 1]。
+ * @param {number} progress [0, 1]（0=纯童话纸艺，1=纯北欧极光冰宫）
+ */
+export function computeAuroraMorphWaves(progress) {
+  const p = clamp(progress, 0, 1);
+  return {
+    /** 北极冷月冰蓝光影与霜蓝书封融合权重 */
+    atmosphere: smoothstep(0.0, 0.45, p),
+    /** 八角冰晶雪花底座与垂坠银珠水晶树饰展开权重 */
+    core: smoothstep(0.04, 0.38, p),
+    /** 原纸艺五角星退场权重 */
+    treeStarOut: 1 - smoothstep(0.12, 0.32, p),
+    /** 树顶八角水晶雪花星与极光微晶环展开权重 */
+    topper: smoothstep(0.22, 0.56, p),
+    /** 冰湖雕花水晶拱门与冰面极光雪花光纹显现权重 */
+    pond: smoothstep(0.16, 0.54, p),
+    /** 冰棱垂檐小屋、水晶条纹木马与切面水晶风车切换权重 */
+    buildings: smoothstep(0.26, 0.70, p),
+    /** 冬日市集 4 根原木灯柱原位替换拉丝银水晶街灯权重 */
+    market: smoothstep(0.28, 0.64, p),
+    /** 原纸艺列车退场权重 */
+    trainPaper: 1 - smoothstep(0.42, 0.62, p),
+    /** 极地铂银水晶特快接管权重 */
+    trainAurora: smoothstep(0.46, 0.74, p),
+    /** 360° 动态极光光幕与北欧峡湾雪山显现权重 */
+    sky: smoothstep(0.26, 0.90, p),
+  };
+}
+
+/**
  * 返回当前过渡进度对应的中文阶段说明，供 UI 状态胶囊与无级滑块显示。
  * @param {number} progress [0, 1]
  * @param {string} [themeId='steampunk'] 当前非纸艺风格主题 ID
@@ -200,6 +237,14 @@ export function getMorphPhaseLabel(progress, themeId = 'steampunk') {
     if (p < 0.80) return '朱砂瑞车';
     if (p < 0.96) return '明灯入画';
     return '水墨雪韵';
+  }
+  if (themeId === 'aurora') {
+    if (p < 0.22) return '冰霜初凝';
+    if (p < 0.42) return '银珠垂晶';
+    if (p < 0.62) return '冰宫落成';
+    if (p < 0.80) return '极地银车';
+    if (p < 0.96) return '极光降临';
+    return '极光冰宫';
   }
   if (p < 0.22) return '发条觉醒';
   if (p < 0.42) return '齿轮延展';

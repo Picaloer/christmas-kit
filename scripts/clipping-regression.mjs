@@ -47,6 +47,7 @@ import {
   CONSTELLATION_GLB_FILES,
   CANDYLAND_GLB_FILES,
   INKWINTER_GLB_FILES,
+  AURORA_GLB_FILES,
 } from '../src/scene/glbAssetLoader.js';
 import { scanClippingFrame } from '../src/debug/clippingKit.js';
 
@@ -111,11 +112,12 @@ const spAssets = await loadGlbAssetsForNode(modelsDir, STEAMPUNK_GLB_FILES);
 const zodAssets = await loadGlbAssetsForNode(modelsDir, CONSTELLATION_GLB_FILES);
 const cndAssets = await loadGlbAssetsForNode(modelsDir, CANDYLAND_GLB_FILES);
 const inkAssets = await loadGlbAssetsForNode(modelsDir, INKWINTER_GLB_FILES);
+const aurAssets = await loadGlbAssetsForNode(modelsDir, AURORA_GLB_FILES);
 const world = createDioramaWorld(matLib, foldLines, {
   leftPageSurface: book.leftPageSurface,
   rightPageSurface: book.rightPageSurface,
   spineCenterGroup: book.spineCenterGroup,
-}, glbAssets, spAssets, zodAssets, cndAssets, inkAssets);
+}, glbAssets, spAssets, zodAssets, cndAssets, inkAssets, aurAssets);
 scene.add(book.deskGroup);
 scene.add(book.bookRoot);
 scene.add(world.worldRoot);
@@ -286,7 +288,7 @@ for (const deg of foldAngles) {
     })
   );
 }
-for (const extraTheme of ['candyland', 'inkwinter']) {
+for (const extraTheme of ['candyland', 'inkwinter', 'aurora']) {
   world.setThemeProgress(1.0, extraTheme);
   for (const deg of foldAngles) {
     stepWorld(deg, { trainProgress: 0.14, roofOpen: false });
@@ -688,6 +690,7 @@ if (!zodSpiral) {
   const extraChecks = [
     { label: '糖果姜饼', asset: cndAssets.treeCandy, prefix: 'CND' },
     { label: '水墨雪韵', asset: inkAssets.treeInkwinter, prefix: 'INK' },
+    { label: '极光冰宫', asset: aurAssets.treeAurora, prefix: 'AUR' },
   ];
   for (const cfg of extraChecks) {
     const spiral = cfg.asset?.getObjectByName(`${cfg.prefix}_TreeSpiral_Root`);

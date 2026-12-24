@@ -19,7 +19,7 @@ from common_materials import make_packed_image
 _SKIP_MAT_RE = re.compile(r"(Glass|SailCloth|IcePond|Glow|Bulb|Flame)", re.IGNORECASE)
 # 旋转/活动子组件隔离规则（CoreGear 为树芯静止堆叠齿轮，不拆离主组）
 _ROTATING_RE = re.compile(
-    r"(Gear|SatGear|UnderGear|RingGear|Rotor|Wheel|Prop|Wing|HandM|Horse|RoofPivot|RoofLocal|OrbitRing|TreeSpiral|Canopy|Top_Star|Peg_Wing|CandyOrbit|Top_Lollipop|Pinwheel|Gingy_Arm|Balloon|CloudOrbit|Top_Lantern|CloudVane|Crane_Wing|SkyLantern|Crown)"
+    r"(Gear|SatGear|UnderGear|RingGear|Rotor|Wheel|Prop|Wing|HandM|Horse|RoofPivot|RoofLocal|OrbitRing|TreeSpiral|Canopy|Top_Star|Peg_Wing|CandyOrbit|Top_Lollipop|Pinwheel|Gingy_Arm|Balloon|CloudOrbit|Top_Lantern|CloudVane|Crane_Wing|SkyLantern|Crown|Top_Snowflake|AuroraOrbit|SnowVane)"
 )
 
 

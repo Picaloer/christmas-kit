@@ -389,6 +389,16 @@ export function createSoundscapeEngine() {
         window.setTimeout(() => playChime(f, 1.55, (idx - 2.5) * 0.22, 0.12), idx * 115);
       });
     },
+    /** 播放北欧极光水晶冰宫空灵玻璃琴/水晶风铃高音泛音和弦 */
+    playAuroraMorph(toAurora = true) {
+      if (!ensureContext() || !state.enabled) return;
+      const notes = toAurora
+        ? [783.99, 987.77, 1174.66, 1479.98, 1760.0, 2349.32]
+        : [1760.0, 1479.98, 1174.66, 987.77, 783.99];
+      notes.forEach((f, idx) => {
+        window.setTimeout(() => playChime(f, 1.65, (idx - 2.5) * 0.24, 0.10), idx * 92);
+      });
+    },
     updateSpatial,
     drawWaveform,
     dispose() {

@@ -44,6 +44,7 @@ import { createSteampunkLayer } from './steampunkLayer.js';
 import { createConstellationLayer } from './constellationLayer.js';
 import { createCandylandLayer } from './candylandLayer.js';
 import { createInkwinterLayer } from './inkwinterLayer.js';
+import { createAuroraLayer } from './auroraLayer.js';
 import { buildPapercraftBackdrop } from './papercraftBackdrop.js';
 import {
   STYLE_THEME_IDS,
@@ -51,6 +52,7 @@ import {
   computeConstellationMorphWaves,
   computeCandylandMorphWaves,
   computeInkwinterMorphWaves,
+  computeAuroraMorphWaves,
 } from './themeRegistry.js';
 import { batchStaticGroup, cloneGlbNode } from './glbAssetLoader.js';
 
@@ -74,7 +76,8 @@ export function createDioramaWorld(
   steampunkAssets = null,
   constellationAssets = null,
   candylandAssets = null,
-  inkwinterAssets = null
+  inkwinterAssets = null,
+  auroraAssets = null
 ) {
   const m = lib.materials;
   const rng = createSeededRandom(20261225);
@@ -400,12 +403,34 @@ export function createDioramaWorld(
     markIgnore,
   });
 
-  // 备份纸艺原始书封颜色，供 5 大主题平滑统一染色
+  const auroraLayer = createAuroraLayer({
+    aurAssets: auroraAssets,
+    leftTerrain,
+    rightTerrain,
+    leftArch,
+    rightArch,
+    leftKinetic,
+    rightKinetic,
+    fxRoot,
+    treeResult,
+    cottagesResult,
+    marketResult,
+    carouselResult,
+    skatersResult,
+    matLibMaterials: m,
+    trackCurve,
+    EXPLODED_LAYERS,
+    glowHaloMap: lib.glowHaloMap,
+    markIgnore,
+  });
+
+  // 备份纸艺原始书封颜色，供 6 大主题平滑统一染色
   const baseBookCoverColor = m.bookCover ? m.bookCover.color.clone() : null;
   const coverColors = {
     constellation: new THREE.Color(0x0f1f44),
     candyland: new THREE.Color(0x6b283c),
     inkwinter: new THREE.Color(0x1b2a34),
+    aurora: new THREE.Color(0x527592),
   };
 
   // 童话纸艺专属 360° 折纸雪山灯箱世界背景（默认展示，切入其他主题背景时平滑淡出）
@@ -423,6 +448,7 @@ export function createDioramaWorld(
     constellationProgress: 0,
     candylandProgress: 0,
     inkwinterProgress: 0,
+    auroraProgress: 0,
     themeAnimActive: false,
     themeTransitionDur: 3.4,
     rpm: 28,
@@ -452,6 +478,7 @@ export function createDioramaWorld(
     constellation: 'constellationProgress',
     candyland: 'candylandProgress',
     inkwinter: 'inkwinterProgress',
+    aurora: 'auroraProgress',
   };
 
   function setTheme(themeId) {
@@ -637,11 +664,12 @@ export function createDioramaWorld(
     snowSystem.update(dt, elapsed, state.snowEnabled && state.openAngleDeg > 90, state.confettiMode, state.snowDensity, state.windSpeed);
     ringSystem.update(elapsed, state.selectedLandmarkId, state.showAudioNodes, trainResult.currentPos, state.explodedAmount);
 
-    // 8. 四大扩展风格转换层（共享纸艺构件由下方统一仲裁，杜绝互抢状态）
+    // 8. 五大扩展风格转换层（共享纸艺构件由下方统一仲裁，杜绝互抢状态）
     const spP = state.steampunkProgress;
     const zodP = state.constellationProgress;
     const cndP = state.candylandProgress;
     const inkP = state.inkwinterProgress;
+    const aurP = state.auroraProgress;
     const sharedUpdateArgs = {
       dt,
       elapsed,
@@ -656,14 +684,16 @@ export function createDioramaWorld(
     constellationLayer.update({ progress: zodP, ...sharedUpdateArgs });
     candylandLayer.update({ progress: cndP, ...sharedUpdateArgs });
     inkwinterLayer.update({ progress: inkP, ...sharedUpdateArgs });
+    auroraLayer.update({ progress: aurP, ...sharedUpdateArgs });
 
     // 统一仲裁共享纸艺元素（树顶原星 / 原列车 / 原风车 / 原市集木灯柱 / 书封色 / 树冠折边色 / 纸艺360°雪山背景）
     const spW = computeSteampunkMorphWaves(spP);
     const zodW = computeConstellationMorphWaves(zodP);
     const cndW = computeCandylandMorphWaves(cndP);
     const inkW = computeInkwinterMorphWaves(inkP);
+    const aurW = computeAuroraMorphWaves(aurP);
     const foldShow = state.openAngleDeg > 20;
-    const otherSky = Math.max(spW.sky ?? spW.atmosphere, zodW.sky, cndW.sky, inkW.sky);
+    const otherSky = Math.max(spW.sky ?? spW.atmosphere, zodW.sky, cndW.sky, inkW.sky, aurW.sky);
     const paperSkyWeight = clamp(1 - otherSky * 1.25, 0, 1);
     papercraftSkyFx.update(state.openAngleDeg > 90, paperSkyWeight, elapsed, nightFactor);
 
@@ -672,16 +702,17 @@ export function createDioramaWorld(
         .copy(baseBookCoverColor)
         .lerp(coverColors.constellation, zodW.atmosphere)
         .lerp(coverColors.candyland, cndW.atmosphere)
-        .lerp(coverColors.inkwinter, inkW.atmosphere);
+        .lerp(coverColors.inkwinter, inkW.atmosphere)
+        .lerp(coverColors.aurora, aurW.atmosphere);
     }
 
     if (treeResult?.starGroup) {
-      const sOut = Math.min(spW.treeStarOut, zodW.treeStarOut, cndW.treeStarOut, inkW.treeStarOut);
+      const sOut = Math.min(spW.treeStarOut, zodW.treeStarOut, cndW.treeStarOut, inkW.treeStarOut, aurW.treeStarOut);
       treeResult.starGroup.visible = sOut > 0.02;
       treeResult.starGroup.scale.setScalar(Math.max(0.01, sOut));
     }
     if (treeResult?.topSnowCap) {
-      const sOut = Math.min(spW.treeStarOut, zodW.treeStarOut, cndW.treeStarOut, inkW.treeStarOut);
+      const sOut = Math.min(spW.treeStarOut, zodW.treeStarOut, cndW.treeStarOut, inkW.treeStarOut, aurW.treeStarOut);
       treeResult.topSnowCap.scale.setScalar(lerp(0.65, 1.0, sOut));
     }
     if (globalGarlandsRoot) {
@@ -695,15 +726,15 @@ export function createDioramaWorld(
       globalGarlandsWaist.scale.set(wScale, lerp(0.6, 1.0, wShrink), wScale);
     }
     if (trainResult?.setMorphScale) {
-      trainResult.setMorphScale(Math.min(spW.trainPaper, zodW.trainPaper, cndW.trainPaper, inkW.trainPaper));
+      trainResult.setMorphScale(Math.min(spW.trainPaper, zodW.trainPaper, cndW.trainPaper, inkW.trainPaper, aurW.trainPaper));
     }
     if (windmillResult?.root) {
-      const pOut = clamp(1 - Math.max(spW.buildings, zodW.buildings, cndW.buildings, inkW.buildings) * 1.25, 0, 1);
+      const pOut = clamp(1 - Math.max(spW.buildings, zodW.buildings, cndW.buildings, inkW.buildings, aurW.buildings) * 1.25, 0, 1);
       windmillResult.root.visible = foldShow && pOut > 0.02;
       windmillResult.root.scale.setScalar(0.76 * Math.max(0.01, pOut));
     }
     if (marketResult?.woodPoles?.length) {
-      const mOut = Math.max(spW.market, zodW.market, cndW.market, inkW.market);
+      const mOut = Math.max(spW.market, zodW.market, cndW.market, inkW.market, aurW.market);
       marketResult.woodPoles.forEach((wp, idx) => {
         const delay = idx * 0.06;
         const localT = clamp((mOut - delay) / Math.max(0.1, 1 - delay), 0, 1);
@@ -718,17 +749,19 @@ export function createDioramaWorld(
       const cZod = new THREE.Color(0xdab86a);
       const cCnd = new THREE.Color(0xfff0f4);
       const cInk = new THREE.Color(0xe0b454);
+      const cAur = new THREE.Color(0xf0f8ff);
       treeResult.treeTrimMat.color
         .copy(cSnow)
         .lerp(cSp, spW.core)
         .lerp(cZod, zodW.core)
         .lerp(cCnd, cndW.core)
-        .lerp(cInk, inkW.core);
-      const metalMix = clamp(Math.max(spW.core, zodW.core, inkW.core), 0, 1);
-      treeResult.treeTrimMat.metalness = lerp(0.0, 0.72, metalMix);
-      treeResult.treeTrimMat.roughness = lerp(0.92, 0.28, Math.max(metalMix, cndW.core * 0.55));
+        .lerp(cInk, inkW.core)
+        .lerp(cAur, aurW.core);
+      const metalMix = clamp(Math.max(spW.core, zodW.core, inkW.core, aurW.core), 0, 1);
+      treeResult.treeTrimMat.metalness = lerp(0.0, 0.78, metalMix);
+      treeResult.treeTrimMat.roughness = lerp(0.92, 0.22, Math.max(metalMix, cndW.core * 0.55));
     }
-    // 主题化圣诞树树冠色（星座=深祖母绿 / 糖果=薄荷奶油松绿 / 水墨=松烟青黛）
+    // 主题化圣诞树树冠色（星座=深祖母绿 / 糖果=薄荷奶油松绿 / 水墨=松烟青黛 / 极光=晶莹半透明水晶冰树！）
     if (treeResult?.treeGreenDarkMat && treeResult?.treeGreenLightMat) {
       const emDark = new THREE.Color(0x0b4032);
       const emLight = new THREE.Color(0x145e49);
@@ -736,19 +769,41 @@ export function createDioramaWorld(
       const mintLight = new THREE.Color(0x4ba88d);
       const inkDark = new THREE.Color(0x163834);
       const inkLight = new THREE.Color(0x2d5e56);
+      const aurDark = new THREE.Color(0xaed8f4);
+      const aurLight = new THREE.Color(0xe4f6ff);
+      const aurEmit = new THREE.Color(0x62bef2);
       treeResult.treeGreenDarkMat.color
         .copy(treeResult.baseGreenDarkColor)
         .lerp(emDark, zodW.core)
         .lerp(mintDark, cndW.core)
-        .lerp(inkDark, inkW.core);
+        .lerp(inkDark, inkW.core)
+        .lerp(aurDark, aurW.core);
       treeResult.treeGreenLightMat.color
         .copy(treeResult.baseGreenLightColor)
         .lerp(emLight, zodW.core)
         .lerp(mintLight, cndW.core)
-        .lerp(inkLight, inkW.core);
+        .lerp(inkLight, inkW.core)
+        .lerp(aurLight, aurW.core);
       const roughMix = Math.max(zodW.core, cndW.core, inkW.core);
-      treeResult.treeGreenDarkMat.roughness = lerp(0.92, 0.78, roughMix);
-      treeResult.treeGreenLightMat.roughness = lerp(0.92, 0.78, roughMix);
+      treeResult.treeGreenDarkMat.roughness = lerp(lerp(0.92, 0.78, roughMix), 0.08, aurW.core);
+      treeResult.treeGreenLightMat.roughness = lerp(lerp(0.92, 0.78, roughMix), 0.06, aurW.core);
+      treeResult.treeGreenDarkMat.metalness = lerp(0.0, 0.24, aurW.core);
+      treeResult.treeGreenLightMat.metalness = lerp(0.0, 0.20, aurW.core);
+      treeResult.treeGreenDarkMat.emissive.setHex(0x000000).lerp(aurEmit, aurW.core);
+      treeResult.treeGreenLightMat.emissive.setHex(0x000000).lerp(aurEmit, aurW.core);
+      treeResult.treeGreenDarkMat.emissiveIntensity = 0.24 * aurW.core;
+      treeResult.treeGreenLightMat.emissiveIntensity = 0.26 * aurW.core;
+      const treeIceTrans = aurW.core > 0.05;
+      if (treeResult.treeGreenDarkMat.transparent !== treeIceTrans) {
+        treeResult.treeGreenDarkMat.transparent = treeIceTrans;
+        treeResult.treeGreenDarkMat.needsUpdate = true;
+      }
+      if (treeResult.treeGreenLightMat.transparent !== treeIceTrans) {
+        treeResult.treeGreenLightMat.transparent = treeIceTrans;
+        treeResult.treeGreenLightMat.needsUpdate = true;
+      }
+      treeResult.treeGreenDarkMat.opacity = lerp(1.0, 0.56, aurW.core);
+      treeResult.treeGreenLightMat.opacity = lerp(1.0, 0.62, aurW.core);
     }
   }
 
@@ -763,6 +818,7 @@ export function createDioramaWorld(
     constellationAvailable: constellationLayer.available,
     candylandAvailable: candylandLayer.available,
     inkwinterAvailable: inkwinterLayer.available,
+    auroraAvailable: auroraLayer.available,
     setTheme,
     setThemeProgress,
     setSteampunkPrewarmVisible: (on) => {
@@ -770,6 +826,7 @@ export function createDioramaWorld(
       if (constellationLayer.setPrewarmVisible) constellationLayer.setPrewarmVisible(on);
       if (candylandLayer.setPrewarmVisible) candylandLayer.setPrewarmVisible(on);
       if (inkwinterLayer.setPrewarmVisible) inkwinterLayer.setPrewarmVisible(on);
+      if (auroraLayer.setPrewarmVisible) auroraLayer.setPrewarmVisible(on);
     },
     getThemeProgress: () => state.themeProgress,
     getTrainPosition: () => trainResult.currentPos.clone(),

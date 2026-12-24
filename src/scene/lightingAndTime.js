@@ -216,13 +216,23 @@ export function createLightingAndTime(scene, softDotMap, opts = {}) {
   const inkHemiGround = new THREE.Color(0x3a2c24);
   const inkFillTint = new THREE.Color(0x78b0a8);
 
-  function applyHour(hour, world, styleBlend = 0, zodiacBlend = 0, candyBlend = 0, inkBlend = 0) {
+  // 北欧极光水晶冰宫：清冽北极星月银光 + 极光冰青补光，令拉丝铂银与切面冰晶剔透闪耀
+  const aurSkyTop = new THREE.Color(0x061326);
+  const aurSkyBottom = new THREE.Color(0x16324d);
+  const aurFog = new THREE.Color(0x0e2136);
+  const aurKeyTint = new THREE.Color(0xeaf5ff);
+  const aurHemiSky = new THREE.Color(0x88d4f0);
+  const aurHemiGround = new THREE.Color(0x26384e);
+  const aurFillTint = new THREE.Color(0x72f0dc);
+
+  function applyHour(hour, world, styleBlend = 0, zodiacBlend = 0, candyBlend = 0, inkBlend = 0, auroraBlend = 0) {
     const h = clamp(hour, 6, 24);
     const sb = clamp(styleBlend, 0, 1);
     const zb = clamp(zodiacBlend, 0, 1);
     const cb = clamp(candyBlend, 0, 1);
     const ib = clamp(inkBlend, 0, 1);
-    const anyStyle = Math.max(sb, zb, cb, ib);
+    const ab = clamp(auroraBlend, 0, 1);
+    const anyStyle = Math.max(sb, zb, cb, ib, ab);
     let a = KEYFRAMES[0];
     let b = KEYFRAMES[KEYFRAMES.length - 1];
     let t = 0;
@@ -243,19 +253,37 @@ export function createLightingAndTime(scene, softDotMap, opts = {}) {
 
     tmpTop.copy(a.skyTop).lerp(b.skyTop, t);
     tmpBottom.copy(a.skyBottom).lerp(b.skyBottom, t);
-    tmpTop.lerp(spSkyTop, sb * 0.92).lerp(zodSkyTop, zb * 0.96).lerp(cndSkyTop, cb * 0.85).lerp(inkSkyTop, ib * 0.82);
-    tmpBottom.lerp(spSkyBottom, sb * 0.92).lerp(zodSkyBottom, zb * 0.94).lerp(cndSkyBottom, cb * 0.85).lerp(inkSkyBottom, ib * 0.82);
+    tmpTop
+      .lerp(spSkyTop, sb * 0.92)
+      .lerp(zodSkyTop, zb * 0.96)
+      .lerp(cndSkyTop, cb * 0.85)
+      .lerp(inkSkyTop, ib * 0.82)
+      .lerp(aurSkyTop, ab * 0.92);
+    tmpBottom
+      .lerp(spSkyBottom, sb * 0.92)
+      .lerp(zodSkyBottom, zb * 0.94)
+      .lerp(cndSkyBottom, cb * 0.85)
+      .lerp(inkSkyBottom, ib * 0.82)
+      .lerp(aurSkyBottom, ab * 0.90);
     skyUniforms.uTopColor.value.copy(tmpTop);
     skyUniforms.uBottomColor.value.copy(tmpBottom);
 
-    fog.color.copy(a.fog).lerp(b.fog, t).lerp(spFog, sb * 0.85).lerp(zodFog, zb * 0.92).lerp(cndFog, cb * 0.72).lerp(inkFog, ib * 0.72);
-    // 主题态降低雾密度，保持糖霜/金属/朱砂漆面与深蓝珐琅清澈通透
+    fog.color
+      .copy(a.fog)
+      .lerp(b.fog, t)
+      .lerp(spFog, sb * 0.85)
+      .lerp(zodFog, zb * 0.92)
+      .lerp(cndFog, cb * 0.72)
+      .lerp(inkFog, ib * 0.72)
+      .lerp(aurFog, ab * 0.86);
+    // 主题态降低雾密度，保持糖霜/金属/朱砂漆面/深蓝珐琅与剔透水晶清澈通透
     fog.density =
       lerp(a.fogDensity ?? 0.012, b.fogDensity ?? 0.012, t) *
       lerp(1.0, 0.56, zb) *
       lerp(1.0, 0.62, sb) *
       lerp(1.0, 0.66, cb) *
-      lerp(1.0, 0.70, ib);
+      lerp(1.0, 0.70, ib) *
+      lerp(1.0, 0.58, ab);
     if (scene.background && scene.background.isColor) scene.background.copy(fog.color);
     else scene.background = fog.color.clone();
 
@@ -265,11 +293,16 @@ export function createLightingAndTime(scene, softDotMap, opts = {}) {
       .lerp(spKeyTint, sb * 0.72)
       .lerp(zodKeyTint, zb * 0.65)
       .lerp(cndKeyTint, cb * 0.68)
-      .lerp(inkKeyTint, ib * 0.55);
+      .lerp(inkKeyTint, ib * 0.55)
+      .lerp(aurKeyTint, ab * 0.76);
     const baseKeyI = lerp(a.keyIntensity, b.keyIntensity, t);
-    // 糖果与水墨保留更明亮通透的影棚主光，朋克与星座偏戏剧夜景压暗
+    // 糖果与水墨、极光保留清晰通透的冷白/暖白高光，朋克与星座偏戏剧夜景压暗
     const darkStyle = Math.max(sb, zb);
-    keyLight.intensity = lerp(baseKeyI, Math.min(baseKeyI, 1.38), darkStyle * 0.76) * lerp(1.0, 1.06, cb) * lerp(1.0, 0.96, ib);
+    keyLight.intensity =
+      lerp(baseKeyI, Math.min(baseKeyI, 1.38), darkStyle * 0.76) *
+      lerp(1.0, 1.06, cb) *
+      lerp(1.0, 0.96, ib) *
+      lerp(1.0, 1.02, ab);
     keyLight.position.copy(a.keyPos).lerp(b.keyPos, t);
     keyLight.position.y = lerp(keyLight.position.y, Math.min(keyLight.position.y, 9.2), anyStyle * 0.45);
 
@@ -279,36 +312,46 @@ export function createLightingAndTime(scene, softDotMap, opts = {}) {
       .lerp(spHemiSky, sb * 0.72)
       .lerp(zodHemiSky, zb * 0.80)
       .lerp(cndHemiSky, cb * 0.72)
-      .lerp(inkHemiSky, ib * 0.74);
+      .lerp(inkHemiSky, ib * 0.74)
+      .lerp(aurHemiSky, ab * 0.80);
     hemiLight.groundColor
       .copy(a.hemiGround)
       .lerp(b.hemiGround, t)
       .lerp(spHemiGround, sb * 0.72)
       .lerp(zodHemiGround, zb * 0.82)
       .lerp(cndHemiGround, cb * 0.68)
-      .lerp(inkHemiGround, ib * 0.70);
+      .lerp(inkHemiGround, ib * 0.70)
+      .lerp(aurHemiGround, ab * 0.76);
     hemiLight.intensity =
       lerp(lerp(a.hemiIntensity, b.hemiIntensity, t), 0.34, zb * 0.88) *
       lerp(1.0, 0.82, sb) *
       lerp(1.0, 1.18, cb) *
-      lerp(1.0, 1.05, ib);
+      lerp(1.0, 1.05, ib) *
+      lerp(1.0, 1.04, ab);
 
     fillLight.color
       .copy(paperFillColor)
       .lerp(spFillTint, sb * 0.65)
       .lerp(zodFillTint, zb * 0.85)
       .lerp(cndFillTint, cb * 0.72)
-      .lerp(inkFillTint, ib * 0.75);
-    fillLight.intensity = lerp(lerp(a.fillIntensity, b.fillIntensity, t), 0.54, zb * 0.86) + sb * 0.08 + cb * 0.14 + ib * 0.12;
+      .lerp(inkFillTint, ib * 0.75)
+      .lerp(aurFillTint, ab * 0.82);
+    fillLight.intensity =
+      lerp(lerp(a.fillIntensity, b.fillIntensity, t), 0.54, zb * 0.86) +
+      sb * 0.08 +
+      cb * 0.14 +
+      ib * 0.12 +
+      ab * 0.18;
     currentNightFactor = lerp(a.nightFactor, b.nightFactor, t);
-    const effectiveGlow = clamp(Math.max(currentNightFactor, sb * 0.78, zb * 0.88, cb * 0.48, ib * 0.62), 0, 1);
+    const effectiveGlow = clamp(Math.max(currentNightFactor, sb * 0.78, zb * 0.88, cb * 0.48, ib * 0.62, ab * 0.70), 0, 1);
 
     scene.environmentIntensity =
       lerp(0.24, 0.14, currentNightFactor) +
       sb * lerp(0.22, 0.16, currentNightFactor) +
       zb * lerp(0.42, 0.34, currentNightFactor) +
       cb * lerp(0.24, 0.18, currentNightFactor) +
-      ib * lerp(0.28, 0.22, currentNightFactor);
+      ib * lerp(0.28, 0.22, currentNightFactor) +
+      ab * lerp(0.48, 0.42, currentNightFactor);
 
     // 三大主题（童话纸艺 / 蒸汽朋克 / 星空星座）均已拥有专属 360° 定制星穹，关闭旧版大圆点通用星场避免叠加
     void currentNightFactor;

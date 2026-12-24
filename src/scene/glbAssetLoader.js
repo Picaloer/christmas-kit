@@ -50,6 +50,13 @@ export const INKWINTER_GLB_FILES = {
   carouselWindmill: 'ink_carousel_windmill.glb',
 };
 
+export const AURORA_GLB_FILES = {
+  treeAurora: 'aur_tree_aurora.glb',
+  train: 'aur_train.glb',
+  cottageKit: 'aur_cottage_kit.glb',
+  carouselWindmill: 'aur_carousel_windmill.glb',
+};
+
 /**
  * 不可向上合并进父节点的动画/查询/克隆边界（精确正则匹配，绝不误伤子节点如 Market_Stall_Bakery_Post_0）。
  */
@@ -126,6 +133,19 @@ const PROTECTED_PATTERNS = [
   /^INK_Crane_Root$/,
   /^INK_Crane_Wing[LR]$/,
   /^INK_SkyLantern_\d+$/,
+  // aur_*.glb 北欧极光水晶冰宫资产拆件与动画边界
+  /^AUR_TreePlaza_(Left|Right)$/,
+  /^AUR_TreeSpiral_Root$/,
+  /^AUR_CrystalTopper_Root$/,
+  /^AUR_Top_Snowflake$/,
+  /^AUR_AuroraOrbit_0$/,
+  /^AUR_Train_(Engine|Tender|Rod_L|Rod_R|Coach_\d+|Wheel_\d+)$/,
+  /^AUR_Cottage_(Wall|Roof)_[ABC]$/,
+  /^AUR_CotB_SnowVane$/,
+  /^AUR_PondArch_Root$/,
+  /^AUR_Carousel_(Kit|RingGear|Canopy|Crown)$/,
+  /^AUR_Windmill_(Root|Rotor)$/,
+  /^AUR_Market_CrystalPole$/,
 ];
 
 function isProtectedNode(name) {
@@ -491,6 +511,47 @@ function normalizeGlbMaterials(root, maxAnisotropy = 8, opts = {}) {
       mat.metalness = 0.16;
       mat.roughness = 0.24;
       mat.envMapIntensity = 1.85;
+    } else if (mName.includes('Mat_AUR_SilverBright') || mName.includes('Mat_AUR_SilverPanel')) {
+      mat.metalness = 0.90;
+      mat.roughness = mat.roughnessMap ? 0.20 : 0.18;
+      mat.envMapIntensity = 2.75;
+    } else if (mName.includes('Mat_AUR_SilverMid') || mName.includes('Mat_AUR_SilverDark')) {
+      mat.metalness = 0.84;
+      mat.roughness = mat.roughnessMap ? 0.28 : 0.24;
+      mat.envMapIntensity = 2.35;
+    } else if (mName.includes('Mat_AUR_CrystalGlass')) {
+      mat.transparent = true;
+      mat.opacity = 0.44;
+      mat.depthWrite = false;
+      mat.side = THREE.DoubleSide;
+      mat.metalness = 0.18;
+      mat.roughness = 0.05;
+      mat.envMapIntensity = 2.95;
+      mat.emissive = new THREE.Color(0x74ccfa);
+      mat.emissiveIntensity = 0.22;
+      obj.castShadow = false;
+    } else if (mName.includes('Mat_AUR_CrystalIce') || mName.includes('Mat_AUR_CrystalDeep')) {
+      mat.transparent = true;
+      mat.opacity = 0.62;
+      mat.metalness = 0.24;
+      mat.roughness = 0.08;
+      mat.envMapIntensity = 2.75;
+      mat.emissive = new THREE.Color(0x62bcf2);
+      mat.emissiveIntensity = 0.18;
+      obj.castShadow = false;
+    } else if (mName.includes('Mat_AUR_CanopyGlass')) {
+      mat.transparent = true;
+      mat.opacity = 0.72;
+      mat.metalness = 0.22;
+      mat.roughness = 0.10;
+      mat.envMapIntensity = 2.60;
+      mat.emissive = new THREE.Color(0x66b8e8);
+      mat.emissiveIntensity = 0.14;
+    } else if (mName.includes('Mat_AUR_FrostSnow')) {
+      mat.roughness = 0.34;
+      mat.metalness = 0.08;
+      mat.emissive = new THREE.Color(0x5aa8dc);
+      mat.emissiveIntensity = 0.06;
     }
     // 桌面端为星座珐琅/表盘/星穹顶棚/星纹车厢升级清漆物理材质，补齐珠宝烤漆高光层次（移动端跳过保帧率）
     if (
@@ -706,6 +767,33 @@ export async function loadInkwinterGlbAssets(baseUrl = './assets/models/', maxAn
     return Object.fromEntries(loaded);
   } catch (err) {
     console.warn('[水墨GLB加载] 加载失败，跳过水墨雪韵风格层:', err?.message || err);
+    return null;
+  }
+}
+
+/**
+ * 浏览器端并行加载全部北欧极光水晶冰宫 Blender .glb 资产。
+ */
+export async function loadAuroraGlbAssets(baseUrl = './assets/models/', maxAnisotropy = 8, opts = {}) {
+  if (typeof window === 'undefined' || window.location.protocol === 'file:') {
+    return null;
+  }
+  const isMobile = Boolean(opts.isMobile);
+  const loader = new GLTFLoader();
+  const entries = Object.entries(AURORA_GLB_FILES);
+  try {
+    const loaded = await Promise.all(
+      entries.map(async ([key, filename]) => {
+        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=53`);
+        const castShadow = isMobile ? key === 'train' || key === 'carouselWindmill' : true;
+        normalizeGlbMaterials(gltf.scene, maxAnisotropy, { defaultCastShadow: castShadow, isMobile });
+        optimizeGlbSubtree(gltf.scene);
+        return [key, gltf.scene];
+      })
+    );
+    return Object.fromEntries(loaded);
+  } catch (err) {
+    console.warn('[极光GLB加载] 加载失败，跳过极光水晶冰宫风格层:', err?.message || err);
     return null;
   }
 }

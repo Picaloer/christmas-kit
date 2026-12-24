@@ -178,22 +178,28 @@ input {
   color: #fff6ea;
   border-color: transparent;
 }
-/* 5 主题均衡双排栅格：首排 3 项（各占 2 列）、次排 2 项（各占 3 列），填满侧栏无孤项 */
+.app-shell[data-style="aurora"] #btn-toggle-theme.is-active,
+.app-shell[data-style="aurora"] [data-theme-btn="aurora"].is-active {
+  background: #2f7fa0;
+  border-color: #9de8f8;
+  color: #f2fbff;
+}
+[data-theme-btn="aurora"].is-active {
+  background: #2f7fa0;
+  color: #f2fbff;
+  border-color: transparent;
+}
+/* 6 主题均衡 3×2 对称栅格：两行各 3 项，视觉工整紧凑 */
 .btn-themes {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 6px;
   margin-top: var(--s-1);
 }
 .btn-themes .secondary-btn {
-  grid-column: span 2;
   padding-left: 4px;
   padding-right: 4px;
   font-size: 12px;
-}
-.btn-themes .secondary-btn:nth-child(4),
-.btn-themes .secondary-btn:nth-child(5) {
-  grid-column: span 3;
 }
 .btn-trio {
   display: grid;

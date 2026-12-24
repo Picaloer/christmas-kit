@@ -20,6 +20,7 @@ import {
   computeConstellationMorphWaves,
   computeCandylandMorphWaves,
   computeInkwinterMorphWaves,
+  computeAuroraMorphWaves,
   getMorphPhaseLabel,
 } from '../src/scene/themeRegistry.js';
 
@@ -88,15 +89,26 @@ assert.equal(computePopUpKinematics(0).itemsVisible, false, '0° 合拢时所有
 assert.ok(Math.abs(computePopUpKinematics(90).spineCenterRotZ + Math.PI / 4) < 1e-6, '90° 时圣诞树须倾斜 -45°');
 assert.ok(Math.abs(computePopUpKinematics(180).leftHingeRotZ) < 1e-6, '180° 时左页须完全平铺');
 
-// 场景风格主题注册与 5 主题过渡波次断言
-assert.ok(SCENE_THEMES.length >= 5, '至少应注册童话纸艺、蒸汽朋克、星空星座、糖果姜饼与水墨雪韵 5 套主题');
+// 场景风格主题注册与 6 主题过渡波次断言
+assert.ok(SCENE_THEMES.length >= 6, '至少应注册童话纸艺、蒸汽朋克、星空星座、糖果姜饼、水墨雪韵与极光冰宫 6 套主题');
 assert.ok(
   SCENE_THEMES.some((t) => t.id === 'papercraft') &&
     SCENE_THEMES.some((t) => t.id === 'steampunk') &&
     SCENE_THEMES.some((t) => t.id === 'constellation') &&
     SCENE_THEMES.some((t) => t.id === 'candyland') &&
-    SCENE_THEMES.some((t) => t.id === 'inkwinter')
+    SCENE_THEMES.some((t) => t.id === 'inkwinter') &&
+    SCENE_THEMES.some((t) => t.id === 'aurora')
 );
+const aur0 = computeAuroraMorphWaves(0);
+const aurMid = computeAuroraMorphWaves(0.54);
+const aur1 = computeAuroraMorphWaves(1);
+assert.equal(aur0.core, 0, 'p=0 时极光冰宫核心权重必须为 0');
+assert.equal(aur1.core, 1, 'p=1 时极光冰宫核心权重必须为 1');
+assert.equal(aur1.topper, 1, 'p=1 时八角水晶雪花顶星必须完全展开');
+assert.equal(aur1.pond, 1, 'p=1 时冰湖雕花水晶拱门必须完全显现');
+assert.equal(aur1.trainAurora, 1, 'p=1 时极地铂银特快必须完全接管');
+assert.ok(aurMid.trainPaper + aurMid.trainAurora > 0.35, '极光列车交接期应保持可见衔接无断档');
+assert.equal(getMorphPhaseLabel(1, 'aurora'), '极光冰宫');
 const c0 = computeCandylandMorphWaves(0);
 const cMid = computeCandylandMorphWaves(0.54);
 const c1 = computeCandylandMorphWaves(1);

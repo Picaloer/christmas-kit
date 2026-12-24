@@ -228,6 +228,9 @@ export function buildAppUI(rootEl) {
                 <button type="button" class="secondary-btn is-full" data-theme-btn="inkwinter">
                   <span>水墨雪韵</span>
                 </button>
+                <button type="button" class="secondary-btn is-full" data-theme-btn="aurora">
+                  <span>极光冰宫</span>
+                </button>
               </div>
 
               <label class="slider-row">
@@ -586,13 +589,15 @@ export function buildAppUI(rootEl) {
         constellation: '星空星座',
         candyland: '糖果姜饼',
         inkwinter: '水墨雪韵',
+        aurora: '极光冰宫',
       };
       const nextBtnLabels = {
         papercraft: '蒸汽朋克',
         steampunk: '星空星座',
         constellation: '糖果姜饼',
         candyland: '水墨雪韵',
-        inkwinter: '还原纸艺',
+        inkwinter: '极光冰宫',
+        aurora: '还原纸艺',
       };
       const shell = q('.app-shell');
       if (shell) shell.dataset.style = styleKey;
