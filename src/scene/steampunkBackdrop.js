@@ -804,11 +804,19 @@ export function buildSteampunkBackdrop(fxRoot, glowHaloMap, markIgnore) {
   starGeo.setAttribute('aSize', new THREE.BufferAttribute(starSizes, 1));
   starGeo.setAttribute('aPhase', new THREE.BufferAttribute(starPhase, 1));
 
+  const computeViewportScale = () => {
+    if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return 1.0;
+    const cv = document.getElementById('scene-canvas');
+    if (cv && cv.width > 0 && cv.height > 0) {
+      return Math.max(0.28, Math.min(2.2, Math.min(cv.width, cv.height) / 860.0));
+    }
+    return 1.0;
+  };
   const starUniforms = {
     uOpacity: { value: 0.0 },
     uTime: { value: 0.0 },
     uMap: { value: starTex },
-    uPixelRatio: { value: typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 1.75) : 1.0 },
+    uViewportScale: { value: computeViewportScale() },
   };
   const starMat = new THREE.ShaderMaterial({
     uniforms: starUniforms,
@@ -820,14 +828,15 @@ export function buildSteampunkBackdrop(fxRoot, glowHaloMap, markIgnore) {
       attribute float aSize;
       attribute float aPhase;
       uniform float uTime;
-      uniform float uPixelRatio;
+      uniform float uViewportScale;
       varying float vTwinkle;
       varying float vElev;
       void main() {
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         vTwinkle = 0.70 + 0.30 * sin(uTime * 1.9 + aPhase);
         vElev = normalize(position).y;
-        gl_PointSize = clamp((aSize * 210.0 * uPixelRatio) / max(1.0, -mv.z), 1.4, 24.0);
+        float fovScale = projectionMatrix[1][1] / 3.0777;
+        gl_PointSize = clamp((aSize * 210.0 * uViewportScale * fovScale) / max(1.0, -mv.z), max(1.2, 1.4 * uViewportScale), 24.0 * uViewportScale);
         gl_Position = projectionMatrix * mv;
       }
     `,
@@ -1074,6 +1083,7 @@ export function buildSteampunkBackdrop(fxRoot, glowHaloMap, markIgnore) {
 
       starUniforms.uOpacity.value = w;
       starUniforms.uTime.value = elapsed;
+      starUniforms.uViewportScale.value = computeViewportScale();
 
       for (let i = 0; i < dialEntries.length; i++) {
         const d = dialEntries[i];

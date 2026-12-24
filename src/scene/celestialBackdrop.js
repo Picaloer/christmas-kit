@@ -532,7 +532,19 @@ export function buildCelestialBackdrop(fxRoot, glowHaloMap, markIgnore) {
   fxRoot.add(skyRoot);
 
   const diamondTex = createDiamondStarTexture() || glowHaloMap;
-  const pixelRatio = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+  /** 按实际 WebGL 绘图缓冲区短边相对 860px 的比例缩放星点像素，杜绝手机竖屏 DPR 错配导致星星异常巨大 */
+  const computeViewportScale = () => {
+    if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return 1.0;
+    const cv = document.getElementById('scene-canvas');
+    if (cv && cv.width > 0 && cv.height > 0) {
+      return Math.max(0.28, Math.min(2.2, Math.min(cv.width, cv.height) / 860.0));
+    }
+    if (typeof window !== 'undefined') {
+      return Math.max(0.28, Math.min(2.2, Math.min(window.innerWidth, window.innerHeight) / 860.0));
+    }
+    return 1.0;
+  };
+  const initViewScale = computeViewportScale();
 
   // 1. 360° 水彩银河天球穹顶（显式 renderOrder=-10 保证始终先于星场/星座/流星绘制，避免透明按原点距离倒序遮挡）
   const dome = createWatercolorSkyDome();
@@ -648,7 +660,7 @@ export function buildCelestialBackdrop(fxRoot, glowHaloMap, markIgnore) {
     uTime: { value: 0 },
     uOpacity: { value: 0 },
     uMap: { value: diamondTex },
-    uPixelRatio: { value: pixelRatio },
+    uViewportScale: { value: initViewScale },
   };
   const starFieldMat = new THREE.ShaderMaterial({
     uniforms: starFieldUniforms,
@@ -661,14 +673,17 @@ export function buildCelestialBackdrop(fxRoot, glowHaloMap, markIgnore) {
       attribute float aSize;
       attribute float aPhase;
       uniform float uTime;
-      uniform float uPixelRatio;
+      uniform float uViewportScale;
       varying vec3 vColor;
       varying float vTwinkle;
       void main() {
         vColor = aColor;
         vTwinkle = 0.48 + 0.52 * sin(uTime * (1.1 + fract(aPhase * 2.9) * 1.8) + aPhase);
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        gl_PointSize = clamp(aSize * 500.0 * uPixelRatio / max(1.0, -mv.z), 1.8, 34.0);
+        // 同步相机 FOV（projectionMatrix[1][1] / cot(18°)）与画布实际像素尺度，手机竖屏与桌面端保持严格同比例
+        float fovScale = projectionMatrix[1][1] / 3.0777;
+        float pxScale = uViewportScale * fovScale;
+        gl_PointSize = clamp(aSize * 500.0 * pxScale / max(1.0, -mv.z), max(1.2, 1.8 * uViewportScale), 32.0 * uViewportScale);
         gl_Position = projectionMatrix * mv;
       }
     `,
@@ -734,7 +749,7 @@ export function buildCelestialBackdrop(fxRoot, glowHaloMap, markIgnore) {
       uOpacity: { value: 0 },
       uColor: { value: new THREE.Color(pat.starColor) },
       uMap: { value: diamondTex },
-      uPixelRatio: { value: pixelRatio },
+      uViewportScale: { value: initViewScale },
       uBoost: { value: pat.hero ? 1.52 : 1.08 },
     };
     const pMat = new THREE.ShaderMaterial({
@@ -747,12 +762,14 @@ export function buildCelestialBackdrop(fxRoot, glowHaloMap, markIgnore) {
         attribute float aSize;
         attribute float aPhase;
         uniform float uTime;
-        uniform float uPixelRatio;
+        uniform float uViewportScale;
         varying float vTwinkle;
         void main() {
           vTwinkle = 0.84 + 0.16 * sin(uTime * 2.0 + aPhase);
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          gl_PointSize = clamp(aSize * 545.0 * uPixelRatio / max(1.0, -mv.z), 8.0, 38.0);
+          float fovScale = projectionMatrix[1][1] / 3.0777;
+          float pxScale = uViewportScale * fovScale;
+          gl_PointSize = clamp(aSize * 545.0 * pxScale / max(1.0, -mv.z), max(3.0, 7.5 * uViewportScale), 36.0 * uViewportScale);
           gl_Position = projectionMatrix * mv;
         }
       `,
@@ -837,8 +854,10 @@ export function buildCelestialBackdrop(fxRoot, glowHaloMap, markIgnore) {
       dome.uniforms.uTime.value = elapsed;
       dome.uniforms.uOpacity.value = s;
 
+      const vs = computeViewportScale();
       starFieldUniforms.uTime.value = elapsed;
       starFieldUniforms.uOpacity.value = s * 0.96;
+      starFieldUniforms.uViewportScale.value = vs;
 
       lineUniforms.forEach((it, idx) => {
         const pulse = 0.90 + Math.sin(elapsed * 1.45 + idx * 1.2) * 0.10;
@@ -847,6 +866,7 @@ export function buildCelestialBackdrop(fxRoot, glowHaloMap, markIgnore) {
       starUniforms.forEach((it) => {
         it.u.uTime.value = elapsed;
         it.u.uOpacity.value = s * (it.hero ? 1.0 : 0.64);
+        it.u.uViewportScale.value = vs;
       });
       glyphMats.forEach((it, idx) => {
         it.mat.opacity = s * (it.hero ? 0.96 : 0.62) * (0.92 + Math.sin(elapsed * 1.3 + idx) * 0.08);
