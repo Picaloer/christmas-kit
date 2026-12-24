@@ -455,7 +455,6 @@ async function bootstrap() {
     const lm = LANDMARKS.find((l) => l.id === id);
     if (!lm) return;
     world.triggerAction(lm.actionKind);
-    ui.pulseBeacon(id);
     if (lm.actionKind === 'train-whistle') {
       audio.playTrainWhistle();
     } else if (lm.actionKind === 'tree-music') {
@@ -494,14 +493,6 @@ async function bootstrap() {
   el.btnToggleAudio.addEventListener('click', async () => {
     const on = await audio.toggle();
     ui.syncAudioUI(on);
-  });
-
-  // 6 个微光地标光点直触播放动画
-  el.beaconItems.forEach(({ landmark, el: btn }) => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      playLandmarkDirect(landmark.id);
-    });
   });
 
   // 3D 画布射线拾取：单击任意地标直接播动画（无弹窗），双击空白桌面平滑复位全景
@@ -569,16 +560,12 @@ async function bootstrap() {
   }
 
   // ==================== 7. 全屏视口自适应 ====================
-  let cachedViewW = 1280;
-  let cachedViewH = 720;
   function handleResize() {
     const rect = el.viewport.getBoundingClientRect();
     const w = Math.max(1, Math.floor(rect.width));
     const h = Math.max(1, Math.floor(rect.height));
     const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     const aspect = w / h;
-    cachedViewW = w;
-    cachedViewH = h;
     camera.aspect = aspect;
     // 窄竖屏适度放宽 FOV，同时仍严守圆桌不穿帮
     camera.fov = aspect < 0.75 ? 50 : aspect < 1.0 ? 44 : 36;
@@ -593,39 +580,8 @@ async function bootstrap() {
   handleResize();
 
   // ==================== 8. 主渲染循环 ====================
-  const projVec = new THREE.Vector3();
   const clock = new THREE.Clock();
   let lastHudSync = 0;
-
-  /** 将 6 个轻盈微光地标光点投影到屏幕坐标（火车实时跟随列车位置） */
-  function updateBeacons() {
-    const ready = bookAngle > 160;
-    for (const item of el.beaconItems) {
-      if (!ready) {
-        item.el.hidden = true;
-        continue;
-      }
-      if (item.landmark.id === 'train') {
-        const tp = world.getTrainPosition();
-        projVec.set(tp.x, 1.35, tp.z);
-      } else {
-        const hp = item.landmark.hotspotPos;
-        projVec.set(hp[0], hp[1], hp[2]);
-      }
-      projVec.project(camera);
-      if (projVec.z > -1 && projVec.z < 1) {
-        const sx = (projVec.x * 0.5 + 0.5) * cachedViewW;
-        const sy = (-projVec.y * 0.5 + 0.5) * cachedViewH;
-        const inside = sx > 24 && sx < cachedViewW - 24 && sy > 74 && sy < cachedViewH - 92;
-        item.el.hidden = !inside;
-        if (inside) {
-          item.el.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) translate(-50%, -50%)`;
-        }
-      } else {
-        item.el.hidden = true;
-      }
-    }
-  }
 
   let rafId = null;
   let pageHidden = document.hidden;
@@ -746,7 +702,6 @@ async function bootstrap() {
     } else {
       renderer.render(scene, camera);
     }
-    updateBeacons();
 
     if (audio.state.enabled) {
       const dist = camera.position.distanceTo(controls.target);

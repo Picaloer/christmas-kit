@@ -5,7 +5,6 @@
  *   2. 底部居中一体化极薄磨砂悬浮条：昼夜时间轴 + 环绕开关与速度调节 + 声音开关；
  *   3. 3D 场景内 6 个微光半透明地标信标点（悬停微显名称，点击直接播放地标动画与音效，零弹窗）。
  */
-import { LANDMARKS } from '../data/landmarks.js';
 import { SCENE_THEMES } from '../scene/themeRegistry.js';
 import { formatHour, getDayPhase } from '../utils/math.js';
 import { icon } from './icons.js';
@@ -20,9 +19,6 @@ export function buildAppUI(rootEl) {
       <!-- 100% 全屏沉浸 3D 视口 -->
       <main class="stage-full" id="viewport-frame">
         <canvas id="scene-canvas" aria-label="纸艺童话微缩圣诞景观 3D 交互画布"></canvas>
-
-        <!-- 3D 地标微光信标层（无弹窗，点击直接播放对应地标动画） -->
-        <div class="beacon-layer" id="beacon-layer" aria-label="场景互动地标"></div>
 
         <!-- 顶部居中：6 大场景风格悬浮胶囊 -->
         <nav class="ambient-theme-bar" aria-label="场景风格变换">
@@ -113,19 +109,6 @@ export function buildAppUI(rootEl) {
     </div>
   `;
 
-  // 构建 6 个极轻半透明 3D 地标光点（点击直接播放动画，零故事弹窗）
-  const beaconLayer = rootEl.querySelector('#beacon-layer');
-  const beaconItems = LANDMARKS.map((lm) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'landmark-beacon';
-    btn.dataset.landmark = lm.id;
-    btn.setAttribute('aria-label', `${lm.shortName}：${lm.actionLabel}`);
-    btn.innerHTML = `<span class="beacon-ring"></span><span class="beacon-core"></span><span class="beacon-tip">${lm.shortName}</span>`;
-    beaconLayer.appendChild(btn);
-    return { landmark: lm, el: btn };
-  });
-
   const q = (sel) => rootEl.querySelector(sel);
   let toastTimer = null;
 
@@ -142,7 +125,6 @@ export function buildAppUI(rootEl) {
       sliderOrbitSpeed: q('#slider-orbit-speed'),
       valOrbitSpeed: q('#val-orbit-speed'),
       btnToggleAudio: q('#btn-toggle-audio'),
-      beaconItems,
       toast: q('#toast'),
     },
 
@@ -210,15 +192,6 @@ export function buildAppUI(rootEl) {
       btn.classList.toggle('is-active', enabled);
       btn.setAttribute('aria-pressed', String(enabled));
       btn.innerHTML = icon(enabled ? 'sound' : 'soundOff');
-    },
-
-    /** 触发对应地标光点的一次轻量涟漪反馈（替代弹窗） */
-    pulseBeacon(landmarkId) {
-      const hit = beaconItems.find((it) => it.landmark.id === landmarkId);
-      if (!hit) return;
-      hit.el.classList.remove('is-pulsing');
-      void hit.el.offsetWidth;
-      hit.el.classList.add('is-pulsing');
     },
   };
 }
