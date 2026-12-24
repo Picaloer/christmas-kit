@@ -44,25 +44,26 @@ def _add_chinese_eaves_and_pillars(name: str, W: float, D: float, H: float, base
 
 
 def _add_flying_eave_roof_shell(name: str, mats: dict, col, parent):
-    """1:1 对齐 02_inkwinter_assets.jpg：黛青琉璃瓦坡顶薄壳 + 四角鎏金翘檐 + 鎏金正脊吻兽（完整随 RoofLocal 掀开）。"""
-    # 前后两片略覆盖原木屋斜坡的黛青琉璃瓦坡壳（斜坡倾角 ~38°）
-    add_beveled_box(f"{name}_TileFront", (1.96, 0.96, 0.042), (0, -1.04, 0.44), (0.64, 0, 0), mats["canopy_tile"], col, parent, bevel=0.012, segs=1)
-    add_beveled_box(f"{name}_TileBack", (1.96, 0.96, 0.042), (0, -0.32, 0.44), (-0.64, 0, 0), mats["canopy_tile"], col, parent, bevel=0.012, segs=1)
-    # 屋脊正脊黛青脊瓦 + 鎏金脊线 + 两端翘尾金吻兽
-    add_beveled_box(f"{name}_Ridge", (1.96, 0.10, 0.11), (0, -0.68, 0.76), (0, 0, 0), mats["ink_roof"], col, parent, bevel=0.018, segs=1)
-    add_beveled_box(f"{name}_RidgeGold", (1.98, 0.11, 0.028), (0, -0.68, 0.82), (0, 0, 0), mats["gold"], col, parent, bevel=0.006, segs=1)
+    """1:1 精准贴合 hero_cottage.glb Cottage_RoofLocal 原点(屋脊中心 y=0)：
+    黛青琉璃瓦坡顶薄壳 + 四角鎏金翘檐 + 鎏金正脊吻兽（完整随 RoofLocal 掀开，零错位）。"""
+    # 前后两片严丝合缝贴合原木屋斜坡的黛青琉璃瓦坡壳（原坡倾角 ~40.5° = 0.70 rad，x∈[-1.06, 1.06]）
+    add_beveled_box(f"{name}_TileFront", (2.14, 1.18, 0.044), (0, -0.46, 0.49), (0.70, 0, 0), mats["canopy_tile"], col, parent, bevel=0.012, segs=1)
+    add_beveled_box(f"{name}_TileBack", (2.14, 1.18, 0.044), (0, 0.46, 0.49), (-0.70, 0, 0), mats["canopy_tile"], col, parent, bevel=0.012, segs=1)
+    # 屋脊正脊黛青脊瓦 + 鎏金脊线 + 两端翘尾金吻兽（精确居中于 y=0.0 屋脊正上方）
+    add_beveled_box(f"{name}_Ridge", (2.14, 0.10, 0.11), (0, 0.0, 0.88), (0, 0, 0), mats["ink_roof"], col, parent, bevel=0.018, segs=1)
+    add_beveled_box(f"{name}_RidgeGold", (2.16, 0.11, 0.028), (0, 0.0, 0.94), (0, 0, 0), mats["gold"], col, parent, bevel=0.006, segs=1)
     for sx in [-1, 1]:
-        add_beveled_box(f"{name}_Chiwen_{sx}", (0.12, 0.095, 0.20), (sx * 0.94, -0.68, 0.89), (0, sx * 0.28, 0), mats["gold"], col, parent, bevel=0.024, segs=1)
-        # 四角优雅上翘飞檐（飞檐翘角！）
-        for sy, ey in [(-1, -1.44), (1, 0.08)]:
+        add_beveled_box(f"{name}_Chiwen_{sx}", (0.12, 0.095, 0.20), (sx * 1.02, 0.0, 1.01), (0, sx * 0.28, 0), mats["gold"], col, parent, bevel=0.024, segs=1)
+        # 四角优雅上翘飞檐（精准对称落在前后左右 4 个檐角 x=±1.08, y=±0.88）
+        for sy, ey in [(-1, -0.88), (1, 0.88)]:
             add_beveled_box(
                 f"{name}_FlyEave_{sx}_{sy}", (0.28, 0.24, 0.036),
-                (sx * 1.02, ey, 0.19), (sy * -0.44, sx * 0.44, 0),
+                (sx * 1.10, ey, 0.16), (sy * -0.42, sx * 0.42, 0),
                 mats["ink_roof"], col, parent, bevel=0.010, segs=1,
             )
             add_beveled_box(
                 f"{name}_FlyTip_{sx}_{sy}", (0.14, 0.12, 0.026),
-                (sx * 1.12, ey + sy * 0.08, 0.25), (sy * -0.58, sx * 0.58, 0),
+                (sx * 1.20, ey + sy * 0.08, 0.22), (sy * -0.56, sx * 0.56, 0),
                 mats["gold"], col, parent, bevel=0.008, segs=1,
             )
 
@@ -77,15 +78,15 @@ def build_inkwinter_cottage_kit(mats: dict):
     _add_chinese_eaves_and_pillars("INK_CotA", W, D, H, base_z, mats, col, wall_a)
     roof_a = make_empty("INK_Cottage_Roof_A", (0, 0, 0), col)
     _add_flying_eave_roof_shell("INK_CotA", mats, col, roof_a)
-    add_cyl("INK_CotA_Vase", 0.08, 0.05, 0.12, 10, (0, -0.68, 0.89), (0, 0, 0), mats["celadon"], col, roof_a)
-    add_sphere("INK_CotA_VaseGold", 0.068, (0, -0.68, 0.99), (1, 1, 1.25), (0, 0, 0), mats["gold"], col, roof_a, 8, 6)
+    add_cyl("INK_CotA_Vase", 0.08, 0.05, 0.12, 10, (0, 0.0, 1.01), (0, 0, 0), mats["celadon"], col, roof_a)
+    add_sphere("INK_CotA_VaseGold", 0.068, (0, 0.0, 1.11), (1, 1, 1.25), (0, 0, 0), mats["gold"], col, roof_a, 8, 6)
 
     # Variant B：飞檐亭阁 + 屋脊旋转鎏金祥云风轮
     wall_b = make_empty("INK_Cottage_Wall_B", (0, 0, 0), col)
     _add_chinese_eaves_and_pillars("INK_CotB", W, D, H, base_z, mats, col, wall_b)
     roof_b = make_empty("INK_Cottage_Roof_B", (0, 0, 0), col)
     _add_flying_eave_roof_shell("INK_CotB", mats, col, roof_b)
-    mast = make_empty("INK_CotB_Mast", (0.0, -0.68, 0.82), col, roof_b)
+    mast = make_empty("INK_CotB_Mast", (0.0, 0.0, 0.94), col, roof_b)
     add_cyl("INK_CotB_Post", 0.022, 0.016, 0.30, 8, (0, 0, 0.15), (0, 0, 0), mats["gold"], col, mast)
     vane = make_empty("INK_CotB_CloudVane", (0, 0, 0.36), col, mast)
     add_torus("INK_CotB_VaneRing0", 0.145, 0.014, 20, 5, (0, 0, 0), (0.40, 0.20, 0), mats["gold"], col, vane)
@@ -97,9 +98,9 @@ def build_inkwinter_cottage_kit(mats: dict):
     _add_chinese_eaves_and_pillars("INK_CotC", W, D, H, base_z, mats, col, wall_c)
     roof_c = make_empty("INK_Cottage_Roof_C", (0, 0, 0), col)
     _add_flying_eave_roof_shell("INK_CotC", mats, col, roof_c)
-    add_cyl("INK_CotC_PavBase", 0.22, 0.22, 0.16, 6, (0, -0.68, 0.90), (0, 0, 0), mats["vermilion"], col, roof_c)
-    add_cyl("INK_CotC_PavRoof", 0.34, 0.05, 0.22, 6, (0, -0.68, 1.09), (0, 0, 0), mats["ink_roof"], col, roof_c)
-    add_torus("INK_CotC_PavEave", 0.33, 0.018, 12, 5, (0, -0.68, 0.99), (0, 0, 0), mats["gold"], col, roof_c)
-    add_sphere("INK_CotC_PavTop", 0.058, (0, -0.68, 1.24), (1, 1, 1.3), (0, 0, 0), mats["gold"], col, roof_c, 8, 6)
+    add_cyl("INK_CotC_PavBase", 0.22, 0.22, 0.16, 6, (0, 0.0, 1.02), (0, 0, 0), mats["vermilion"], col, roof_c)
+    add_cyl("INK_CotC_PavRoof", 0.34, 0.05, 0.22, 6, (0, 0.0, 1.21), (0, 0, 0), mats["ink_roof"], col, roof_c)
+    add_torus("INK_CotC_PavEave", 0.33, 0.018, 12, 5, (0, 0.0, 1.11), (0, 0, 0), mats["gold"], col, roof_c)
+    add_sphere("INK_CotC_PavTop", 0.058, (0, 0.0, 1.36), (1, 1, 1.3), (0, 0, 0), mats["gold"], col, roof_c, 8, 6)
 
     return col

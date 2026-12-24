@@ -42,12 +42,12 @@ def _add_gingerbread_wall_shell(name: str, W: float, D: float, H: float, base_z:
 
 
 def _add_gumdrop_ridge(name: str, mats: dict, col, parent):
-    """1:1 对齐 02_candyland_assets.jpg：沿屋脊整齐排列 9 颗晶莹彩色糖霜软糖豆 + 白色糖霜脊条。"""
-    add_beveled_box(f"{name}_RidgeIcing", (1.42, 0.075, 0.048), (0, -0.68, 0.74), (0, 0, 0), mats["icing"], col, parent, bevel=0.018, segs=1)
+    """1:1 对齐 RoofLocal 屋脊原点 y=0.0：沿屋脊正中央整齐排列 9 颗晶莹彩色糖霜软糖豆 + 白色糖霜脊条。"""
+    add_beveled_box(f"{name}_RidgeIcing", (1.68, 0.085, 0.050), (0, 0.0, 0.87), (0, 0, 0), mats["icing"], col, parent, bevel=0.018, segs=1)
     gum_mats = [mats["berry_red"], mats["lemon"], mats["mint"], mats["strawberry"], mats["lavender"]]
     for i in range(9):
-        gx = -0.62 + i * 0.155
-        add_sphere(f"{name}_Gum_{i}", 0.058, (gx, -0.68, 0.805), (0.95, 0.95, 1.15), (0, 0, 0), gum_mats[i % len(gum_mats)], col, parent, 8, 6)
+        gx = -0.68 + i * 0.17
+        add_sphere(f"{name}_Gum_{i}", 0.058, (gx, 0.0, 0.935), (0.95, 0.95, 1.15), (0, 0, 0), gum_mats[i % len(gum_mats)], col, parent, 8, 6)
 
 
 def build_candyland_cottage_kit(mats: dict):
@@ -76,7 +76,7 @@ def build_candyland_cottage_kit(mats: dict):
 
     roof_b = make_empty("CND_Cottage_Roof_B", (0, 0, 0), col)
     _add_gumdrop_ridge("CND_CotB", mats, col, roof_b)
-    mast = make_empty("CND_CotB_Mast", (0.42, -0.68, 0.82), col, roof_b)
+    mast = make_empty("CND_CotB_Mast", (0.42, 0.0, 0.94), col, roof_b)
     add_cyl("CND_CotB_Post", 0.020, 0.018, 0.34, 8, (0, 0, 0.17), (0, 0, 0), mats["icing"], col, mast)
     pin = make_empty("CND_CotB_Pinwheel", (0, -0.028, 0.36), col, mast)
     add_cyl("CND_CotB_SwirlDisc", 0.145, 0.145, 0.042, 18, (0, 0, 0), (math.pi * 0.5, 0, 0), mats["peppermint_disc"], col, pin)
@@ -90,10 +90,10 @@ def build_candyland_cottage_kit(mats: dict):
 
     roof_c = make_empty("CND_Cottage_Roof_C", (0, 0, 0), col)
     _add_gumdrop_ridge("CND_CotC", mats, col, roof_c)
-    # 屋顶中央双层草莓马卡龙小塔
-    add_sphere("CND_CotC_MacB", 0.16, (0, -0.68, 0.90), (1, 1, 0.55), (0, 0, 0), mats["strawberry"], col, roof_c, 12, 8)
-    add_torus("CND_CotC_MacCream", 0.145, 0.030, 16, 6, (0, -0.68, 0.94), (0, 0, 0), mats["icing"], col, roof_c)
-    add_sphere("CND_CotC_MacT", 0.15, (0, -0.68, 0.99), (1, 1, 0.55), (0, 0, 0), mats["strawberry"], col, roof_c, 12, 8)
-    add_sphere("CND_CotC_Cherry", 0.055, (0, -0.68, 1.09), (1, 1, 1), (0, 0, 0), mats["berry_red"], col, roof_c, 8, 6)
+    # 屋顶正脊中央双层草莓马卡龙小塔
+    add_sphere("CND_CotC_MacB", 0.16, (0, 0.0, 1.02), (1, 1, 0.55), (0, 0, 0), mats["strawberry"], col, roof_c, 12, 8)
+    add_torus("CND_CotC_MacCream", 0.145, 0.030, 16, 6, (0, 0.0, 1.06), (0, 0, 0), mats["icing"], col, roof_c)
+    add_sphere("CND_CotC_MacT", 0.15, (0, 0.0, 1.11), (1, 1, 0.55), (0, 0, 0), mats["strawberry"], col, roof_c, 12, 8)
+    add_sphere("CND_CotC_Cherry", 0.055, (0, 0.0, 1.21), (1, 1, 1), (0, 0, 0), mats["berry_red"], col, roof_c, 8, 6)
 
     return col

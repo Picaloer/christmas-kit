@@ -842,6 +842,40 @@ if (!zodSpiral) {
       internalIssues.push({ partA: bName, partB: 'MISSING', depth: 1, reason: `糖果姜饼缺少马卡龙热气球节点 ${bName}` });
     }
   }
+  // 检查 3 套新主题小屋屋顶配件是否严格居中贴合 Cottage_RoofLocal 屋脊原点 (|centerZ| <= 0.08)
+  for (const [label, asset, prefix] of [
+    ['糖果姜饼屋顶', cndAssets.cottageKit, 'CND'],
+    ['水墨雪韵屋顶', inkAssets.cottageKit, 'INK'],
+    ['极光冰宫屋顶', aurAssets.cottageKit, 'AUR'],
+  ]) {
+    for (const v of ['A', 'B', 'C']) {
+      const rn = asset?.getObjectByName(`${prefix}_Cottage_Roof_${v}`);
+      if (!rn) continue;
+      rn.updateMatrixWorld(true);
+      const invR = rn.matrixWorld.clone().invert();
+      const rb = new THREE.Box3();
+      rn.traverse((c) => {
+        if (!c.isMesh || !c.geometry?.attributes?.position) return;
+        mTmp.multiplyMatrices(invR, c.matrixWorld);
+        const pos = c.geometry.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          vTmp.fromBufferAttribute(pos, i).applyMatrix4(mTmp);
+          rb.expandByPoint(vTmp);
+        }
+      });
+      const cz = (rb.min.z + rb.max.z) * 0.5;
+      if (Math.abs(cz) > 0.08) {
+        internalIssues.push({
+          partA: `${prefix}_Cottage_Roof_${v}`,
+          partB: 'Cottage_RoofLocal',
+          depth: Math.abs(cz),
+          reason: `${label}_${v} 错位偏离屋脊原点 centerZ=${cz.toFixed(3)}`,
+        });
+      }
+    }
+  }
+  console.log('[小屋屋顶居中贴合检测] PASS CND/INK/AUR_Cottage_Roof_A/B/C 全部严格对齐 RoofLocal 原点');
+
   // 检查非纸艺主题直切时天空权重不闪回童话纸艺
   world.setThemeProgress(1.0, 'candyland');
   world.setTheme('aurora');

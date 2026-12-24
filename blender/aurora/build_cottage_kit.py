@@ -55,18 +55,18 @@ def _add_ice_pillars_and_icicles(name: str, W: float, D: float, H: float, base_z
 
 
 def _add_frost_crystal_roof_shell(name: str, mats: dict, col, parent):
-    """厚霜雪顶薄壳 + 铂银水晶正脊 + 四角垂檐冰晶（完整随 RoofLocal 掀开）。"""
-    add_beveled_box(f"{name}_SnowFront", (1.92, 0.94, 0.046), (0, -1.04, 0.44), (0.64, 0, 0), mats["frost_snow"], col, parent, bevel=0.016, segs=1)
-    add_beveled_box(f"{name}_SnowBack", (1.92, 0.94, 0.046), (0, -0.32, 0.44), (-0.64, 0, 0), mats["frost_snow"], col, parent, bevel=0.016, segs=1)
-    # 铂银屋脊与两端切面水晶脊饰
-    add_beveled_box(f"{name}_Ridge", (1.94, 0.095, 0.095), (0, -0.68, 0.765), (0, 0, 0), mats["silver_bright"], col, parent, bevel=0.018, segs=1)
+    """厚霜雪顶薄壳 + 铂银水晶正脊 + 四角垂檐冰晶（精确对齐 RoofLocal 原点 y=0.0 屋脊中心，完整随 RoofLocal 掀开）。"""
+    add_beveled_box(f"{name}_SnowFront", (2.14, 1.18, 0.046), (0, -0.46, 0.49), (0.70, 0, 0), mats["frost_snow"], col, parent, bevel=0.016, segs=1)
+    add_beveled_box(f"{name}_SnowBack", (2.14, 1.18, 0.046), (0, 0.46, 0.49), (-0.70, 0, 0), mats["frost_snow"], col, parent, bevel=0.016, segs=1)
+    # 铂银屋脊与两端切面水晶脊饰（严格居中于 y=0.0 屋脊线）
+    add_beveled_box(f"{name}_Ridge", (2.14, 0.095, 0.095), (0, 0.0, 0.88), (0, 0, 0), mats["silver_bright"], col, parent, bevel=0.018, segs=1)
     for sx in [-1, 1]:
-        add_cyl(f"{name}_RidgeCrystal_{sx}", 0.048, 0.008, 0.22, 6, (sx * 0.92, -0.68, 0.89), (0, sx * 0.18, 0), mats["crystal_ice"], col, parent)
-        # 屋檐边缘银色冰霜滚边
-        for sy, ey in [(-1, -1.42), (1, 0.06)]:
+        add_cyl(f"{name}_RidgeCrystal_{sx}", 0.048, 0.008, 0.22, 6, (sx * 1.00, 0.0, 1.01), (0, sx * 0.18, 0), mats["crystal_ice"], col, parent)
+        # 屋檐四角银色冰霜滚边
+        for sy, ey in [(-1, -0.88), (1, 0.88)]:
             add_beveled_box(
                 f"{name}_EaveTrim_{sx}_{sy}", (0.20, 0.14, 0.032),
-                (sx * 0.96, ey, 0.18), (sy * -0.32, sx * 0.22, 0),
+                (sx * 1.06, ey, 0.14), (sy * -0.32, sx * 0.22, 0),
                 mats["crystal_ice"], col, parent, bevel=0.008, segs=1,
             )
 
@@ -81,15 +81,15 @@ def build_aurora_cottage_kit(mats: dict):
     _add_ice_pillars_and_icicles("AUR_CotA", W, D, H, base_z, mats, col, wall_a)
     roof_a = make_empty("AUR_Cottage_Roof_A", (0, 0, 0), col)
     _add_frost_crystal_roof_shell("AUR_CotA", mats, col, roof_a)
-    add_cyl("AUR_CotA_SpireBase", 0.09, 0.06, 0.10, 6, (0, -0.68, 0.86), (0, 0, 0), mats["silver_bright"], col, roof_a)
-    add_cyl("AUR_CotA_Spire", 0.068, 0.006, 0.34, 6, (0, -0.68, 1.08), (0, 0, 0), mats["crystal_glass"], col, roof_a)
+    add_cyl("AUR_CotA_SpireBase", 0.09, 0.06, 0.10, 6, (0, 0.0, 0.98), (0, 0, 0), mats["silver_bright"], col, roof_a)
+    add_cyl("AUR_CotA_Spire", 0.068, 0.006, 0.34, 6, (0, 0.0, 1.20), (0, 0, 0), mats["crystal_glass"], col, roof_a)
 
     # Variant B：冰宫小屋 + 屋脊旋转银丝冰晶雪花风向标（AUR_CotB_SnowVane）
     wall_b = make_empty("AUR_Cottage_Wall_B", (0, 0, 0), col)
     _add_ice_pillars_and_icicles("AUR_CotB", W, D, H, base_z, mats, col, wall_b)
     roof_b = make_empty("AUR_Cottage_Roof_B", (0, 0, 0), col)
     _add_frost_crystal_roof_shell("AUR_CotB", mats, col, roof_b)
-    mast = make_empty("AUR_CotB_Mast", (0.0, -0.68, 0.82), col, roof_b)
+    mast = make_empty("AUR_CotB_Mast", (0.0, 0.0, 0.94), col, roof_b)
     add_cyl("AUR_CotB_Post", 0.020, 0.014, 0.30, 8, (0, 0, 0.15), (0, 0, 0), mats["silver_bright"], col, mast)
     vane = make_empty("AUR_CotB_SnowVane", (0, 0, 0.36), col, mast)
     add_torus("AUR_CotB_Ring0", 0.145, 0.013, 20, 5, (0, 0, 0), (0.35, 0.20, 0), mats["silver_bright"], col, vane)
@@ -103,9 +103,9 @@ def build_aurora_cottage_kit(mats: dict):
     _add_ice_pillars_and_icicles("AUR_CotC", W, D, H, base_z, mats, col, wall_c)
     roof_c = make_empty("AUR_Cottage_Roof_C", (0, 0, 0), col)
     _add_frost_crystal_roof_shell("AUR_CotC", mats, col, roof_c)
-    add_cyl("AUR_CotC_Cupola", 0.19, 0.19, 0.18, 6, (0, -0.68, 0.90), (0, 0, 0), mats["window_glow"], col, roof_c)
-    add_cyl("AUR_CotC_CupRoof", 0.28, 0.02, 0.28, 6, (0, -0.68, 1.13), (0, 0, 0), mats["crystal_glass"], col, roof_c)
-    add_torus("AUR_CotC_CupTrim", 0.26, 0.016, 12, 5, (0, -0.68, 1.00), (0, 0, 0), mats["silver_bright"], col, roof_c)
-    add_sphere("AUR_CotC_CupTip", 0.044, (0, -0.68, 1.29), (1, 1, 1.3), (0, 0, 0), mats["silver_bright"], col, roof_c, 8, 6)
+    add_cyl("AUR_CotC_Cupola", 0.19, 0.19, 0.18, 6, (0, 0.0, 1.02), (0, 0, 0), mats["window_glow"], col, roof_c)
+    add_cyl("AUR_CotC_CupRoof", 0.28, 0.02, 0.28, 6, (0, 0.0, 1.25), (0, 0, 0), mats["crystal_glass"], col, roof_c)
+    add_torus("AUR_CotC_CupTrim", 0.26, 0.016, 12, 5, (0, 0.0, 1.12), (0, 0, 0), mats["silver_bright"], col, roof_c)
+    add_sphere("AUR_CotC_CupTip", 0.044, (0, 0.0, 1.41), (1, 1, 1.3), (0, 0, 0), mats["silver_bright"], col, roof_c, 8, 6)
 
     return col

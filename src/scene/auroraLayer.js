@@ -403,11 +403,20 @@ export function createAuroraLayer(opts) {
 
   // ==================== 2. 05 冰湖标志性雕花水晶银丝拱门 + 冰面极光雪花光纹 ====================
   const pondArch = cloneGlbNode(aurAssets.carouselWindmill, 'AUR_PondArch_Root', false);
+  const POND_ARCH_SCALE = 0.56;
   if (pondArch) {
-    // 精准居中摆放在溜冰场正北开放雪岸外沿（左柱 x=-3.74, 右柱 x=-2.36, z=0.54），端正对称零歪斜、绝不踏入冰面！
-    pondArch.position.set(-3.05, 0.02, 0.54);
-    pondArch.rotation.y = 0.0;
-    pondArch.scale.setScalar(0.88);
+    // 严格复用 sceneDetails.js 中通往溜冰场的弧形石砖小路样条，在 t=0.86 处使拱门通道法向与小路切线 100% 垂直对齐
+    const pondPathCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-1.92, 0.014, -0.18),
+      new THREE.Vector3(-2.35, 0.014, -0.12),
+      new THREE.Vector3(-2.80, 0.014, 0.22),
+      new THREE.Vector3(-3.04, 0.014, 0.82),
+    ]);
+    const archPt = pondPathCurve.getPointAt(0.86);
+    const archTan = pondPathCurve.getTangentAt(0.86).normalize();
+    pondArch.position.set(archPt.x, 0.02, archPt.z);
+    pondArch.rotation.y = Math.atan2(archTan.x, archTan.z);
+    pondArch.scale.setScalar(POND_ARCH_SCALE);
     pondArch.visible = false;
     markIgnore(pondArch);
     collectEmissiveEntries(pondArch, aurEmissives, 1.1, 2.8);
@@ -609,7 +618,7 @@ export function createAuroraLayer(opts) {
     const pondE = easeOutCrystal(w.pond);
     if (pondArch) {
       pondArch.visible = foldShow && w.pond > 0.01;
-      pondArch.scale.set(0.88 * Math.max(0.01, pondE), 0.88 * Math.max(0.01, pondE), 0.88 * Math.max(0.01, pondE));
+      pondArch.scale.setScalar(POND_ARCH_SCALE * Math.max(0.01, pondE));
     }
     if (pondShimmer) {
       pondShimmer.grp.visible = foldShow && w.pond > 0.02;
