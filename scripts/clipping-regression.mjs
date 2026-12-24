@@ -933,12 +933,12 @@ if (!zodSpiral) {
     world.setThemeProgress(1.0, 'inkwinter');
     world.update(0.016, 0, 0, kin180);
     for (const cn of dbg.cottagesResult.cottageNodes) {
-      if (!cn.paperRoofShells || cn.paperRoofShells.length < 6) {
+      if (!cn.paperRoofShells || cn.paperRoofShells.length < 1) {
         internalIssues.push({
           partA: `cottage-${cn.idx}.paperRoofShells`,
           partB: 'hero_cottage.glb',
           depth: 1,
-          reason: `未收集到完整纸艺屋顶外壳句柄 count=${cn.paperRoofShells?.length || 0}`,
+          reason: `未收集到纸艺屋顶外壳合批句柄 count=${cn.paperRoofShells?.length || 0}`,
         });
       } else if (cn.paperRoofShells.some((s) => s.visible)) {
         internalIssues.push({
@@ -953,12 +953,12 @@ if (!zodSpiral) {
   }
   if (dbg?.carouselResult) {
     const nodes = dbg.carouselResult.paperCanopyNodes || [];
-    if (nodes.length < 30) {
+    if (nodes.length < 1) {
       internalIssues.push({
         partA: 'carouselResult.paperCanopyNodes',
         partB: 'hero_carousel_windmill.glb',
         depth: 1,
-        reason: `旋转木马原纸艺伞顶句柄不足 count=${nodes.length}`,
+        reason: `旋转木马原纸艺伞顶合批句柄缺失 count=${nodes.length}`,
       });
     } else {
       for (const customTh of ['constellation', 'candyland', 'inkwinter', 'aurora']) {

@@ -78,18 +78,15 @@ const KEYFRAMES = [
  */
 export function createLightingAndTime(scene, softDotMap, opts = {}) {
   const isMobile = Boolean(opts.isMobile);
-  // 1. 主方向光（桌面端 2048 柔阴影 + 移动端 1024 轻量阴影）
+  // 1. 主方向光（统一 1024 精简高效阴影贴图，配合 d=9.4 聚焦范围兼顾清晰投影与高帧率流畅度）
   const keyLight = new THREE.DirectionalLight(0xfff5e4, 2.0);
   keyLight.position.set(10, 16, 11);
   keyLight.castShadow = true;
-  const shadowSize = isMobile ? 1024 : 2048;
+  const shadowSize = 1024;
   keyLight.shadow.mapSize.set(shadowSize, shadowSize);
-  if (!isMobile) {
-    keyLight.shadow.radius = 2.4;
-  }
   keyLight.shadow.camera.near = 2;
   keyLight.shadow.camera.far = 36;
-  const d = 9.8;
+  const d = 9.4;
   keyLight.shadow.camera.left = -d;
   keyLight.shadow.camera.right = d;
   keyLight.shadow.camera.top = d;
@@ -372,6 +369,11 @@ export function createLightingAndTime(scene, softDotMap, opts = {}) {
   return {
     applyHour,
     getNightFactor: () => currentNightFactor,
+    getAtmosphereColors: () => ({
+      fogColor: fog.color,
+      horizonColor: skyUniforms.uBottomColor.value,
+      topColor: skyUniforms.uTopColor.value,
+    }),
     update(elapsed) {
       if (starMat.opacity > 0.05) {
         stars.rotation.y = elapsed * 0.008;

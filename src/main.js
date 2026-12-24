@@ -42,19 +42,19 @@ async function bootstrap() {
   const ui = buildAppUI(rootEl);
   const { el } = ui;
 
-  // 1. 设备分级与 WebGL 渲染器初始化（桌面端高清晰度 + 柔阴影 + AgX；移动端轻量化）
+  // 1. 设备分级与 WebGL 渲染器初始化（平衡清晰度与帧率：桌面端最高 1.25x DPR + 轻量 PCF 阴影）
   const isMobileDevice =
     /Android|iPhone|iPad|iPod|Mobile|MicroMessenger|WeChat/i.test(navigator.userAgent || '') ||
     Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-  const maxDpr = isMobileDevice ? 1.0 : 1.75;
+  const maxDpr = isMobileDevice ? 1.0 : 1.25;
   const renderer = new THREE.WebGLRenderer({
     canvas: el.canvas,
     antialias: true,
-    powerPreference: 'default',
+    powerPreference: 'high-performance',
   });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = isMobileDevice ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
   renderer.toneMapping = THREE.AgXToneMapping;
@@ -135,11 +135,16 @@ async function bootstrap() {
   controls.autoRotateSpeed = orbitSpeed * 0.9;
   controls.update();
 
-  // 4. 构建材质库、云海圆桌立体书、并行加载 6 套 Blender 高精 GLB 资产
+  // 4. 构建材质库与云海圆桌；首屏仅加载基础纸艺资产（~9.4MB）+ 若 URL 指定主题则一并加载，其余 5 主题按需懒加载！
+  const urlParams = new URLSearchParams(window.location.search);
+  const urlHour = Number(urlParams.get('hour'));
+  const urlTheme = (urlParams.get('theme') || '').trim().toLowerCase();
+  const validInitTheme = SCENE_THEMES.some((t) => t.id === urlTheme) ? urlTheme : '';
+
   const foldLines = [];
   const matLib = createCraftMaterialLibrary();
   const book = createBookAndDesk(matLib, foldLines);
-  const maxAniso = isMobileDevice ? 2 : Math.min(8, renderer.capabilities.getMaxAnisotropy() || 4);
+  const maxAniso = isMobileDevice ? 2 : Math.min(4, renderer.capabilities.getMaxAnisotropy() || 4);
   const loadStudioEnv = async () => {
     if (window.location.protocol === 'file:') return null;
     try {
@@ -153,16 +158,21 @@ async function bootstrap() {
       return null;
     }
   };
-  const [glbAssets, steampunkAssets, constellationAssets, candylandAssets, inkwinterAssets, auroraAssets, studioEnvRT] =
-    await Promise.all([
-      loadHeroGlbAssets('./assets/models/', maxAniso),
-      loadSteampunkGlbAssets('./assets/models/', maxAniso),
-      loadConstellationGlbAssets('./assets/models/', maxAniso, { isMobile: isMobileDevice }),
-      loadCandylandGlbAssets('./assets/models/', maxAniso, { isMobile: isMobileDevice }),
-      loadInkwinterGlbAssets('./assets/models/', maxAniso, { isMobile: isMobileDevice }),
-      loadAuroraGlbAssets('./assets/models/', maxAniso, { isMobile: isMobileDevice }),
-      loadStudioEnv(),
-    ]);
+
+  const themeLoaderFns = {
+    steampunk: () => loadSteampunkGlbAssets('./assets/models/', maxAniso),
+    constellation: () => loadConstellationGlbAssets('./assets/models/', maxAniso, { isMobile: isMobileDevice }),
+    candyland: () => loadCandylandGlbAssets('./assets/models/', maxAniso, { isMobile: isMobileDevice }),
+    inkwinter: () => loadInkwinterGlbAssets('./assets/models/', maxAniso, { isMobile: isMobileDevice }),
+    aurora: () => loadAuroraGlbAssets('./assets/models/', maxAniso, { isMobile: isMobileDevice }),
+  };
+  const themeLoadPromises = new Map();
+
+  const [glbAssets, initStyleAssets, studioEnvRT] = await Promise.all([
+    loadHeroGlbAssets('./assets/models/', maxAniso),
+    validInitTheme && themeLoaderFns[validInitTheme] ? themeLoaderFns[validInitTheme]() : Promise.resolve(null),
+    loadStudioEnv(),
+  ]);
 
   const activeDefaultEnv = studioEnvRT ? studioEnvRT.texture : fallbackEnvRT.texture;
   if (studioEnvRT) {
@@ -186,11 +196,11 @@ async function bootstrap() {
       spineCenterGroup: book.spineCenterGroup,
     },
     glbAssets,
-    steampunkAssets,
-    constellationAssets,
-    candylandAssets,
-    inkwinterAssets,
-    auroraAssets
+    validInitTheme === 'steampunk' ? initStyleAssets : null,
+    validInitTheme === 'constellation' ? initStyleAssets : null,
+    validInitTheme === 'candyland' ? initStyleAssets : null,
+    validInitTheme === 'inkwinter' ? initStyleAssets : null,
+    validInitTheme === 'aurora' ? initStyleAssets : null
   );
   const lighting = createLightingAndTime(scene, matLib.softDotMap, { isMobile: isMobileDevice });
   const postfx = createPostFX(renderer, scene, camera);
@@ -199,9 +209,39 @@ async function bootstrap() {
   scene.add(book.deskGroup);
   scene.add(book.bookRoot);
   scene.add(world.worldRoot);
-  // 合并圆桌静态手作道具（自动跳过标注 noBatch 的蜡烛、热可可热气与云海薄雾环）
+  // 合并圆桌静态手作道具（自动跳过标注 noBatch 的蜡烛、热可可热气、羽化桌沿与云海柔雾环）
   batchStaticGroup(book.deskGroup);
   postfx.setTiltShift(0.0);
+
+  /** 按需懒加载并挂载指定扩展主题的 GLB 资产包（已加载则直接秒切） */
+  async function ensureThemeLoaded(themeId) {
+    if (themeId === 'papercraft') return true;
+    const availMap = {
+      steampunk: world.steampunkAvailable,
+      constellation: world.constellationAvailable,
+      candyland: world.candylandAvailable,
+      inkwinter: world.inkwinterAvailable,
+      aurora: world.auroraAvailable,
+    };
+    if (availMap[themeId]) return true;
+    const loaderFn = themeLoaderFns[themeId];
+    if (!loaderFn) return false;
+    if (!themeLoadPromises.has(themeId)) {
+      themeLoadPromises.set(
+        themeId,
+        loaderFn()
+          .then((assets) => {
+            if (!assets) return false;
+            const ok = world.attachThemeAssets(themeId, assets);
+            if (ok) renderer.shadowMap.needsUpdate = true;
+            return ok;
+          })
+          .catch(() => false)
+          .finally(() => themeLoadPromises.delete(themeId))
+      );
+    }
+    return themeLoadPromises.get(themeId);
+  }
 
   // 浏览器端穿模调试器与性能遥测入口
   const clipViz = createClippingVisualizer(scene);
@@ -250,12 +290,7 @@ async function bootstrap() {
     contextLost: isContextLost,
   });
 
-  // 5. 核心运行时状态（全部高级参数使用最佳默认值；支持可选 ?theme=<id>&hour=<6..24>）
-  const urlParams = new URLSearchParams(window.location.search);
-  const urlHour = Number(urlParams.get('hour'));
-  const urlTheme = (urlParams.get('theme') || '').trim().toLowerCase();
-  const validInitTheme = SCENE_THEMES.some((t) => t.id === urlTheme) ? urlTheme : '';
-
+  // 5. 核心运行时状态（全部高级参数使用最佳默认值）
   let currentHour = Number.isFinite(urlHour) && urlHour >= 6 && urlHour <= 24 ? urlHour : 16.2;
   let bookAngle = validInitTheme ? 180 : 68;
   let bookAnim = validInitTheme
@@ -290,10 +325,8 @@ async function bootstrap() {
   let currentKin = book.updateOpenAngle(bookAngle);
   world.state.openAngleDeg = bookAngle;
 
-  // 预热编译全套着色器，避免首次切换卡顿
-  world.setSteampunkPrewarmVisible(true);
+  // 仅编译当前首屏必需的着色器（避免阻塞式一次性预编译全部 6 套主题 110 套着色器！）
   renderer.compile(scene, camera);
-  world.setSteampunkPrewarmVisible(false);
 
   ui.syncTimeUI(currentHour);
   ui.syncOrbitUI(controls.autoRotate, orbitSpeed);
@@ -344,18 +377,33 @@ async function bootstrap() {
     ui.syncTimeUI(currentHour);
   }
 
-  function switchTheme(themeId) {
-    const availMap = {
-      steampunk: world.steampunkAvailable,
-      constellation: world.constellationAvailable,
-      candyland: world.candylandAvailable,
-      inkwinter: world.inkwinterAvailable,
-      aurora: world.auroraAvailable,
-    };
-    if (themeId !== 'papercraft' && !availMap[themeId]) {
-      ui.showToast('该主题模型包未加载，请通过本地 HTTP 服务打开');
-      return;
+  let pendingThemeReq = 0;
+  async function switchTheme(themeId) {
+    const reqId = ++pendingThemeReq;
+    const targetBtn = el.themeButtons.find((b) => b.dataset.themeBtn === themeId);
+    const meta = SCENE_THEMES.find((t) => t.id === themeId);
+    const needLoad =
+      themeId !== 'papercraft' &&
+      !{
+        steampunk: world.steampunkAvailable,
+        constellation: world.constellationAvailable,
+        candyland: world.candylandAvailable,
+        inkwinter: world.inkwinterAvailable,
+        aurora: world.auroraAvailable,
+      }[themeId];
+
+    if (needLoad) {
+      if (targetBtn) targetBtn.classList.add('is-loading');
+      ui.showToast(`正在加载${meta ? meta.shortName : '主题'}模型…`);
+      const ok = await ensureThemeLoaded(themeId);
+      if (targetBtn) targetBtn.classList.remove('is-loading');
+      if (reqId !== pendingThemeReq) return;
+      if (!ok) {
+        ui.showToast('该主题模型包加载失败，请通过本地 HTTP 服务打开');
+        return;
+      }
     }
+
     world.setTheme(themeId);
     ui.syncThemeUI(world.state.themeProgress, themeId, true);
     if (themeId === 'constellation') audio.playCelestialMorph(true);
@@ -368,17 +416,9 @@ async function bootstrap() {
   }
 
   function cycleNextTheme() {
-    const avail = SCENE_THEMES.map((t) => t.id).filter(
-      (id) =>
-        id === 'papercraft' ||
-        (id === 'steampunk' && world.steampunkAvailable) ||
-        (id === 'constellation' && world.constellationAvailable) ||
-        (id === 'candyland' && world.candylandAvailable) ||
-        (id === 'inkwinter' && world.inkwinterAvailable) ||
-        (id === 'aurora' && world.auroraAvailable)
-    );
-    const idx = avail.indexOf(world.state.themeId);
-    switchTheme(avail[(idx + 1) % avail.length]);
+    const ids = SCENE_THEMES.map((t) => t.id);
+    const idx = ids.indexOf(world.state.themeId);
+    switchTheme(ids[(idx + 1) % ids.length]);
   }
 
   /**
@@ -642,7 +682,8 @@ async function bootstrap() {
 
     lighting.update(elapsed);
     world.update(dt, elapsed, nightFactor, currentKin);
-    book.updateDeskAtmosphere(elapsed, nightFactor, world.state.skyWeights);
+    const atmo = lighting.getAtmosphereColors();
+    book.updateDeskAtmosphere(elapsed, nightFactor, world.state.skyWeights, atmo.fogColor, atmo.horizonColor);
 
     const curSkySig =
       world.state.skyWeights.papercraft +
@@ -666,14 +707,16 @@ async function bootstrap() {
       }
     }
 
+    // 每 2 帧刷新一次 1024 阴影贴图（30Hz 丝滑投影，较 2048 每帧重绘立降 ~87% 阴影 GPU 开销）
     shadowFrameTick++;
-    const shadowInterval = isMobileDevice ? 2 : 1;
+    const shadowInterval = 2;
     if (shadowFrameTick >= shadowInterval) {
       shadowFrameTick = 0;
       renderer.shadowMap.needsUpdate = true;
     }
 
-    postfx.render();
+    // 直接通过 AgX 主渲染器直出，省去 5 级 HalfFloat Bloom 离屏重绘通道，帧率大幅提升且画面更锐利
+    renderer.render(scene, camera);
     updateBeacons();
 
     if (audio.state.enabled) {

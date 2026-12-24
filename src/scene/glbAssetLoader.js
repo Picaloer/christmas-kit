@@ -193,7 +193,10 @@ function prepareGeoForMerge(srcGeo, matrix, keepUv1 = false) {
  * 按材质 + 阴影属性合并为一个 Draw Call，彻底消除几百个石砖/松树/雪人/桌面小零件 Draw Call。
  * 注意：仅在所有静态零件装配完毕、动态组件挂载之前调用。
  */
-export function batchStaticGroup(root, skipSet = new Set()) {
+export function batchStaticGroup(root, skipSet = new Set(), opts = {}) {
+  const ignoreLandmarkId = Boolean(opts.ignoreLandmarkId);
+  const assignLandmarkId = opts.assignLandmarkId || null;
+  const interactiveMeshesOut = opts.interactiveMeshesOut || null;
   root.updateMatrixWorld(true);
   const invRoot = root.matrixWorld.clone().invert();
   const buckets = new Map();
@@ -203,7 +206,8 @@ export function batchStaticGroup(root, skipSet = new Set()) {
     if (skipSet.has(node)) return true;
     // 允许静态松树（pine-*）参与合批，大幅减少重复树层 Draw Call
     const isStaticPine = typeof node.name === 'string' && node.name.startsWith('pine-');
-    if (node.userData?.noBatch || node.userData?.landmarkId) return true;
+    if (node.userData?.noBatch) return true;
+    if (!ignoreLandmarkId && node.userData?.landmarkId) return true;
     if (node.userData?.clipEntity && !isStaticPine) return true;
     if (node.isInstancedMesh) return true;
     if (node.isLine || node.isLineSegments || node.isPoints || node.isSprite || node.isLight) return true;
@@ -260,6 +264,10 @@ export function batchStaticGroup(root, skipSet = new Set()) {
     mergedMesh.castShadow = bucket.castShadow;
     mergedMesh.receiveShadow = bucket.receiveShadow;
     mergedMesh.userData.clipIgnore = true;
+    if (assignLandmarkId) {
+      mergedMesh.userData.landmarkId = assignLandmarkId;
+      if (interactiveMeshesOut) interactiveMeshesOut.push(mergedMesh);
+    }
     root.add(mergedMesh);
 
     for (const it of bucket.items) {
@@ -642,7 +650,8 @@ export async function loadHeroGlbAssets(baseUrl = './assets/models/', maxAnisotr
     return null;
   }
   const loader = new GLTFLoader();
-  const entries = Object.entries(HERO_GLB_FILES);
+  // 圣诞树采用程序化手风琴树，浏览器首屏跳过未使用的 hero_tree.glb（直省 2.15 MB 网络与显存开销）
+  const entries = Object.entries(HERO_GLB_FILES).filter(([key]) => key !== 'tree');
   try {
     const loaded = await Promise.all(
       entries.map(async ([key, filename]) => {

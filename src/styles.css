@@ -146,8 +146,8 @@ input {
   border-radius: var(--r-pill);
   background: var(--glass-bg);
   border: 1px solid var(--glass-border);
-  backdrop-filter: blur(18px) saturate(140%);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(10px) saturate(125%);
+  -webkit-backdrop-filter: blur(10px) saturate(125%);
   transition: background 0.4s ease, border-color 0.4s ease;
   max-width: calc(100vw - 32px);
 }
@@ -205,6 +205,21 @@ input {
   transform: scale(1);
 }
 
+.theme-chip.is-loading {
+  opacity: 0.65;
+  animation: chipLoadPulse 0.9s ease-in-out infinite;
+}
+
+@keyframes chipLoadPulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
 /* ==================== 底部居中：方案 A 一体化极薄悬浮条 ==================== */
 .ambient-dock {
   position: absolute;
@@ -220,8 +235,8 @@ input {
   border-radius: var(--r-lg);
   background: var(--glass-bg);
   border: 1px solid var(--glass-border);
-  backdrop-filter: blur(20px) saturate(145%);
-  -webkit-backdrop-filter: blur(20px) saturate(145%);
+  backdrop-filter: blur(10px) saturate(125%);
+  -webkit-backdrop-filter: blur(10px) saturate(125%);
   transition: background 0.4s ease, border-color 0.4s ease;
   max-width: calc(100vw - 32px);
 }

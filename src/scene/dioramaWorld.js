@@ -250,23 +250,28 @@ export function createDioramaWorld(
     markIgnore
   );
 
-  // 全主题共享：将 Blender 7 层垂坠金线灯带 + 微 LED + 24 颗珍珠主灯挂载到树冠（纸艺/朋克/星座均生效）
-  const globalGarlandsRoot = cloneGlbNode(constellationAssets?.treeCelestial, 'ZOD_TreeGarlands_Root', true);
-  const globalGarlandsWaist = globalGarlandsRoot?.getObjectByName('ZOD_Garlands_Waist') || null;
-  if (globalGarlandsRoot && treeResult?.treeSpinGroup) {
-    markIgnore(globalGarlandsRoot);
-    // 独立注册克隆后的微 LED 材质到 treeFairyMats，全主题同步昼夜与音乐呼吸（不与星座螺旋带互抢亮度）
-    const seenGarlandMat = new Set();
-    globalGarlandsRoot.traverse((obj) => {
-      if (!obj.isMesh || !obj.material) return;
-      const mn = obj.material.name || '';
-      if (mn.includes('Bulb') && !seenGarlandMat.has(obj.material.uuid)) {
-        seenGarlandMat.add(obj.material.uuid);
-        treeFairyMats.push({ mat: obj.material, phase: 0.7 });
-      }
-    });
-    treeResult.treeSpinGroup.add(globalGarlandsRoot);
-  }
+  // 全主题共享：若星空星座资产已在首屏传入则立刻挂载金珠灯带；浏览器端按需加载时通过 attachThemeAssets 延迟挂载
+  let globalGarlandsRoot = null;
+  let globalGarlandsWaist = null;
+  const mountGlobalGarlands = (zodAssetsInput) => {
+    if (globalGarlandsRoot || !zodAssetsInput?.treeCelestial || !treeResult?.treeSpinGroup) return;
+    globalGarlandsRoot = cloneGlbNode(zodAssetsInput.treeCelestial, 'ZOD_TreeGarlands_Root', true);
+    globalGarlandsWaist = globalGarlandsRoot?.getObjectByName('ZOD_Garlands_Waist') || null;
+    if (globalGarlandsRoot) {
+      markIgnore(globalGarlandsRoot);
+      const seenGarlandMat = new Set();
+      globalGarlandsRoot.traverse((obj) => {
+        if (!obj.isMesh || !obj.material) return;
+        const mn = obj.material.name || '';
+        if (mn.includes('Bulb') && !seenGarlandMat.has(obj.material.uuid)) {
+          seenGarlandMat.add(obj.material.uuid);
+          treeFairyMats.push({ mat: obj.material, phase: 0.7 });
+        }
+      });
+      treeResult.treeSpinGroup.add(globalGarlandsRoot);
+    }
+  };
+  mountGlobalGarlands(constellationAssets);
 
   // ==================== Layer 5: 复古铜箍蒸汽小火车（动态吸附书页）与摆臂滑冰小人 ====================
   const trainResult =
@@ -309,120 +314,189 @@ export function createDioramaWorld(
   const ringSystem = buildSelectionAndAudioRings(fxRoot, m, markIgnore);
   const snowSystem = buildSnowAndConfetti(fxRoot, rng, lib.softDotMap, markIgnore);
 
-  // ==================== 静态程序化零件批量合批（在蒸汽朋克动态件挂载前执行） ====================
-  // 彻底合并铁轨钢轨/石砖步道/雪人/雪橇/冬青/道口牌/黑板/松树/风车静态塔身等数百个零碎 Mesh！
+  // ==================== 静态程序化零件批量合批（在主题动态件挂载前执行） ====================
+  // 彻底合并铁轨钢轨/石砖步道/雪人/雪橇/冬青/道口牌/黑板/松树/风车静态塔身/左右半圆广场（百余个零碎礼盒与路灯）！
   batchStaticGroup(leftTerrain);
   batchStaticGroup(rightTerrain);
   batchStaticGroup(leftArch);
   batchStaticGroup(rightArch);
+  const plazaLeftNode = leftTerrain.getObjectByName('plaza-left');
+  if (plazaLeftNode) {
+    batchStaticGroup(plazaLeftNode, new Set(), {
+      ignoreLandmarkId: true,
+      assignLandmarkId: 'tree',
+      interactiveMeshesOut: interactiveMeshes,
+    });
+  }
+  const plazaRightNode = rightTerrain.getObjectByName('plaza-right');
+  if (plazaRightNode) {
+    batchStaticGroup(plazaRightNode, new Set(), {
+      ignoreLandmarkId: true,
+      assignLandmarkId: 'tree',
+      interactiveMeshesOut: interactiveMeshes,
+    });
+  }
   if (windmillResult?.root) {
-    batchStaticGroup(windmillResult.root, new Set(windmillResult.root.children.filter((c) => c.type === 'Group')));
+    batchStaticGroup(
+      windmillResult.root,
+      new Set(windmillResult.root.children.filter((c) => c.type === 'Group')),
+      {
+        ignoreLandmarkId: true,
+        assignLandmarkId: 'carousel',
+        interactiveMeshesOut: interactiveMeshes,
+      }
+    );
   }
 
-  // ==================== 风格转换层：蒸汽朋克机械奇境 & 星空星座奇境 ====================
-  const steampunkLayer = createSteampunkLayer({
-    spAssets: steampunkAssets,
-    leftTerrain,
-    rightTerrain,
-    leftArch,
-    rightArch,
-    leftKinetic,
-    rightKinetic,
-    fxRoot,
-    treeResult,
-    cottagesResult,
-    marketResult,
-    carouselResult,
-    windmillResult,
-    paperTrainResult: trainResult,
-    trackCurve,
-    EXPLODED_LAYERS,
-    emissiveWindows,
-    localLights,
-    glowHaloMap: lib.glowHaloMap,
-    markEntity,
-    markIgnore,
-  });
+  // ==================== 风格转换层（支持首屏全量注入或运行时按需懒挂载，显著降低首屏下载与显存压力） ====================
+  const makeStubLayer = () => ({ available: false, update() {}, setPrewarmVisible() {} });
+  const buildSpLayer = (assets) =>
+    assets
+      ? createSteampunkLayer({
+          spAssets: assets,
+          leftTerrain,
+          rightTerrain,
+          leftArch,
+          rightArch,
+          leftKinetic,
+          rightKinetic,
+          fxRoot,
+          treeResult,
+          cottagesResult,
+          marketResult,
+          carouselResult,
+          windmillResult,
+          paperTrainResult: trainResult,
+          trackCurve,
+          EXPLODED_LAYERS,
+          emissiveWindows,
+          localLights,
+          glowHaloMap: lib.glowHaloMap,
+          markEntity,
+          markIgnore,
+        })
+      : makeStubLayer();
+  const buildZodLayer = (assets) =>
+    assets
+      ? createConstellationLayer({
+          zodAssets: assets,
+          leftTerrain,
+          rightTerrain,
+          leftArch,
+          rightArch,
+          leftKinetic,
+          rightKinetic,
+          fxRoot,
+          treeResult,
+          cottagesResult,
+          marketResult,
+          carouselResult,
+          windmillResult,
+          trackCurve,
+          EXPLODED_LAYERS,
+          glowHaloMap: lib.glowHaloMap,
+          bookCoverMat: null,
+          markIgnore,
+        })
+      : makeStubLayer();
+  const buildCndLayer = (assets) =>
+    assets
+      ? createCandylandLayer({
+          cndAssets: assets,
+          leftTerrain,
+          rightTerrain,
+          leftArch,
+          rightArch,
+          leftKinetic,
+          rightKinetic,
+          fxRoot,
+          treeResult,
+          cottagesResult,
+          marketResult,
+          carouselResult,
+          trackCurve,
+          EXPLODED_LAYERS,
+          glowHaloMap: lib.glowHaloMap,
+          markIgnore,
+        })
+      : makeStubLayer();
+  const buildInkLayer = (assets) =>
+    assets
+      ? createInkwinterLayer({
+          inkAssets: assets,
+          leftTerrain,
+          rightTerrain,
+          leftArch,
+          rightArch,
+          leftKinetic,
+          rightKinetic,
+          fxRoot,
+          treeResult,
+          cottagesResult,
+          marketResult,
+          carouselResult,
+          trackCurve,
+          EXPLODED_LAYERS,
+          glowHaloMap: lib.glowHaloMap,
+          markIgnore,
+        })
+      : makeStubLayer();
+  const buildAurLayer = (assets) =>
+    assets
+      ? createAuroraLayer({
+          aurAssets: assets,
+          leftTerrain,
+          rightTerrain,
+          leftArch,
+          rightArch,
+          leftKinetic,
+          rightKinetic,
+          fxRoot,
+          treeResult,
+          cottagesResult,
+          marketResult,
+          carouselResult,
+          skatersResult,
+          matLibMaterials: m,
+          trackCurve,
+          EXPLODED_LAYERS,
+          glowHaloMap: lib.glowHaloMap,
+          markIgnore,
+        })
+      : makeStubLayer();
 
-  const constellationLayer = createConstellationLayer({
-    zodAssets: constellationAssets,
-    leftTerrain,
-    rightTerrain,
-    leftArch,
-    rightArch,
-    leftKinetic,
-    rightKinetic,
-    fxRoot,
-    treeResult,
-    cottagesResult,
-    marketResult,
-    carouselResult,
-    windmillResult,
-    trackCurve,
-    EXPLODED_LAYERS,
-    glowHaloMap: lib.glowHaloMap,
-    bookCoverMat: null, // 书封颜色统一由下方 5 主题仲裁模块控制，避免多层互抢
-    markIgnore,
-  });
+  let steampunkLayer = buildSpLayer(steampunkAssets);
+  let constellationLayer = buildZodLayer(constellationAssets);
+  let candylandLayer = buildCndLayer(candylandAssets);
+  let inkwinterLayer = buildInkLayer(inkwinterAssets);
+  let auroraLayer = buildAurLayer(auroraAssets);
 
-  const candylandLayer = createCandylandLayer({
-    cndAssets: candylandAssets,
-    leftTerrain,
-    rightTerrain,
-    leftArch,
-    rightArch,
-    leftKinetic,
-    rightKinetic,
-    fxRoot,
-    treeResult,
-    cottagesResult,
-    marketResult,
-    carouselResult,
-    trackCurve,
-    EXPLODED_LAYERS,
-    glowHaloMap: lib.glowHaloMap,
-    markIgnore,
-  });
-
-  const inkwinterLayer = createInkwinterLayer({
-    inkAssets: inkwinterAssets,
-    leftTerrain,
-    rightTerrain,
-    leftArch,
-    rightArch,
-    leftKinetic,
-    rightKinetic,
-    fxRoot,
-    treeResult,
-    cottagesResult,
-    marketResult,
-    carouselResult,
-    trackCurve,
-    EXPLODED_LAYERS,
-    glowHaloMap: lib.glowHaloMap,
-    markIgnore,
-  });
-
-  const auroraLayer = createAuroraLayer({
-    aurAssets: auroraAssets,
-    leftTerrain,
-    rightTerrain,
-    leftArch,
-    rightArch,
-    leftKinetic,
-    rightKinetic,
-    fxRoot,
-    treeResult,
-    cottagesResult,
-    marketResult,
-    carouselResult,
-    skatersResult,
-    matLibMaterials: m,
-    trackCurve,
-    EXPLODED_LAYERS,
-    glowHaloMap: lib.glowHaloMap,
-    markIgnore,
-  });
+  /** 运行时按需挂载刚下载完成的主题 GLB 资产包（零重复挂载） */
+  function attachThemeAssets(themeId, assets) {
+    if (!assets) return false;
+    if (themeId === 'steampunk' && !steampunkLayer.available) {
+      steampunkLayer = buildSpLayer(assets);
+      return steampunkLayer.available;
+    }
+    if (themeId === 'constellation' && !constellationLayer.available) {
+      mountGlobalGarlands(assets);
+      constellationLayer = buildZodLayer(assets);
+      return constellationLayer.available;
+    }
+    if (themeId === 'candyland' && !candylandLayer.available) {
+      candylandLayer = buildCndLayer(assets);
+      return candylandLayer.available;
+    }
+    if (themeId === 'inkwinter' && !inkwinterLayer.available) {
+      inkwinterLayer = buildInkLayer(assets);
+      return inkwinterLayer.available;
+    }
+    if (themeId === 'aurora' && !auroraLayer.available) {
+      auroraLayer = buildAurLayer(assets);
+      return auroraLayer.available;
+    }
+    return true;
+  }
 
   // 预分配 6 大主题配色常量（基于 skyWeights 做 A->B 直切线性混合，避免每帧分配对象且彻底杜绝非纸艺切换闪回原色）
   const baseBookCoverColor = m.bookCover ? m.bookCover.color.clone() : null;
@@ -889,11 +963,22 @@ export function createDioramaWorld(
     treeFairyMats,
     localLights,
     state,
-    steampunkAvailable: steampunkLayer.available,
-    constellationAvailable: constellationLayer.available,
-    candylandAvailable: candylandLayer.available,
-    inkwinterAvailable: inkwinterLayer.available,
-    auroraAvailable: auroraLayer.available,
+    get steampunkAvailable() {
+      return steampunkLayer.available;
+    },
+    get constellationAvailable() {
+      return constellationLayer.available;
+    },
+    get candylandAvailable() {
+      return candylandLayer.available;
+    },
+    get inkwinterAvailable() {
+      return inkwinterLayer.available;
+    },
+    get auroraAvailable() {
+      return auroraLayer.available;
+    },
+    attachThemeAssets,
     setTheme,
     setThemeProgress,
     setSteampunkPrewarmVisible: (on) => {

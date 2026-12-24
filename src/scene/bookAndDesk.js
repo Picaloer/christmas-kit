@@ -26,43 +26,52 @@ export function createBookAndDesk(lib, foldLinesOut) {
   const deskGroup = new THREE.Group();
   deskGroup.name = 'craft-desk';
 
-  // ==================== 1. 圆形胡桃木手作桌 + 古铜细镶边 + 厚实倒角桌裙 ====================
-  // 顶面严格落在 y = -0.42，确保精装立体书封底（y = -0.28 - 0.14 = -0.42）零缝隙稳落桌面
-  const deskTopGeo = new THREE.CylinderGeometry(DESK_RADIUS - 0.04, DESK_RADIUS + 0.08, 0.38, 84);
-  const deskMesh = new THREE.Mesh(deskTopGeo, m.woodDesk);
-  deskMesh.position.set(0, -0.61, 0);
+  // ==================== 1. 圆形胡桃木手作桌（内圈实木 + 外圈 2.4m 径向五次羽化无缝融雾） ====================
+  // 顶面严格落在 y = -0.42，内圈 r <= 12.6 为 100% 不透明实木（完整稳托立体书与全部手作道具），
+  // 外圈 r = 12.5..14.9 用平滑径向羽化贴图自然融化进底层云海薄雾，彻底消除生硬的圆形木板切边！
+  const solidR = DESK_RADIUS - 1.25; // 12.55m 实木主体
+  const deskMesh = new THREE.Mesh(new THREE.CircleGeometry(solidR, 96), m.woodDesk);
+  deskMesh.rotation.x = -Math.PI * 0.5;
+  deskMesh.position.set(0, -0.42, 0);
   deskMesh.receiveShadow = true;
   deskGroup.add(deskMesh);
 
-  // 桌沿纤细古铜装饰镶边（呼应概念稿桌面精致镶铜收口）
-  const brassRim = new THREE.Mesh(
-    new THREE.TorusGeometry(DESK_RADIUS - 0.16, 0.042, 10, 96),
-    m.brass
-  );
-  brassRim.rotation.x = Math.PI * 0.5;
-  brassRim.position.set(0, -0.416, 0);
-  brassRim.receiveShadow = true;
-  deskGroup.add(brassRim);
-
-  // 厚实深胡桃木倒角桌裙与承托底柱（防止低俯角透过云海看到薄片桌底）
-  const darkWalnutMat = new THREE.MeshStandardMaterial({
-    color: 0x3b2416,
-    roughness: 0.72,
-    metalness: 0.04,
-  });
-  const apron = new THREE.Mesh(
-    new THREE.CylinderGeometry(DESK_RADIUS - 0.25, DESK_RADIUS - 1.1, 0.72, 64),
-    darkWalnutMat
-  );
-  apron.position.set(0, -1.16, 0);
-  deskGroup.add(apron);
-
-  const pedestal = new THREE.Mesh(
-    new THREE.CylinderGeometry(DESK_RADIUS - 1.9, DESK_RADIUS - 3.2, 2.2, 48),
-    darkWalnutMat
-  );
-  pedestal.position.set(0, -2.6, 0);
-  deskGroup.add(pedestal);
+  // 外圈径向柔边羽化木纹裙环（与内圈木纹连续无缝，alpha 按五次平滑曲线 1.0 -> 0.0 渐隐进云海）
+  const featherOuterR = DESK_RADIUS + 1.2; // 15.0m
+  const featherGeo = new THREE.RingGeometry(solidR - 0.05, featherOuterR, 96, 4);
+  // 用平面世界 XZ 映射 UV，保证外圈木纹与内圈 CircleGeometry 纹路 100% 连续无接缝
+  const fPos = featherGeo.attributes.position;
+  const fUv = featherGeo.attributes.uv;
+  const uvScale = 0.5 / solidR;
+  for (let i = 0; i < fPos.count; i++) {
+    const px = fPos.getX(i);
+    const py = fPos.getY(i);
+    fUv.setXY(i, 0.5 + px * uvScale, 0.5 + py * uvScale);
+  }
+  const deskFeatherMat = m.woodDesk.clone();
+  deskFeatherMat.transparent = true;
+  deskFeatherMat.depthWrite = false;
+  deskFeatherMat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vDeskPos;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvDeskPos = position.xy;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec2 vDeskPos;`)
+      .replace(
+        '#include <opaque_fragment>',
+        `float rDesk = length(vDeskPos);
+         float tEdge = clamp((rDesk - ${(solidR - 0.02).toFixed(2)}) / ${(featherOuterR - solidR + 0.02).toFixed(2)}, 0.0, 1.0);
+         float qFade = 1.0 - tEdge * tEdge * tEdge * (tEdge * (tEdge * 6.0 - 15.0) + 10.0);
+         diffuseColor.a *= qFade;
+         #include <opaque_fragment>`
+      );
+  };
+  const deskFeather = new THREE.Mesh(featherGeo, deskFeatherMat);
+  deskFeather.rotation.x = -Math.PI * 0.5;
+  deskFeather.position.set(0, -0.421, 0);
+  deskFeather.receiveShadow = true;
+  deskFeather.userData.noBatch = true;
+  deskGroup.add(deskFeather);
 
   // ==================== 2. 桌面手作叙事道具（沿圆桌左右留白有序排布，零压书角） ====================
   // 左侧手作区：复古黄铜剪刀 + 3 支彩铅 + 3 颗折纸小星 + 雪花剪纸与卡纸碎页
@@ -78,7 +87,7 @@ export function createBookAndDesk(lib, foldLinesOut) {
   // 右侧手作区：象牙白毛线球 + 冒热气手工热可可陶杯 + 暖光玻璃小蜡烛 + 木直尺 + 木铅笔 + 卡纸碎页
   addYarnBall(deskGroup, m, 9.25, 0.34, -1.95);
   const cocoaSteam = addCocoaMug(deskGroup, m, 10.12, -0.42, 0.18, lib.softDotMap);
-  const candleCtrl = addVotiveCandle(deskGroup, m, 10.02, -0.42, 1.92);
+  const candleCtrl = addVotiveCandle(deskGroup, m, 10.02, -0.42, 1.92, lib.softDotMap);
   addPencil(deskGroup, m, 9.45, -0.31, 2.68, -0.42);
   addWoodenRuler(deskGroup, m, 9.3, -0.402, 3.58, -0.54);
   addPaperScraps(deskGroup, m);
@@ -180,15 +189,17 @@ export function createBookAndDesk(lib, foldLinesOut) {
   }
 
   /**
-   * 每帧更新桌面烛火摇曳、热可可袅袅轻烟以及 360° 环桌云海薄雾配色与流动。
+   * 每帧更新桌面烛火摇曳、热可可袅袅轻烟以及 360° 零棱角云海柔雾（直接同步当前时间线雾色与地平线天色）。
    * @param {number} elapsed 运行总时间（秒）
    * @param {number} nightFactor 昼夜因子 [0, 1]
    * @param {Record<string, number>} skyWeights 六大主题天空平滑混合权重
+   * @param {THREE.Color} [fogColor] 当前时间线实时雾色
+   * @param {THREE.Color} [horizonColor] 当前时间线实时天空地平线色
    */
-  function updateDeskAtmosphere(elapsed, nightFactor, skyWeights) {
+  function updateDeskAtmosphere(elapsed, nightFactor, skyWeights, fogColor, horizonColor) {
     candleCtrl.update(elapsed, nightFactor);
     cocoaSteam.update(elapsed);
-    cloudSea.update(elapsed, nightFactor, skyWeights);
+    cloudSea.update(elapsed, nightFactor, skyWeights, fogColor, horizonColor);
   }
 
   return {
@@ -204,331 +215,215 @@ export function createBookAndDesk(lib, foldLinesOut) {
 }
 
 /**
- * 构建 360° 无护栏云海薄雾环：双层 GLSL 动态卷云薄雾 + 环桌上升暖金星屑光斑。
- * 类比摄影布光：利用柔雾环无缝承托圆桌边缘，令现实胡桃木手作桌自然融进 6 大主题远景世界。
+ * 构建极轻量、零棱角 360° 柔雾过渡环（1 个曲面 Mesh + 1 张预烘焙柔云贴图 + 实时时间线天色同步）。
+ * 彻底删除原先 36 个大 Sprite 与 8 阶 FBM 片元计算：
+ *   - 零 Z-buffer 硬切棱角（位于圆桌羽化面下方 y=-0.46 并缓缓下垂至远山脚 y=-1.35，绝不穿切桌面或山体）；
+ *   - 颜色直接实时跟踪 scene.fog 与天空地平线色，清晨/午后/黄昏/雪夜切换时间轴时 100% 浑然一体；
+ *   - GPU 片元开销较原先直降 ~98%。
  */
 function buildCloudSeaRing(parent, softDotMap) {
   const group = new THREE.Group();
   group.name = 'desk-cloud-sea';
-  // 禁止被静态合批器吞并，确保 ShaderMaterial 与粒子每帧流畅驱动
   group.userData.noBatch = true;
   group.userData.clipIgnore = true;
 
-  const vertShader = /* glsl */ `
-    varying vec3 vWorldPos;
-    varying vec2 vLocalXZ;
-    void main() {
-      vLocalXZ = position.xy;
-      vec4 wp = modelMatrix * vec4(position, 1.0);
-      vWorldPos = wp.xyz;
-      gl_Position = projectionMatrix * viewMatrix * wp;
-    }
-  `;
+  // 一次性预烘焙 512x512 丝滑无缝云雾纹理（零每帧 FBM 噪声循环）
+  const mistTex = createSeamlessMistTexture();
 
-  // 共享 FBM 噪声片元：生成丝滑流动的多层云海，径向平滑羽化杜绝一切硬切边
-  const makeMistShader = ({ innerR, peakR, outerR, baseAlpha, speed, scale }) =>
-    new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      uniforms: {
-        uTime: { value: 0 },
-        uColorCore: { value: new THREE.Color(0xdce8f6) },
-        uColorOuter: { value: new THREE.Color(0x526e94) },
-        uGlowColor: { value: new THREE.Color(0xffdfa8) },
-        uOpacity: { value: baseAlpha },
-        uInnerR: { value: innerR },
-        uPeakR: { value: peakR },
-        uOuterR: { value: outerR },
-        uSpeed: { value: speed },
-        uScale: { value: scale },
-      },
-      vertexShader: vertShader,
-      fragmentShader: /* glsl */ `
-        uniform float uTime;
-        uniform vec3 uColorCore;
-        uniform vec3 uColorOuter;
-        uniform vec3 uGlowColor;
-        uniform float uOpacity;
-        uniform float uInnerR;
-        uniform float uPeakR;
-        uniform float uOuterR;
-        uniform float uSpeed;
-        uniform float uScale;
-        varying vec2 vLocalXZ;
-
-        float hash(vec2 p) {
-          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
-        }
-        float noise(vec2 p) {
-          vec2 i = floor(p);
-          vec2 f = fract(p);
-          vec2 u = f * f * (3.0 - 2.0 * f);
-          return mix(
-            mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
-            mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
-            u.y
-          );
-        }
-        float fbm(vec2 p) {
-          float v = 0.0;
-          float a = 0.5;
-          mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
-          for (int i = 0; i < 4; i++) {
-            v += a * noise(p);
-            p = rot * p * 2.04 + vec2(1.7, 9.2);
-            a *= 0.5;
-          }
-          return v;
-        }
-
-        void main() {
-          float r = length(vLocalXZ);
-          float ang = atan(vLocalXZ.y, vLocalXZ.x);
-          // 柔和径向包络：紧贴圆桌边缘内侧平滑淡入，向外铺开至远景山脚柔化消隐
-          float fadeIn = smoothstep(uInnerR, uPeakR, r);
-          float fadeOut = 1.0 - smoothstep(uPeakR + 1.2, uOuterR, r);
-          float radialMask = fadeIn * fadeOut;
-          if (radialMask < 0.002) discard;
-
-          vec2 flowA = vLocalXZ * uScale + vec2(uTime * uSpeed, -uTime * uSpeed * 0.62);
-          vec2 flowB = vLocalXZ * (uScale * 1.75) + vec2(-uTime * uSpeed * 0.55, uTime * uSpeed * 0.48);
-          float n1 = fbm(flowA);
-          float n2 = fbm(flowB + vec2(sin(ang * 3.0) * 0.35, cos(ang * 3.0) * 0.35));
-          float cloud = smoothstep(0.24, 0.82, n1 * 0.65 + n2 * 0.45);
-
-          float rimProximity = 1.0 - smoothstep(uInnerR, uPeakR + 3.2, r);
-          vec3 col = mix(uColorOuter, uColorCore, clamp(cloud * 0.85 + rimProximity * 0.35, 0.0, 1.0));
-          // 桌沿处轻度承接立体书与桌面烛光的暖色散射，实现光影统一
-          col = mix(col, uGlowColor, rimProximity * 0.24 * cloud);
-
-          float alpha = radialMask * (0.28 + 0.72 * cloud) * uOpacity;
-          gl_FragColor = vec4(col, alpha);
-        }
-      `,
-    });
-
-  // 底层厚云海裙环（y = -0.86，半径 11.4 -> 31.0，严密托住圆桌下方杜绝深渊穿帮）
-  const baseMistMat = makeMistShader({
-    innerR: 11.4,
-    peakR: 14.3,
-    outerR: 31.0,
-    baseAlpha: 0.92,
-    speed: 0.08,
-    scale: 0.125,
-  });
-  const baseRingGeo = new THREE.RingGeometry(11.2, 31.2, 96, 10);
-  const baseRing = new THREE.Mesh(baseRingGeo, baseMistMat);
-  baseRing.rotation.x = -Math.PI * 0.5;
-  baseRing.position.y = -0.84;
-  group.add(baseRing);
-
-  // 上层轻盈贴沿雾缕（y = -0.32，轻轻拂过古铜圆桌外沿 r=12.2..21.5，柔化硬木切边）
-  const rimMistMat = makeMistShader({
-    innerR: 12.15,
-    peakR: 13.9,
-    outerR: 22.0,
-    baseAlpha: 0.78,
-    speed: 0.13,
-    scale: 0.17,
-  });
-  const rimRingGeo = new THREE.RingGeometry(12.0, 22.2, 96, 6);
-  const rimRing = new THREE.Mesh(rimRingGeo, rimMistMat);
-  rimRing.rotation.x = -Math.PI * 0.5;
-  rimRing.position.y = -0.32;
-  group.add(rimRing);
-
-  // 立体云团柔雾环（36 朵面向相机的蓬松程序化云朵 Sprite 紧贴圆桌外沿 r=13.2..16.2 缓慢流动，
-  // 从任意 360° 俯仰角彻底柔化胡桃木圆桌外圈切边，1:1 还原方案三「云海抱桌」绘本氛围）
-  const cloudPuffTex = createCloudPuffTexture();
-  const cloudPuffs = [];
-  const puffCount = 36;
-  for (let i = 0; i < puffCount; i++) {
-    const a = (i / puffCount) * Math.PI * 2 + (i % 3) * 0.05;
-    const isOuter = i % 2 === 1;
-    const rad = isOuter ? DESK_RADIUS + 1.55 + (i % 5) * 0.32 : DESK_RADIUS - 0.15 + (i % 4) * 0.28;
-    const baseY = isOuter ? -0.38 + (i % 3) * 0.24 : -0.48 + (i % 3) * 0.18;
-    const scaleX = isOuter ? 7.6 + (i % 4) * 1.1 : 5.4 + (i % 3) * 0.85;
-    const scaleY = scaleX * (isOuter ? 0.44 : 0.36);
-    const spMat = new THREE.SpriteMaterial({
-      map: cloudPuffTex || softDotMap || null,
-      color: 0xdce8f6,
-      transparent: true,
-      opacity: isOuter ? 0.36 : 0.44,
-      depthWrite: false,
-    });
-    const sp = new THREE.Sprite(spMat);
-    sp.position.set(Math.cos(a) * rad, baseY, Math.sin(a) * rad);
-    sp.scale.set(scaleX, scaleY, 1);
-    group.add(sp);
-    cloudPuffs.push({ sp, mat: spMat, a, rad, baseY, baseOpacity: isOuter ? 0.34 : 0.42, phase: i * 0.67, speed: (isOuter ? 0.012 : 0.018) * (i % 2 === 0 ? 1 : -1) });
+  // 构造平滑下倾圆环曲面（r=11.4 -> 30.5，由 y=-0.46 平缓沉降至 y=-1.35，彻底避开远山硬交线）
+  const innerR = 11.4;
+  const outerR = 30.5;
+  const segR = 12;
+  const segT = 96;
+  const ringGeo = new THREE.RingGeometry(innerR, outerR, segT, segR);
+  const posAttr = ringGeo.attributes.position;
+  for (let i = 0; i < posAttr.count; i++) {
+    const x = posAttr.getX(i);
+    const y = posAttr.getY(i);
+    const r = Math.hypot(x, y);
+    const t = clamp((r - innerR) / (outerR - innerR), 0, 1);
+    // 转为水平 XZ 平面并赋予丝滑抛物线微沉弧度
+    const worldY = -0.45 - t * t * 0.92;
+    posAttr.setXYZ(i, x, worldY, -y);
   }
+  ringGeo.computeVertexNormals();
 
-  // 环桌漂浮的柔光星屑 / 暖金散景微粒（56 颗轻柔缓缓上升）
-  const moteCount = 56;
+  const mistMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.FrontSide,
+    uniforms: {
+      uTime: { value: 0 },
+      uMistTex: { value: mistTex },
+      uInnerColor: { value: new THREE.Color(0xc8d8ea) },
+      uOuterColor: { value: new THREE.Color(0x3a4d66) },
+      uOpacity: { value: 0.92 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vXZ;
+      void main() {
+        vXZ = position.xz;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform sampler2D uMistTex;
+      uniform vec3 uInnerColor;
+      uniform vec3 uOuterColor;
+      uniform float uOpacity;
+      varying vec2 vXZ;
+
+      float quintic(float edge0, float edge1, float x) {
+        float t = clamp((x - edge0) / (edge1 - edge0), 0.0, 1.0);
+        return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
+      }
+
+      void main() {
+        float r = length(vXZ);
+        // 五次平滑包络：在实木圆桌边缘内侧温柔淡入，向外铺展至远景山脚完全羽化为零（零任何棱角！）
+        float fadeIn = quintic(11.6, 14.8, r);
+        float fadeOut = 1.0 - quintic(20.5, 30.2, r);
+        float mask = fadeIn * fadeOut;
+        if (mask < 0.002) discard;
+
+        // 仅 2 次低成本硬件双线性纹理采样实现缓慢卷云流动
+        vec2 uvA = vXZ * 0.032 + vec2(uTime * 0.006, -uTime * 0.004);
+        vec2 uvB = vXZ * 0.052 + vec2(-uTime * 0.004, uTime * 0.005);
+        float mA = texture2D(uMistTex, uvA).r;
+        float mB = texture2D(uMistTex, uvB).r;
+        float cloud = clamp(0.35 + (mA * 0.6 + mB * 0.4) * 0.65, 0.0, 1.0);
+
+        float radGrad = quintic(12.8, 25.5, r);
+        vec3 col = mix(uInnerColor, uOuterColor, radGrad);
+        // 细腻云层明暗起伏，绝不刺眼发白
+        col *= 0.88 + 0.16 * cloud;
+
+        gl_FragColor = vec4(col, mask * (0.68 + 0.32 * cloud) * uOpacity);
+      }
+    `,
+  });
+
+  const mistMesh = new THREE.Mesh(ringGeo, mistMat);
+  group.add(mistMesh);
+
+  // 轻盈环桌星屑光点（精简至 32 颗极低开销 Points，保留梦幻呼吸感）
+  const moteCount = 32;
   const motePos = new Float32Array(moteCount * 3);
   const moteSeeds = [];
   for (let i = 0; i < moteCount; i++) {
-    const a = (i / moteCount) * Math.PI * 2 + (i % 7) * 0.19;
-    const rad = DESK_RADIUS - 0.4 + ((i * 37) % 100) / 100 * 4.4;
-    const y0 = -0.45 + ((i * 53) % 100) / 100 * 1.9;
+    const a = (i / moteCount) * Math.PI * 2 + (i % 5) * 0.21;
+    const rad = DESK_RADIUS - 0.8 + ((i * 37) % 100) / 100 * 3.6;
     motePos[i * 3] = Math.cos(a) * rad;
-    motePos[i * 3 + 1] = y0;
+    motePos[i * 3 + 1] = -0.35;
     motePos[i * 3 + 2] = Math.sin(a) * rad;
-    moteSeeds.push({ a, rad, phase: i * 0.71, speed: 0.14 + (i % 5) * 0.04 });
+    moteSeeds.push({ a, rad, phase: i * 0.71, speed: 0.12 + (i % 4) * 0.035 });
   }
   const moteGeo = new THREE.BufferGeometry();
   moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
   const moteMat = new THREE.PointsMaterial({
-    size: 0.34,
+    size: 0.28,
     map: softDotMap || null,
     color: 0xffe4b4,
     transparent: true,
-    opacity: 0.42,
+    opacity: 0.32,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
   });
-  const motes = new THREE.Points(moteGeo, moteMat);
-  group.add(motes);
-
+  group.add(new THREE.Points(moteGeo, moteMat));
   parent.add(group);
 
-  // 预分配 6 大主题云海配色（昼/夜与六主题全平滑过渡，零每帧对象分配）
-  const THEME_KEYS = ['papercraft', 'steampunk', 'constellation', 'candyland', 'inkwinter', 'aurora'];
-  const coreDay = {
-    papercraft: new THREE.Color(0xeef3f9),
-    steampunk: new THREE.Color(0xe5cfa8),
-    constellation: new THREE.Color(0x9fb8e8),
-    candyland: new THREE.Color(0xfae5ee),
-    inkwinter: new THREE.Color(0xe6ecea),
-    aurora: new THREE.Color(0xd2eef8),
-  };
-  const coreNight = {
-    papercraft: new THREE.Color(0x88a8cc),
-    steampunk: new THREE.Color(0xb68b5a),
-    constellation: new THREE.Color(0x637db8),
-    candyland: new THREE.Color(0xc899ba),
-    inkwinter: new THREE.Color(0x8fa8ad),
-    aurora: new THREE.Color(0x7cc8de),
-  };
-  const outerDay = {
-    papercraft: new THREE.Color(0xb4cae0),
-    steampunk: new THREE.Color(0x9e7448),
-    constellation: new THREE.Color(0x3a528a),
-    candyland: new THREE.Color(0xddb8d0),
-    inkwinter: new THREE.Color(0xa6b9bc),
-    aurora: new THREE.Color(0x6d9bb8),
-  };
-  const outerNight = {
-    papercraft: new THREE.Color(0x283e5c),
-    steampunk: new THREE.Color(0x4a2f1d),
-    constellation: new THREE.Color(0x162246),
-    candyland: new THREE.Color(0x523454),
-    inkwinter: new THREE.Color(0x263940),
-    aurora: new THREE.Color(0x1e4a5e),
-  };
-  const glowPalette = {
-    papercraft: new THREE.Color(0xffdfa6),
-    steampunk: new THREE.Color(0xffc978),
-    constellation: new THREE.Color(0xc7dcff),
-    candyland: new THREE.Color(0xffd8ea),
-    inkwinter: new THREE.Color(0xf6e6c8),
-    aurora: new THREE.Color(0x92f0e4),
-  };
-
-  const tmpDay = new THREE.Color();
-  const tmpNight = new THREE.Color();
-  const blendPal = (out, pal, w) => {
-    let sum = 0;
-    for (const k of THEME_KEYS) sum += w[k] || 0;
-    const inv = sum > 1e-5 ? 1 / sum : 1;
-    out.setRGB(0, 0, 0);
-    for (const k of THEME_KEYS) {
-      const wk = (w[k] || 0) * inv;
-      if (wk > 1e-5) {
-        const c = pal[k];
-        out.r += c.r * wk;
-        out.g += c.g * wk;
-        out.b += c.b * wk;
-      }
-    }
-  };
+  const tmpInner = new THREE.Color();
+  const tmpOuter = new THREE.Color();
+  const tmpPaperInner = new THREE.Color();
+  const tmpPaperOuter = new THREE.Color();
+  const tmpTint = new THREE.Color();
+  const cLightLift = new THREE.Color(0xf6f8fc);
+  // 童话纸艺 360° 剪纸雪山背景专用亮雪雾色板（消除午后/清晨旧版深棕影棚雾造成的暗褐环带）
+  const cPaperDayIn = new THREE.Color(0xdce6f0);
+  const cPaperDayOut = new THREE.Color(0xb8cade);
+  const cPaperNightIn = new THREE.Color(0x4a668a);
+  const cPaperNightOut = new THREE.Color(0x21354f);
 
   return {
-    update(elapsed, nightFactor, skyWeights) {
-      baseMistMat.uniforms.uTime.value = elapsed;
-      rimMistMat.uniforms.uTime.value = elapsed * 1.15;
-
-      const w = skyWeights || { papercraft: 1 };
+    update(elapsed, nightFactor, skyWeights, fogColor, horizonColor) {
+      mistMat.uniforms.uTime.value = elapsed;
       const nf = clamp(nightFactor || 0, 0, 1);
-
-      blendPal(tmpDay, coreDay, w);
-      blendPal(tmpNight, coreNight, w);
-      baseMistMat.uniforms.uColorCore.value.copy(tmpDay).lerp(tmpNight, nf);
-      rimMistMat.uniforms.uColorCore.value.copy(baseMistMat.uniforms.uColorCore.value);
-
-      blendPal(tmpDay, outerDay, w);
-      blendPal(tmpNight, outerNight, w);
-      baseMistMat.uniforms.uColorOuter.value.copy(tmpDay).lerp(tmpNight, nf);
-      rimMistMat.uniforms.uColorOuter.value.copy(baseMistMat.uniforms.uColorOuter.value);
-
-      blendPal(baseMistMat.uniforms.uGlowColor.value, glowPalette, w);
-      rimMistMat.uniforms.uGlowColor.value.copy(baseMistMat.uniforms.uGlowColor.value);
-      moteMat.color.copy(baseMistMat.uniforms.uGlowColor.value);
-      moteMat.opacity = lerp(0.28, 0.56, nf);
-
-      // 同步 36 朵环桌云团 Sprite 的主题氛围色与轻柔漂浮
-      for (let i = 0; i < cloudPuffs.length; i++) {
-        const cp = cloudPuffs[i];
-        const ang = cp.a + elapsed * cp.speed;
-        cp.sp.position.set(
-          Math.cos(ang) * cp.rad,
-          cp.baseY + Math.sin(elapsed * 0.45 + cp.phase) * 0.12,
-          Math.sin(ang) * cp.rad
-        );
-        cp.mat.color.copy(baseMistMat.uniforms.uColorCore.value);
-        cp.mat.opacity = cp.baseOpacity * (0.86 + Math.sin(elapsed * 0.6 + cp.phase) * 0.14);
+      const wPaper = clamp(skyWeights?.papercraft ?? 1, 0, 1);
+      // 直接以当前时间线真实雾色与天空地平线色为基底，童话纸艺态则自动对齐雪山浅雪雾色板！
+      if (fogColor && horizonColor) {
+        tmpOuter.copy(fogColor).lerp(horizonColor, 0.32);
+        tmpInner.copy(horizonColor).lerp(cLightLift, lerp(0.28, 0.14, nf));
+        if (wPaper > 0.01) {
+          tmpPaperInner.copy(cPaperDayIn).lerp(cPaperNightIn, nf);
+          tmpPaperOuter.copy(cPaperDayOut).lerp(cPaperNightOut, nf);
+          tmpInner.lerp(tmpPaperInner, wPaper);
+          tmpOuter.lerp(tmpPaperOuter, wPaper);
+        }
+        if (skyWeights?.aurora > 0.05) {
+          tmpInner.lerp(tmpTint.setHex(0x88d4e8), skyWeights.aurora * 0.28);
+        } else if (skyWeights?.candyland > 0.05) {
+          tmpInner.lerp(tmpTint.setHex(0xf6dbe8), skyWeights.candyland * 0.34);
+          tmpOuter.lerp(tmpTint.setHex(0xdcb8cc), skyWeights.candyland * 0.26);
+        } else if (skyWeights?.inkwinter > 0.05) {
+          tmpInner.lerp(tmpTint.setHex(0xdce6e4), skyWeights.inkwinter * 0.24);
+        }
+        mistMat.uniforms.uInnerColor.value.copy(tmpInner);
+        mistMat.uniforms.uOuterColor.value.copy(tmpOuter);
       }
 
-      const posAttr = moteGeo.attributes.position;
+      moteMat.opacity = lerp(0.18, 0.42, nf);
+      const posAttrM = moteGeo.attributes.position;
       for (let i = 0; i < moteCount; i++) {
         const s = moteSeeds[i];
         const cycle = (elapsed * s.speed + s.phase) % 1;
-        const ang = s.a + Math.sin(elapsed * 0.25 + s.phase) * 0.08;
-        posAttr.setXYZ(i, Math.cos(ang) * s.rad, -0.42 + cycle * 2.1, Math.sin(ang) * s.rad);
+        const ang = s.a + Math.sin(elapsed * 0.22 + s.phase) * 0.06;
+        posAttrM.setXYZ(i, Math.cos(ang) * s.rad, -0.38 + cycle * 1.85, Math.sin(ang) * s.rad);
       }
-      posAttr.needsUpdate = true;
+      posAttrM.needsUpdate = true;
     },
   };
 }
 
-/** 程序化生成多团叠加蓬松云雾贴图（边缘 100% 羽化为零，杜绝矩形边界） */
-function createCloudPuffTexture() {
+/** 一次性预烘焙 512x512 可无缝平铺的柔和云雾灰度贴图（替代每帧 8 阶 GPU FBM） */
+function createSeamlessMistTexture() {
   if (typeof document === 'undefined') return null;
-  const size = 256;
+  const size = 512;
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const ctx = c.getContext('2d');
-  ctx.clearRect(0, 0, size, size);
-  const blobs = [
-    [128, 134, 96, 0.52],
-    [82, 142, 68, 0.42],
-    [174, 140, 68, 0.42],
-    [108, 108, 62, 0.38],
-    [152, 112, 58, 0.36],
-  ];
-  for (const [bx, by, br, alpha] of blobs) {
-    const g = ctx.createRadialGradient(bx, by, br * 0.08, bx, by, br);
-    g.addColorStop(0.0, `rgba(255,255,255,${alpha})`);
-    g.addColorStop(0.55, `rgba(255,255,255,${alpha * 0.45})`);
-    g.addColorStop(1.0, 'rgba(255,255,255,0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(bx, by, br, 0, Math.PI * 2);
-    ctx.fill();
+  ctx.fillStyle = '#555555';
+  ctx.fillRect(0, 0, size, size);
+  let seed = 1337;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+  // 绘制带 3x3 周期环绕的柔和径向云团，保证任意 UV 平铺 100% 无缝隙
+  for (let i = 0; i < 42; i++) {
+    const cx = rand() * size;
+    const cy = rand() * size;
+    const r = 56 + rand() * 98;
+    const bright = rand() > 0.35;
+    const alpha = 0.06 + rand() * 0.09;
+    const col = bright ? `255,255,255` : `24,24,24`;
+    for (let ox = -1; ox <= 1; ox++) {
+      for (let oy = -1; oy <= 1; oy++) {
+        const x = cx + ox * size;
+        const y = cy + oy * size;
+        const g = ctx.createRadialGradient(x, y, r * 0.05, x, y, r);
+        g.addColorStop(0, `rgba(${col},${alpha})`);
+        g.addColorStop(1, `rgba(${col},0)`);
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
   }
   const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
   tex.needsUpdate = true;
   return tex;
 }
@@ -755,8 +650,8 @@ function addCocoaMug(parent, m, x, y, z, softDotMap) {
   };
 }
 
-/** 桌面暖光玻璃小蜡烛（含跳动火苗与真实暖黄木纹反光点光源） */
-function addVotiveCandle(parent, m, x, y, z) {
+/** 桌面暖光玻璃小蜡烛（零动态 PointLight 开销：用贴地暖金加法光池替代全场景逐像素点光计算） */
+function addVotiveCandle(parent, m, x, y, z, softDotMap) {
   const g = new THREE.Group();
   g.position.set(x, y, z);
   g.userData.noBatch = true;
@@ -791,9 +686,19 @@ function addVotiveCandle(parent, m, x, y, z) {
   flame.position.y = 0.51;
   g.add(flame);
 
-  const light = new THREE.PointLight(0xffb450, 1.35, 8.8, 1.75);
-  light.position.set(0, 0.72, 0);
-  g.add(light);
+  // 贴在木桌表面的柔和暖光晕光池（几乎零 GPU 开销，替代全场景 PointLight 着色负担）
+  const poolMat = new THREE.MeshBasicMaterial({
+    map: softDotMap || null,
+    color: 0xffb858,
+    transparent: true,
+    opacity: 0.38,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const pool = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), poolMat);
+  pool.rotation.x = -Math.PI * 0.5;
+  pool.position.y = 0.008;
+  g.add(pool);
 
   parent.add(g);
   return {
@@ -801,7 +706,7 @@ function addVotiveCandle(parent, m, x, y, z) {
       const flick = 0.92 + Math.sin(elapsed * 11.5) * 0.06 + Math.cos(elapsed * 18.3) * 0.04;
       flame.scale.set(0.62, 1.55 * flick, 0.62);
       flame.position.x = Math.sin(elapsed * 9.2) * 0.008;
-      light.intensity = lerp(0.55, 2.15, clamp(nightFactor || 0, 0, 1)) * flick;
+      poolMat.opacity = lerp(0.18, 0.54, clamp(nightFactor || 0, 0, 1)) * flick;
       flameMat.emissiveIntensity = lerp(2.2, 3.8, clamp(nightFactor || 0, 0, 1)) * flick;
     },
   };

@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { lerp, sampleSkaterPose } from '../utils/math.js';
-import { cloneGlbNode } from './glbAssetLoader.js';
+import { cloneGlbNode, batchStaticGroup } from './glbAssetLoader.js';
 import { addContactAO } from './architecturalAssets.js';
 
 /** 遍历子树，将 WindowGlow / Bulb 材质注册进昼夜发光数组 */
@@ -116,12 +116,19 @@ export function buildCottagesGlb(
 
       const roofPivot = model.getObjectByName('Cottage_RoofPivot');
       roofLocal = model.getObjectByName('Cottage_RoofLocal') || roofPivot || model;
-      // 收集原始纸艺屋面瓦片、积雪板、屋脊与老虎窗节点，供水墨飞檐瓦顶主题平滑替换隐藏，彻底杜绝双层屋顶穿模
-      roofLocal.children.forEach((ch) => {
-        if (/^Cottage_(Shingle_[FB]|Snow_[FB]|Ridge(Beam|Snow)|Dormer)$/.test(ch.name || '')) {
-          paperRoofShells.push(ch);
-        }
-      });
+      // 收集并静态合批原始纸艺屋面瓦片、积雪板、屋脊与老虎窗至统一 paperRoofGroup，
+      // 既可供水墨飞檐瓦顶主题一键平滑收隐，又能将 4 栋小屋 40+ 个独立屋顶零件合批降 Draw Call
+      const roofShellGroup = new THREE.Group();
+      roofShellGroup.name = 'Cottage_PaperRoofGroup';
+      const matchedRoof = roofLocal.children.filter((ch) =>
+        /^Cottage_(Shingle_[FB]|Snow_[FB]|Ridge(Beam|Snow)|Dormer)$/.test(ch.name || '')
+      );
+      if (matchedRoof.length > 0) {
+        roofLocal.add(roofShellGroup);
+        matchedRoof.forEach((ch) => roofShellGroup.add(ch));
+        batchStaticGroup(roofShellGroup, new Set(), { ignoreLandmarkId: true });
+        paperRoofShells.push(roofShellGroup);
+      }
       const tipParent = roofLocal;
       const tip = new THREE.Object3D();
       tip.position.set(0.52, 1.24, -0.22);
@@ -249,9 +256,15 @@ export function buildMarketGlb(rightParent, m, glbAssets, foldLinesOut, emissive
   });
 
   const buntingColors = [0x9e4a3b, 0xd9a04b, 0x3d6a53, 0xf5efeb];
+  const buntingMats = buntingColors.map((col) => new THREE.MeshStandardMaterial({ color: col, roughness: 0.88 }));
   const bulbMat = m.lanternBulb.clone();
   stringBulbMats.push(bulbMat);
   emissiveWindows.push({ mat: bulbMat, day: 0.75, night: 2.6 });
+
+  const buntingGroup = new THREE.Group();
+  buntingGroup.name = 'Market_BuntingGroup';
+  markIgnore(buntingGroup);
+  marketRoot.add(buntingGroup);
 
   for (let s = 0; s < poleTops.length - 1; s++) {
     const p0 = poleTops[s];
@@ -260,25 +273,26 @@ export function buildMarketGlb(rightParent, m, glbAssets, foldLinesOut, emissive
     const curve = new THREE.CatmullRomCurve3([p0, p1, p2]);
     const cord = new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(16)), new THREE.LineBasicMaterial({ color: 0x6c4830 }));
     markIgnore(cord);
-    marketRoot.add(cord);
+    buntingGroup.add(cord);
     for (let i = 1; i <= 5; i++) {
       const p = curve.getPoint(i / 6);
       const flag = new THREE.Mesh(
         new THREE.ConeGeometry(0.052, 0.11, 3),
-        new THREE.MeshStandardMaterial({ color: buntingColors[(i + s) % buntingColors.length], roughness: 0.88 })
+        buntingMats[(i + s) % buntingMats.length]
       );
       flag.position.set(p.x, p.y - 0.05, p.z);
       flag.rotation.z = Math.PI;
       markIgnore(flag);
-      marketRoot.add(flag);
+      buntingGroup.add(flag);
       if (i % 2 === 1) {
         const b = new THREE.Mesh(new THREE.SphereGeometry(0.026, 6, 5), bulbMat);
         b.position.set(p.x, p.y - 0.015, p.z);
         markIgnore(b);
-        marketRoot.add(b);
+        buntingGroup.add(b);
       }
     }
   }
+  batchStaticGroup(buntingGroup, new Set(), { ignoreLandmarkId: true });
 
   // 4. 5 位羊毛毡村民有序面向各自摊位逛街选购（绝不扎堆贴脸，给北口通道留空）
   const villagers = [];
@@ -348,12 +362,19 @@ export function buildCarouselGlb(leftParent, m, glbAssets, foldLinesOut, tagLand
     root.add(model);
     deck = model.getObjectByName('Carousel_Deck');
     if (deck) {
-      // 收集原始纸艺旋转木马伞顶、檐口画框与跑马灯珠，供星座/糖果/水墨/极光定制伞顶平滑隐藏替换，消除重叠穿模
-      deck.children.forEach((ch) => {
-        if (/^Car_(Roof|Finial|FinialSpike|Frieze|FriezeTop|FriezeBot|FriezeCorner_\d+|Bulb(Mid|Top)_\d+)$/.test(ch.name || '')) {
-          paperCanopyNodes.push(ch);
-        }
-      });
+      // 将原纸艺旋转木马伞顶、檐口画框与 32 颗跑马灯珠归并进 paperCanopyGroup 并合批，
+      // 既实现四大定制华盖主题一键平滑替换隐藏，又把 46 次 Draw Call 压缩至 ~4 次！
+      const canopyGroup = new THREE.Group();
+      canopyGroup.name = 'Car_PaperCanopyGroup';
+      const matchedCanopy = deck.children.filter((ch) =>
+        /^Car_(Roof|Finial|FinialSpike|Frieze|FriezeTop|FriezeBot|FriezeCorner_\d+|Bulb(Mid|Top)_\d+)$/.test(ch.name || '')
+      );
+      if (matchedCanopy.length > 0) {
+        deck.add(canopyGroup);
+        matchedCanopy.forEach((ch) => canopyGroup.add(ch));
+        batchStaticGroup(canopyGroup, new Set(), { ignoreLandmarkId: true });
+        paperCanopyNodes.push(canopyGroup);
+      }
     }
     for (let i = 0; i < 6; i++) {
       const h = model.getObjectByName(`Carousel_Horse_${i}`);
