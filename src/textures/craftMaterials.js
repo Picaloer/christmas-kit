@@ -722,12 +722,11 @@ export function createCraftMaterialLibrary() {
   const materials = {
     woodDesk: new THREE.MeshStandardMaterial({
       map: woodMap,
-      alphaMap: deskFadeMap,
-      transparent: true,
-      roughness: 0.86,
-      metalness: 0.02,
+      roughness: 0.64,
+      metalness: 0.05,
+      envMapIntensity: 0.85,
       bumpMap: paperBump,
-      bumpScale: 0.012,
+      bumpScale: 0.01,
     }),
     bookCover: new THREE.MeshStandardMaterial({
       color: 0x3b624f,
