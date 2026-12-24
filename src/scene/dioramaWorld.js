@@ -337,15 +337,20 @@ export function createDioramaWorld(
     });
   }
   if (windmillResult?.root) {
-    batchStaticGroup(
-      windmillResult.root,
-      new Set(windmillResult.root.children.filter((c) => c.type === 'Group')),
-      {
+    const rotorGroups = windmillResult.root.children.filter((c) => c.type === 'Group');
+    // 先把风车旋转叶片内部的 41 根木格栅与帆布就地合批为 3 次 Draw Call，再合批风车静态塔身！
+    for (const rg of rotorGroups) {
+      batchStaticGroup(rg, new Set(), {
         ignoreLandmarkId: true,
         assignLandmarkId: 'carousel',
         interactiveMeshesOut: interactiveMeshes,
-      }
-    );
+      });
+    }
+    batchStaticGroup(windmillResult.root, new Set(rotorGroups), {
+      ignoreLandmarkId: true,
+      assignLandmarkId: 'carousel',
+      interactiveMeshesOut: interactiveMeshes,
+    });
   }
 
   // ==================== 风格转换层（支持首屏全量注入或运行时按需懒挂载，显著降低首屏下载与显存压力） ====================

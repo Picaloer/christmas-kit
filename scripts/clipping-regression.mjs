@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
 // 为离线 Canvas 程序化贴图提供极简 No-op DOM stub（零外部依赖，直接复用生产源码）
 if (typeof globalThis.document === 'undefined') {
@@ -56,7 +57,9 @@ import { scanClippingFrame } from '../src/debug/clippingKit.js';
  * 确保穿模回归直接检查实际渲染的 Blender 精细建模包围盒。
  */
 async function loadGlbAssetsForNode(modelsDir, fileMap = HERO_GLB_FILES) {
+  await MeshoptDecoder.ready;
   const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
   const entries = Object.entries(fileMap);
   const result = {};
   for (const [key, fname] of entries) {
@@ -64,10 +67,16 @@ async function loadGlbAssetsForNode(modelsDir, fileMap = HERO_GLB_FILES) {
     const jsonLen = raw.readUInt32LE(12);
     const jsonStr = raw.toString('utf8', 20, 20 + jsonLen);
     const gltfJson = JSON.parse(jsonStr);
-    // 剔除图片与贴图字段，仅保留完整节点层级、变换与 3D 网格顶点
+    // 剔除图片与 KTX2 贴图字段（Node 无 WebGL 纹理上下文），保留 Meshopt 压缩几何与完整节点树
     delete gltfJson.images;
     delete gltfJson.textures;
     delete gltfJson.samplers;
+    if (Array.isArray(gltfJson.extensionsUsed)) {
+      gltfJson.extensionsUsed = gltfJson.extensionsUsed.filter((e) => e !== 'KHR_texture_basisu');
+    }
+    if (Array.isArray(gltfJson.extensionsRequired)) {
+      gltfJson.extensionsRequired = gltfJson.extensionsRequired.filter((e) => e !== 'KHR_texture_basisu');
+    }
     if (Array.isArray(gltfJson.materials)) {
       for (const mat of gltfJson.materials) {
         if (mat.pbrMetallicRoughness) {

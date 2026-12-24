@@ -11,6 +11,7 @@ import { createCraftMaterialLibrary } from './textures/craftMaterials.js';
 import { createBookAndDesk, BOOK_HALF_W, BOOK_DEPTH } from './scene/bookAndDesk.js';
 import { createDioramaWorld } from './scene/dioramaWorld.js';
 import {
+  configureGlbDecoders,
   loadHeroGlbAssets,
   loadSteampunkGlbAssets,
   loadConstellationGlbAssets,
@@ -42,24 +43,48 @@ async function bootstrap() {
   const ui = buildAppUI(rootEl);
   const { el } = ui;
 
-  // 1. 设备分级与 WebGL 渲染器初始化（平衡清晰度与帧率：桌面端最高 1.25x DPR + 轻量 PCF 阴影）
+  // 1. 硬件分级自动探测与 WebGL 渲染器初始化：
+  //    - 独显（NVIDIA RTX/GTX / AMD Radeon RX / Apple Silicon）：自动满血高画质档（1.5x DPR + 2048 柔阴影 + 暖光辉光 Bloom）
+  //    - 核显 / 软件渲染 / 移动端：自动流畅档（1.2x DPR + 1024 阴影 + AgX 直出），并支持 ?quality=high|smooth 手动覆写
+  const urlParams = new URLSearchParams(window.location.search);
+  const urlQuality = (urlParams.get('quality') || '').trim().toLowerCase();
   const isMobileDevice =
     /Android|iPhone|iPad|iPod|Mobile|MicroMessenger|WeChat/i.test(navigator.userAgent || '') ||
     Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-  const maxDpr = isMobileDevice ? 1.0 : 1.25;
   const renderer = new THREE.WebGLRenderer({
     canvas: el.canvas,
     antialias: true,
     powerPreference: 'high-performance',
   });
+  let gpuName = '';
+  try {
+    const gl = renderer.getContext();
+    const dbg = gl && gl.getExtension('WEBGL_debug_renderer_info');
+    if (dbg) gpuName = String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '');
+  } catch {}
+  const isDiscreteOrAppleGpu =
+    !isMobileDevice &&
+    /(NVIDIA|GeForce|RTX|GTX|Quadro|Radeon RX|Radeon Pro|Apple M\d|Apple GPU)/i.test(gpuName) &&
+    !/(SwiftShader|Microsoft Basic|llvmpipe|Software)/i.test(gpuName);
+  let qualityTier =
+    urlQuality === 'high' || urlQuality === 'ultra'
+      ? 'high'
+      : urlQuality === 'smooth' || urlQuality === 'low'
+        ? 'smooth'
+        : isDiscreteOrAppleGpu
+          ? 'high'
+          : 'smooth';
+  let maxDpr = isMobileDevice ? 1.0 : qualityTier === 'high' ? 1.5 : 1.2;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.type = qualityTier === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
   renderer.toneMapping = THREE.AgXToneMapping;
   renderer.toneMappingExposure = 0.96;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  // 注册本地离线 KTX2 (UASTC) GPU 纹理转码器与 Meshopt 几何解码器
+  configureGlbDecoders(renderer, './assets/basis/');
 
   // 2. 创建 3D 场景、双套棚拍环境反射与透视相机
   const scene = new THREE.Scene();
@@ -135,8 +160,7 @@ async function bootstrap() {
   controls.autoRotateSpeed = orbitSpeed * 0.9;
   controls.update();
 
-  // 4. 构建材质库与云海圆桌；首屏仅加载基础纸艺资产（~9.4MB）+ 若 URL 指定主题则一并加载，其余 5 主题按需懒加载！
-  const urlParams = new URLSearchParams(window.location.search);
+  // 4. 构建材质库与云海圆桌；首屏仅加载基础纸艺资产（KTX2+Meshopt 极小体积）+ 若 URL 指定主题则一并加载，其余 5 主题按需懒加载！
   const urlHour = Number(urlParams.get('hour'));
   const urlTheme = (urlParams.get('theme') || '').trim().toLowerCase();
   const validInitTheme = SCENE_THEMES.some((t) => t.id === urlTheme) ? urlTheme : '';
@@ -144,7 +168,7 @@ async function bootstrap() {
   const foldLines = [];
   const matLib = createCraftMaterialLibrary();
   const book = createBookAndDesk(matLib, foldLines);
-  const maxAniso = isMobileDevice ? 2 : Math.min(4, renderer.capabilities.getMaxAnisotropy() || 4);
+  const maxAniso = isMobileDevice ? 2 : qualityTier === 'high' ? Math.min(8, renderer.capabilities.getMaxAnisotropy() || 4) : 4;
   const loadStudioEnv = async () => {
     if (window.location.protocol === 'file:') return null;
     try {
@@ -202,7 +226,7 @@ async function bootstrap() {
     validInitTheme === 'inkwinter' ? initStyleAssets : null,
     validInitTheme === 'aurora' ? initStyleAssets : null
   );
-  const lighting = createLightingAndTime(scene, matLib.softDotMap, { isMobile: isMobileDevice });
+  const lighting = createLightingAndTime(scene, matLib.softDotMap, { isMobile: isMobileDevice, qualityTier });
   const postfx = createPostFX(renderer, scene, camera);
   const audio = createSoundscapeEngine();
 
@@ -287,6 +311,8 @@ async function bootstrap() {
     programs: renderer.info.programs ? renderer.info.programs.length : 0,
     geometries: renderer.info.memory.geometries,
     textures: renderer.info.memory.textures,
+    qualityTier,
+    gpuName,
     contextLost: isContextLost,
   });
 
@@ -707,16 +733,19 @@ async function bootstrap() {
       }
     }
 
-    // 每 2 帧刷新一次 1024 阴影贴图（30Hz 丝滑投影，较 2048 每帧重绘立降 ~87% 阴影 GPU 开销）
+    // 独显高画质档：每帧刷新 2048 柔阴影 + 启用暖光辉光后处理；核显流畅档：每 2 帧刷新 1024 阴影 + AgX 直出
     shadowFrameTick++;
-    const shadowInterval = 2;
+    const shadowInterval = qualityTier === 'high' ? 1 : 2;
     if (shadowFrameTick >= shadowInterval) {
       shadowFrameTick = 0;
       renderer.shadowMap.needsUpdate = true;
     }
 
-    // 直接通过 AgX 主渲染器直出，省去 5 级 HalfFloat Bloom 离屏重绘通道，帧率大幅提升且画面更锐利
-    renderer.render(scene, camera);
+    if (qualityTier === 'high') {
+      postfx.render();
+    } else {
+      renderer.render(scene, camera);
+    }
     updateBeacons();
 
     if (audio.state.enabled) {

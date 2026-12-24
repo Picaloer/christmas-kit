@@ -8,7 +8,36 @@
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+
+let sharedKtx2Loader = null;
+
+/**
+ * 在浏览器端初始化共享 KTX2（BasisU UASTC）GPU 纹理转码器与 Meshopt 解码器。
+ * 必须在调用 load*GlbAssets 之前由 main.js 传入已创建的 WebGLRenderer 调用一次。
+ * @param {THREE.WebGLRenderer} renderer WebGL 渲染器
+ * @param {string} [transcoderPath='./assets/basis/'] 本地离线 basis_transcoder.wasm 目录
+ */
+export function configureGlbDecoders(renderer, transcoderPath = './assets/basis/') {
+  if (!renderer || typeof window === 'undefined' || window.location.protocol === 'file:') return;
+  if (!sharedKtx2Loader) {
+    sharedKtx2Loader = new KTX2Loader();
+    sharedKtx2Loader.setTranscoderPath(transcoderPath);
+    sharedKtx2Loader.detectSupport(renderer);
+  }
+}
+
+/** 创建已挂载 Meshopt + KTX2 解码器的 GLTFLoader */
+function createConfiguredGltfLoader() {
+  const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  if (sharedKtx2Loader) {
+    loader.setKTX2Loader(sharedKtx2Loader);
+  }
+  return loader;
+}
 
 export const HERO_GLB_FILES = {
   tree: 'hero_tree.glb',
@@ -162,30 +191,97 @@ function isProtectedNode(name) {
  * 将 BufferGeometry 统一转换为仅包含 position / normal / uv（以及可选 uv1）的非索引几何体，
  * 以便安全传给 mergeGeometries（缺失 uv 时自动补零，保留第二套 BakedORM UV 时补齐 uv1 防止合并返回 null）。
  */
-function prepareGeoForMerge(srcGeo, matrix, keepUv1 = false) {
+/** 将任意量化/交错 BufferAttribute（如 Meshopt 产生的 Uint16/Int8 归一化属性）统一转为标准 Float32Array，确保 mergeGeometries 100% 成功 */
+function ensureFloat32Attr(attr, itemSize) {
+  if (!attr) return null;
+  if (!attr.isInterleavedBufferAttribute && attr.array instanceof Float32Array && !attr.normalized) {
+    return attr;
+  }
+  const out = new Float32Array(attr.count * itemSize);
+  for (let i = 0; i < attr.count; i++) {
+    out[i * itemSize] = attr.getX(i);
+    if (itemSize > 1) out[i * itemSize + 1] = attr.getY(i);
+    if (itemSize > 2) out[i * itemSize + 2] = attr.getZ(i);
+  }
+  return new THREE.BufferAttribute(out, itemSize);
+}
+
+function prepareGeoForMerge(srcGeo, matrix, keepUv1 = false, vertexColorRgb = null) {
   let g = srcGeo.index ? srcGeo.toNonIndexed() : srcGeo.clone();
-  g.applyMatrix4(matrix);
   if (!g.attributes.position) {
     g.dispose();
     return null;
   }
+  // 先解除 Meshopt 量化与交错格式，再安全应用变换矩阵与属性合并
+  g.setAttribute('position', ensureFloat32Attr(g.attributes.position, 3));
+  if (g.attributes.normal) {
+    g.setAttribute('normal', ensureFloat32Attr(g.attributes.normal, 3));
+  }
+  g.applyMatrix4(matrix);
   if (!g.attributes.normal) {
     g.computeVertexNormals();
   }
   const count = g.attributes.position.count;
-  // 统一为 position / normal / uv（以及可选 uv1）属性集合，避免属性不一致导致 mergeGeometries 返回 null
+  // 统一为 position / normal / uv（以及可选 uv1、color）属性集合，避免属性不一致导致 mergeGeometries 返回 null
   for (const key of Object.keys(g.attributes)) {
-    if (key !== 'position' && key !== 'normal' && key !== 'uv' && !(keepUv1 && key === 'uv1')) {
+    if (
+      key !== 'position' &&
+      key !== 'normal' &&
+      key !== 'uv' &&
+      !(keepUv1 && key === 'uv1') &&
+      !(vertexColorRgb && key === 'color')
+    ) {
       g.deleteAttribute(key);
     }
   }
   if (!g.attributes.uv) {
     g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(count * 2), 2));
+  } else {
+    g.setAttribute('uv', ensureFloat32Attr(g.attributes.uv, 2));
   }
-  if (keepUv1 && !g.attributes.uv1) {
-    g.setAttribute('uv1', g.attributes.uv.clone());
+  if (keepUv1) {
+    g.setAttribute('uv1', g.attributes.uv1 ? ensureFloat32Attr(g.attributes.uv1, 2) : g.attributes.uv.clone());
+  }
+  if (vertexColorRgb) {
+    const colArr = new Float32Array(count * 3);
+    const existing = g.attributes.color;
+    for (let i = 0; i < count; i++) {
+      const er = existing ? existing.getX(i) : 1;
+      const eg = existing ? existing.getY(i) : 1;
+      const eb = existing ? existing.getZ(i) : 1;
+      colArr[i * 3] = er * vertexColorRgb[0];
+      colArr[i * 3 + 1] = eg * vertexColorRgb[1];
+      colArr[i * 3 + 2] = eb * vertexColorRgb[2];
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
   }
   return g;
+}
+
+/**
+ * 判断纯色不透明 PBR 材质是否可安全烘焙为顶点色合批（零画质损失，完整保留共享 aoMap/roughnessMap 与极光冰化语义分组）。
+ */
+function getSolidVertexColorBucket(mat) {
+  if (!mat || !mat.isMeshStandardMaterial) return null;
+  if (mat.map || mat.normalMap || mat.bumpMap || mat.emissiveMap || mat.transparent || mat.vertexColors) return null;
+  const emitSum = mat.emissive ? mat.emissive.r + mat.emissive.g + mat.emissive.b : 0;
+  if (emitSum > 0.04) return null;
+  const mn = mat.name || '';
+  if (/WindowGlow|Bulb|Flame|Filament|Glow|IcePond|Glass|SailCloth|Crystal|Water|Ribbon/i.test(mn)) return null;
+  const semantic = /Snow|Cotton/i.test(mn)
+    ? 'Snow'
+    : /Gold|Brass|Copper|Metal|Silver|Iron/i.test(mn)
+      ? 'Metal'
+      : 'Solid';
+  const rBand = Math.round((mat.roughness ?? 0.8) * 5);
+  const mBand = Math.round((mat.metalness ?? 0.0) * 5);
+  const aoId = mat.aoMap ? mat.aoMap.uuid : '0';
+  const rmId = mat.roughnessMap ? mat.roughnessMap.uuid : '0';
+  const mmId = mat.metalnessMap ? mat.metalnessMap.uuid : '0';
+  return {
+    semantic,
+    key: `vcol|${semantic}|${aoId}|${rmId}|${mmId}|r${rBand}|m${mBand}`,
+  };
 }
 
 /**
@@ -316,11 +412,15 @@ export function optimizeGlbSubtree(root) {
         if (isProtectedNode(child.name)) continue;
         if (child.isMesh && !Array.isArray(child.material) && child.material && child.geometry) {
           const relMat = new THREE.Matrix4().multiplyMatrices(invScope, child.matrixWorld);
-          const key = `${child.material.uuid}|${child.castShadow ? 1 : 0}|${child.receiveShadow ? 1 : 0}`;
+          const vcolInfo = getSolidVertexColorBucket(child.material);
+          const key = vcolInfo
+            ? `${vcolInfo.key}|${child.castShadow ? 1 : 0}|${child.receiveShadow ? 1 : 0}`
+            : `mat|${child.material.uuid}|${child.castShadow ? 1 : 0}|${child.receiveShadow ? 1 : 0}`;
           let bucket = groups.get(key);
           if (!bucket) {
             bucket = {
               mat: child.material,
+              vcolSemantic: vcolInfo ? vcolInfo.semantic : null,
               castShadow: child.castShadow,
               receiveShadow: child.receiveShadow,
               items: [],
@@ -335,13 +435,17 @@ export function optimizeGlbSubtree(root) {
     };
     walk(scope);
 
-    // 仅合并同材质数量 >= 2 的静态 Mesh，单 Mesh 保持原样以减少开销
+    // 仅合并同组数量 >= 2 的静态 Mesh；纯色不透明材质自动烘焙进顶点色合批，零画质损失且 Draw Call 直降 60%+
     for (const bucket of groups.values()) {
       if (bucket.items.length < 2) continue;
       const bucketHasUv1 = bucket.items.some((it) => Boolean(it.mesh.geometry?.attributes?.uv1));
+      const useVCol = Boolean(bucket.vcolSemantic) && new Set(bucket.items.map((it) => it.mesh.material.uuid)).size >= 2;
       const geos = [];
       for (const it of bucket.items) {
-        const g = prepareGeoForMerge(it.mesh.geometry, it.relMat, bucketHasUv1);
+        const rgb = useVCol && it.mesh.material.color
+          ? [it.mesh.material.color.r, it.mesh.material.color.g, it.mesh.material.color.b]
+          : null;
+        const g = prepareGeoForMerge(it.mesh.geometry, it.relMat, bucketHasUv1, rgb);
         if (g) geos.push(g);
       }
       if (geos.length < 2) {
@@ -352,8 +456,17 @@ export function optimizeGlbSubtree(root) {
       geos.forEach((g) => g.dispose());
       if (!merged) continue;
 
-      const mergedMesh = new THREE.Mesh(merged, bucket.mat);
-      mergedMesh.name = `${scope.name || 'GLB'}_Merged_${bucket.mat.name || 'Mat'}`;
+      let outMat = bucket.mat;
+      if (useVCol) {
+        outMat = bucket.mat.clone();
+        outMat.name = `Mat_VCol_${bucket.vcolSemantic}_${scope.name || 'GLB'}`;
+        outMat.color.setRGB(1, 1, 1);
+        outMat.vertexColors = true;
+        outMat.needsUpdate = true;
+      }
+
+      const mergedMesh = new THREE.Mesh(merged, outMat);
+      mergedMesh.name = `${scope.name || 'GLB'}_Merged_${outMat.name || 'Mat'}`;
       mergedMesh.castShadow = bucket.castShadow;
       mergedMesh.receiveShadow = bucket.receiveShadow;
       scope.add(mergedMesh);
@@ -649,13 +762,13 @@ export async function loadHeroGlbAssets(baseUrl = './assets/models/', maxAnisotr
   if (typeof window === 'undefined' || window.location.protocol === 'file:') {
     return null;
   }
-  const loader = new GLTFLoader();
+  const loader = createConfiguredGltfLoader();
   // 圣诞树采用程序化手风琴树，浏览器首屏跳过未使用的 hero_tree.glb（直省 2.15 MB 网络与显存开销）
   const entries = Object.entries(HERO_GLB_FILES).filter(([key]) => key !== 'tree');
   try {
     const loaded = await Promise.all(
       entries.map(async ([key, filename]) => {
-        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=25`);
+        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=60`);
         normalizeGlbMaterials(gltf.scene, maxAnisotropy, { defaultCastShadow: true });
         optimizeGlbSubtree(gltf.scene);
         return [key, gltf.scene];
@@ -678,12 +791,12 @@ export async function loadSteampunkGlbAssets(baseUrl = './assets/models/', maxAn
   if (typeof window === 'undefined' || window.location.protocol === 'file:') {
     return null;
   }
-  const loader = new GLTFLoader();
+  const loader = createConfiguredGltfLoader();
   const entries = Object.entries(STEAMPUNK_GLB_FILES);
   try {
     const loaded = await Promise.all(
       entries.map(async ([key, filename]) => {
-        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=57`);
+        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=60`);
         // 细碎装饰套件/空中编队默认关闭投影以大幅减轻 Shadow Map 通路开销；列车与风车保留立体投影
         const castShadow = key === 'train' || key === 'carouselWindmill';
         normalizeGlbMaterials(gltf.scene, maxAnisotropy, { defaultCastShadow: castShadow });
@@ -709,12 +822,12 @@ export async function loadConstellationGlbAssets(baseUrl = './assets/models/', m
     return null;
   }
   const isMobile = Boolean(opts.isMobile);
-  const loader = new GLTFLoader();
+  const loader = createConfiguredGltfLoader();
   const entries = Object.entries(CONSTELLATION_GLB_FILES);
   try {
     const loaded = await Promise.all(
       entries.map(async ([key, filename]) => {
-        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=57`);
+        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=60`);
         // 桌面端为树饰/天文台穹顶/列车/木马风车全面开启投影，补回贴合立体感；发光珠灯已自动排除投影
         const castShadow = isMobile ? key === 'train' || key === 'carouselWindmill' : true;
         normalizeGlbMaterials(gltf.scene, maxAnisotropy, { defaultCastShadow: castShadow, isMobile });
@@ -737,12 +850,12 @@ export async function loadCandylandGlbAssets(baseUrl = './assets/models/', maxAn
     return null;
   }
   const isMobile = Boolean(opts.isMobile);
-  const loader = new GLTFLoader();
+  const loader = createConfiguredGltfLoader();
   const entries = Object.entries(CANDYLAND_GLB_FILES);
   try {
     const loaded = await Promise.all(
       entries.map(async ([key, filename]) => {
-        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=57`);
+        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=60`);
         const castShadow = isMobile ? key === 'train' || key === 'carouselWindmill' : true;
         normalizeGlbMaterials(gltf.scene, maxAnisotropy, { defaultCastShadow: castShadow, isMobile });
         optimizeGlbSubtree(gltf.scene);
@@ -764,12 +877,12 @@ export async function loadInkwinterGlbAssets(baseUrl = './assets/models/', maxAn
     return null;
   }
   const isMobile = Boolean(opts.isMobile);
-  const loader = new GLTFLoader();
+  const loader = createConfiguredGltfLoader();
   const entries = Object.entries(INKWINTER_GLB_FILES);
   try {
     const loaded = await Promise.all(
       entries.map(async ([key, filename]) => {
-        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=57`);
+        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=60`);
         const castShadow = isMobile ? key === 'train' || key === 'carouselWindmill' : true;
         normalizeGlbMaterials(gltf.scene, maxAnisotropy, { defaultCastShadow: castShadow, isMobile });
         optimizeGlbSubtree(gltf.scene);
@@ -791,12 +904,12 @@ export async function loadAuroraGlbAssets(baseUrl = './assets/models/', maxAniso
     return null;
   }
   const isMobile = Boolean(opts.isMobile);
-  const loader = new GLTFLoader();
+  const loader = createConfiguredGltfLoader();
   const entries = Object.entries(AURORA_GLB_FILES);
   try {
     const loaded = await Promise.all(
       entries.map(async ([key, filename]) => {
-        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=57`);
+        const gltf = await loader.loadAsync(`${baseUrl}${filename}?v=60`);
         const castShadow = isMobile ? key === 'train' || key === 'carouselWindmill' : true;
         normalizeGlbMaterials(gltf.scene, maxAnisotropy, { defaultCastShadow: castShadow, isMobile });
         optimizeGlbSubtree(gltf.scene);

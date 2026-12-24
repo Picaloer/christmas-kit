@@ -843,10 +843,12 @@ export function buildPapercraftBackdrop(fxRoot, glowHaloMap, markIgnore) {
   const starTex = createOrigamiStarTexture();
 
   const cardGeo = new THREE.PlaneGeometry(1, 1);
-  const skyCards = []; // { mesh, mat, baseOp, isMoon, isStar, spin, driftA, r, y, a0 }
+  const instGroups = []; // { instMesh, mat, baseOp, isMoon, isStar, items: [...] }
+  const dummy = new THREE.Object3D();
 
-  const addSkyCard = (tex, a, r, y, w, h, baseOp, opts = {}) => {
-    if (!tex) return null;
+  /** 将同贴图的数十张天空纸片（白云/雪花/折纸星）合并为单个 InstancedMesh，把 65 次 Draw Call 压缩至 5 次！ */
+  const addInstancedCardGroup = (tex, specs, baseOp, opts = {}) => {
+    if (!tex || !specs.length) return;
     const mat = new THREE.MeshBasicMaterial({
       map: tex,
       transparent: true,
@@ -855,32 +857,38 @@ export function buildPapercraftBackdrop(fxRoot, glowHaloMap, markIgnore) {
       side: THREE.DoubleSide,
       fog: false,
     });
-    const mesh = new THREE.Mesh(cardGeo, mat);
-    mesh.position.set(Math.sin(a) * r, y, -Math.cos(a) * r);
-    mesh.lookAt(0, y, 0);
-    mesh.scale.set(w, h, 1);
-    mesh.renderOrder = opts.renderOrder ?? -8;
-    skyRoot.add(mesh);
-    const entry = {
-      mesh,
+    const instMesh = new THREE.InstancedMesh(cardGeo, mat, specs.length);
+    instMesh.renderOrder = opts.renderOrder ?? -8;
+    instMesh.frustumCulled = false;
+    skyRoot.add(instMesh);
+    const items = specs.map((sp, i) => ({
+      a0: sp.a,
+      r: sp.r,
+      y: sp.y,
+      w: sp.w,
+      h: sp.h,
+      spin: sp.spin || 0,
+      drift: sp.drift || 0,
+      bobAmp: sp.bobAmp || 0,
+      phase: sp.phase ?? i * 1.1,
+    }));
+    instGroups.push({
+      instMesh,
       mat,
       baseOp,
-      a0: a,
-      r,
-      y,
       isMoon: Boolean(opts.isMoon),
       isStar: Boolean(opts.isStar),
-      spin: opts.spin || 0,
-      drift: opts.drift || 0,
-      bobAmp: opts.bobAmp || 0,
-      phase: opts.phase || a * 2.1,
-    };
-    skyCards.push(entry);
-    return entry;
+      items,
+    });
   };
 
   // 3A. 唯一发光剪纸弦月（正面左上方 θ=-11.5°，刚好落在树顶五角星左侧空域，还原参考图）
-  addSkyCard(moonTex, deg(-11.5), 35.8, 1.95, 5.2, 5.2, 0.98, { isMoon: true, renderOrder: -8 });
+  addInstancedCardGroup(
+    moonTex,
+    [{ a: deg(-11.5), r: 35.8, y: 1.95, w: 5.2, h: 5.2 }],
+    0.98,
+    { isMoon: true, renderOrder: -8 }
+  );
   let moonHaloMat = null;
   if (glowHaloMap) {
     moonHaloMat = new THREE.SpriteMaterial({
@@ -899,12 +907,11 @@ export function buildPapercraftBackdrop(fxRoot, glowHaloMap, markIgnore) {
     skyRoot.add(mh);
   }
 
-  // 3B. 16 朵双层浮雕剪纸白云（正面 3 朵复刻参考图左/右中/右上站位，其余沿 360° 均匀分布）
+  // 3B. 14 朵双层浮雕剪纸白云（按贴图分 2 个 InstancedMesh 合批）
   const cloudSpecs = [
     { a: deg(-22.5), y: 2.35, w: 6.4, h: 3.2, v: 0 },
     { a: deg(12.5), y: 1.05, w: 5.2, h: 2.6, v: 1 },
     { a: deg(24.5), y: 2.45, w: 6.8, h: 3.4, v: 0 },
-    // 360° 环绕其余剪纸白云
     { a: deg(50), y: 1.65, w: 5.8, h: 2.9, v: 1 },
     { a: deg(76), y: 2.55, w: 6.6, h: 3.3, v: 0 },
     { a: deg(104), y: 1.25, w: 5.4, h: 2.7, v: 1 },
@@ -917,17 +924,26 @@ export function buildPapercraftBackdrop(fxRoot, glowHaloMap, markIgnore) {
     { a: deg(-60), y: 2.30, w: 6.2, h: 3.1, v: 0 },
     { a: deg(-40), y: 1.15, w: 4.8, h: 2.4, v: 1 },
   ];
+  const cloudGroupA = [];
+  const cloudGroupB = [];
   for (let i = 0; i < cloudSpecs.length; i++) {
     const cs = cloudSpecs[i];
-    addSkyCard(cs.v === 0 ? cloudTexA : cloudTexB, cs.a, 35.0 + (i % 3) * 0.45, cs.y, cs.w, cs.h, 0.96, {
+    const item = {
+      a: cs.a,
+      r: 35.0 + (i % 3) * 0.45,
+      y: cs.y,
+      w: cs.w,
+      h: cs.h,
       drift: 0.0022 * (i % 2 === 0 ? 1 : -1),
       bobAmp: 0.09,
       phase: i * 1.3,
-      renderOrder: -8,
-    });
+    };
+    (cs.v === 0 ? cloudGroupA : cloudGroupB).push(item);
   }
+  addInstancedCardGroup(cloudTexA, cloudGroupA, 0.96, { renderOrder: -8 });
+  addInstancedCardGroup(cloudTexB, cloudGroupB, 0.96, { renderOrder: -8 });
 
-  // 3C. 24 枚六瓣对称北欧剪纸雪花（正面呼应参考图左上/中右/右上雪花，全 360° 轻盈慢旋）
+  // 3C. 24 枚六瓣对称北欧剪纸雪花（合并为 1 个 InstancedMesh）
   const flakeSpecs = [
     { a: deg(-29.5), y: 3.10, s: 1.55 },
     { a: deg(-19.5), y: 0.75, s: 1.10 },
@@ -943,17 +959,23 @@ export function buildPapercraftBackdrop(fxRoot, glowHaloMap, markIgnore) {
       s: 1.05 + fRng() * 0.85,
     });
   }
-  for (let i = 0; i < flakeSpecs.length; i++) {
-    const fs = flakeSpecs[i];
-    addSkyCard(flakeTex, fs.a, 34.6, fs.y, fs.s, fs.s, 0.92, {
+  addInstancedCardGroup(
+    flakeTex,
+    flakeSpecs.map((fs, i) => ({
+      a: fs.a,
+      r: 34.6,
+      y: fs.y,
+      w: fs.s,
+      h: fs.s,
       spin: (i % 2 === 0 ? 1 : -1) * 0.06,
       bobAmp: 0.08,
       phase: i * 0.9,
-      renderOrder: -7,
-    });
-  }
+    })),
+    0.92,
+    { renderOrder: -7 }
+  );
 
-  // 3D. 26 颗立体折纸金色小五角星（点缀弦月、云朵旁及全 360° 上空）
+  // 3D. 26 颗立体折纸金色小五角星（合并为 1 个 InstancedMesh）
   const starSpecs = [
     { a: deg(-38.0), y: 1.90, s: 0.86 },
     { a: deg(-17.5), y: 2.40, s: 0.82 },
@@ -969,28 +991,26 @@ export function buildPapercraftBackdrop(fxRoot, glowHaloMap, markIgnore) {
       s: 0.68 + sRng() * 0.34,
     });
   }
-  for (let i = 0; i < starSpecs.length; i++) {
-    const ss = starSpecs[i];
-    addSkyCard(starTex, ss.a, 35.4, ss.y, ss.s, ss.s, 0.94, {
-      isStar: true,
+  addInstancedCardGroup(
+    starTex,
+    starSpecs.map((ss, i) => ({
+      a: ss.a,
+      r: 35.4,
+      y: ss.y,
+      w: ss.s,
+      h: ss.s,
       bobAmp: 0.06,
       phase: i * 1.7,
-      renderOrder: -7,
-    });
-  }
+    })),
+    0.94,
+    { isStar: true, renderOrder: -7 }
+  );
 
   // ==================== 4. 360° 三层折纸雪山、双色折纸松林与暖窗剪纸小木屋 ====================
   const diorama = buildPapercraftDioramaRings360(skyRoot, markIgnore);
 
   return {
     skyRoot,
-    /**
-     * 每帧同步童话纸艺 360° 背景的显隐权重、昼夜色温、云朵微漂、雪花慢旋与木屋暖窗呼吸。
-     * @param {boolean} active 书本翻开且童话纸艺背景可见
-     * @param {number} weight 纸艺背景权重 [0, 1]（切入朋克/星座时平滑淡出）
-     * @param {number} elapsed 累计时间（秒）
-     * @param {number} nightFactor 昼夜夜晚权重 [0, 1]
-     */
     update(active, weight, elapsed, nightFactor = 1) {
       const show = active && weight > 0.01;
       skyRoot.visible = show;
@@ -1012,21 +1032,24 @@ export function buildPapercraftBackdrop(fxRoot, glowHaloMap, markIgnore) {
         moonHaloMat.opacity = w * (0.08 + 0.22 * nf);
       }
 
-      for (let i = 0; i < skyCards.length; i++) {
-        const c = skyCards[i];
-        let op = c.baseOp * w;
-        if (c.isMoon || c.isStar) {
+      for (const grp of instGroups) {
+        let op = grp.baseOp * w;
+        if (grp.isMoon || grp.isStar) {
           op *= 0.28 + 0.72 * nf;
         }
-        c.mat.opacity = op;
-
-        const a = c.a0 + Math.sin(elapsed * 0.16 + c.phase) * c.drift * 8.0;
-        const y = c.y + Math.sin(elapsed * 0.45 + c.phase) * c.bobAmp;
-        c.mesh.position.set(Math.sin(a) * c.r, y, -Math.cos(a) * c.r);
-        c.mesh.lookAt(0, y, 0);
-        if (c.spin !== 0) {
-          c.mesh.rotation.z += elapsed * c.spin;
+        grp.mat.opacity = op;
+        for (let i = 0; i < grp.items.length; i++) {
+          const c = grp.items[i];
+          const a = c.a0 + Math.sin(elapsed * 0.16 + c.phase) * c.drift * 8.0;
+          const y = c.y + Math.sin(elapsed * 0.45 + c.phase) * c.bobAmp;
+          dummy.position.set(Math.sin(a) * c.r, y, -Math.cos(a) * c.r);
+          dummy.lookAt(0, y, 0);
+          if (c.spin !== 0) dummy.rotation.z += elapsed * c.spin;
+          dummy.scale.set(c.w, c.h, 1);
+          dummy.updateMatrix();
+          grp.instMesh.setMatrixAt(i, dummy.matrix);
         }
+        grp.instMesh.instanceMatrix.needsUpdate = true;
       }
     },
   };
