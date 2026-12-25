@@ -4,6 +4,7 @@ blender/*.blend
 blender/*.blend1
 blender/preview_*.png
 blender/textures/
+blender/renders/
 **/__pycache__/
 .DS_Store
 *.log
